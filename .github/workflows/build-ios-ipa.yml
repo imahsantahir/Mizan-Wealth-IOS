@@ -1,0 +1,49 @@
+name: Build iOS IPA (No Mac Needed)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Capacitor & Generate iOS Xcode Project
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build Unsigned iOS App Archive (.xcarchive)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/MizanWealth.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package Unsigned .ipa for Sideloadly / AltStore
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa_build/Payload"
+          cp -R "$RUNNER_TEMP/MizanWealth.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/ipa_build/Payload/MizanWealth.app"
+          cd "$RUNNER_TEMP/ipa_build"
+          zip -r -y "$GITHUB_WORKSPACE/MizanWealth-unsigned.ipa" Payload
+
+      - name: Upload MizanWealth-unsigned.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MizanWealth-iOS-IPA
+          path: MizanWealth-unsigned.ipa
