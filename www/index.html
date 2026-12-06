@@ -105,10 +105,10 @@
   </aside>
 
   <div id="main-viewport" class="flex-1 min-w-0">
-  <div id="app-shell" class="w-full max-w-md lg:max-w-5xl mx-auto min-h-screen px-4 lg:px-8 pb-24 lg:pb-12 flex flex-col justify-start gap-4" style="padding-top: calc(env(safe-area-inset-top, 0px) + 1rem);">
+  <div id="app-shell" class="w-full max-w-md lg:max-w-5xl mx-auto min-h-screen px-4 lg:px-8 pb-24 lg:pb-12 flex flex-col justify-start gap-4" style="padding-top: max(0.5rem, calc(env(safe-area-inset-top, 0px) * 0.45)); padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));">
 
     <!-- Simple Top Header (Title + Privacy Eye + Settings Window Button) -->
-    <header id="mobile-header" class="flex items-center justify-between px-1">
+    <header id="mobile-header" class="flex items-center justify-between px-1 pt-0.5">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-2xl bg-[#0d6e52] text-white font-extrabold text-base flex items-center justify-center shadow-xs">M</div>
         <div>

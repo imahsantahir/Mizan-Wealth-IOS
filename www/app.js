@@ -2885,6 +2885,14 @@ function buildDefaultGoldForBase(baseCode) {
       });
 
       if (tabName === 'summary') {
+        summaryMode = 'month';
+        selectedSummaryPeriod = '';
+        document.querySelectorAll('.summary-mode-btn').forEach((b) => {
+          const active = b.dataset.summaryMode === 'month';
+          b.className = active
+            ? 'summary-mode-btn py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-2xs'
+            : 'summary-mode-btn py-1.5 rounded-xl text-xs font-semibold text-slate-500';
+        });
         renderSummary();
         if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
       } else if (tabName === 'invest' || tabName === 'money') {
@@ -3133,15 +3141,13 @@ function buildDefaultGoldForBase(baseCode) {
           ? (spentTotal <= earnedTotal ? `You kept ${keptPct}% of what you earned!` : `Heads up: you spent more than you earned in ${periodNice}.`)
           : `You logged ${formatQAR(spentTotal, 0)} in spending and ${formatQAR(savedTotal + investedTotal, 0)} in savings & investments.`;
 
-        const netCashflow = earnedTotal - spentTotal - savedTotal - investedTotal;
-        const cashflowSummary = earnedTotal > 0
-          ? (netCashflow >= 0
-              ? `Remaining unallocated balance: ${formatQAR(netCashflow, 0)}.`
-              : `Outflows exceeded logged income by ${formatQAR(Math.abs(netCashflow), 0)}.`)
-          : `No income logged yet for this period (${formatQAR(spentTotal, 0)} spent; ${formatQAR(savedTotal + investedTotal, 0)} saved or invested).`;
+        const netLeft = earnedTotal - spentTotal - savedTotal - investedTotal;
+        const statusNote = earnedTotal > 0
+          ? (netLeft >= 0 ? `${formatQAR(netLeft, 0)} left` : `${formatQAR(Math.abs(netLeft), 0)} over income`)
+          : `${formatQAR(savedTotal + investedTotal, 0)} saved & invested`;
 
         moneyStoryTextEl.textContent =
-          `Summary for ${periodNice}: ${formatQAR(earnedTotal, 0)} earned, ${formatQAR(spentTotal, 0)} spent, ${formatQAR(savedTotal, 0)} saved, and ${formatQAR(investedTotal, 0)} invested. ${cashflowSummary}`;
+          `Earned ${formatQAR(earnedTotal, 0)} • Spent ${formatQAR(spentTotal, 0)} • Saved ${formatQAR(savedTotal, 0)} • Invested ${formatQAR(investedTotal, 0)} (${statusNote}).`;
       }
 
       // Live All-Time Net Worth Snapshot (Where Your Money Is Right Now)
@@ -9080,6 +9086,17 @@ if (typeof renderLoanReceivableList === 'function') renderLoanReceivableList();
         panel.classList.toggle('hidden', !show);
         panel.classList.toggle('flex', show);
       });
+      if (group === 'reports' && subName === 'spending') {
+        summaryMode = 'month';
+        selectedSummaryPeriod = '';
+        document.querySelectorAll('.summary-mode-btn').forEach((b) => {
+          const active = b.dataset.summaryMode === 'month';
+          b.className = active
+            ? 'summary-mode-btn py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-2xs'
+            : 'summary-mode-btn py-1.5 rounded-xl text-xs font-semibold text-slate-500';
+        });
+        renderSummary();
+      }
       if (group === 'reports' && subName === 'zakat') {
         calculateHanafiZakat();
       }
