@@ -20,38 +20,42 @@ jobs:
           node-version: '20'
 
       - name: Install Capacitor dependencies
-        run: npm install
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 
-      - name: Generate iOS native project
+      - name: Generate and sync iOS native project
         run: |
           npx cap add ios
           npx cap sync ios
 
-      - name: Configure iOS Info.plist for non-exempt encryption
+      - name: Configure iOS Info.plist
         run: |
-          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist 2>/dev/null || true
 
-      - name: Build Release App bundle (unsigned)
+      - name: Build iOS App bundle
         run: |
           xcodebuild \
-            -project ios/App/App.xcodeproj \
+            -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$PWD/derived" \
             CONFIGURATION_BUILD_DIR="$PWD/build" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Package IPA
+      - name: Package MizanWealth.ipa
         run: |
+          APP_DIR=$(find "$PWD/build" -maxdepth 3 -name "App.app" -type d | head -n 1)
+          test -n "$APP_DIR"
+          rm -rf Payload MizanWealth.ipa
           mkdir -p Payload
-          cp -r build/App.app Payload/
-          zip -r MizanWealth.ipa Payload
+          cp -R "$APP_DIR" Payload/
+          zip -r -y MizanWealth.ipa Payload
 
       - name: Upload MizanWealth.ipa Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MizanWealth-IPA
           path: MizanWealth.ipa
+          if-no-files-found: error
