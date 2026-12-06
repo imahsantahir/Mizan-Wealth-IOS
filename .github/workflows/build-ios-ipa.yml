@@ -1,4 +1,4 @@
-name: Build iOS IPA (No Mac Needed)
+name: Build iOS IPA
 
 on:
   push:
@@ -7,45 +7,51 @@ on:
 
 jobs:
   build-ios-ipa:
+    name: Build Unsigned iOS IPA
     runs-on: macos-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Install Capacitor & Generate iOS Workspace
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Generate iOS native project
         run: |
-          npm install
           npx cap add ios
           npx cap sync ios
-          cd ios/App && pod install
 
-      - name: Build Unsigned iOS App Archive (.xcarchive)
+      - name: Configure iOS Info.plist for non-exempt encryption
         run: |
-          xcodebuild -workspace ios/App/App.xcworkspace \
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist || true
+
+      - name: Build Release App bundle (unsigned)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/MizanWealth.xcarchive" \
+            CONFIGURATION_BUILD_DIR="$PWD/build" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            archive
+            CODE_SIGNING_ALLOWED=NO
 
-      - name: Package Unsigned .ipa for Sideloadly / AltStore
+      - name: Package IPA
         run: |
-          mkdir -p "$RUNNER_TEMP/ipa_build/Payload"
-          cp -R "$RUNNER_TEMP/MizanWealth.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/ipa_build/Payload/MizanWealth.app"
-          cd "$RUNNER_TEMP/ipa_build"
-          zip -r -y "$GITHUB_WORKSPACE/MizanWealth-unsigned.ipa" Payload
+          mkdir -p Payload
+          cp -r build/App.app Payload/
+          zip -r MizanWealth.ipa Payload
 
-      - name: Upload MizanWealth-unsigned.ipa Artifact
+      - name: Upload MizanWealth.ipa Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MizanWealth-iOS-IPA
-          path: MizanWealth-unsigned.ipa
+          name: MizanWealth-IPA
+          path: MizanWealth.ipa
