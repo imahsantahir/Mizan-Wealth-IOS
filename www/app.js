@@ -190,6 +190,7 @@ function buildDefaultGoldForBase(baseCode) {
       zakatPayments: [],
       zakatConfig: { eligibleOnly: false, nisabReachedDate: '', baselineNetWealth: null, madhhab: 'hanafi' },
       loansGiven: [],
+      loansReceived: [],
       salaryCycleConfig: { day: 25, weekendMode: 'fri_sat' },
       profile: { baseCurrency: 'QAR', remitCurrency: 'PKR', onboarded: false }
     };
@@ -278,6 +279,7 @@ function buildDefaultGoldForBase(baseCode) {
             state.ccPayments = Array.isArray(parsed.ccPayments) ? parsed.ccPayments : [];
             state.zakatPayments = Array.isArray(parsed.zakatPayments) ? parsed.zakatPayments : [];
             state.loansGiven = Array.isArray(parsed.loansGiven) ? parsed.loansGiven : [];
+            state.loansReceived = Array.isArray(parsed.loansReceived) ? parsed.loansReceived : [];
             state.zakatConfig = (parsed.zakatConfig && typeof parsed.zakatConfig === 'object')
               ? {
                   eligibleOnly: Boolean(parsed.zakatConfig.eligibleOnly),
@@ -662,7 +664,7 @@ function buildDefaultGoldForBase(baseCode) {
     const catModalErrorEl = document.getElementById('cat-modal-error');
     const manageCategoriesListEl = document.getElementById('manage-categories-list');
 
-    const backupModal = document.getElementById('backup-modal');
+    const backupModal = document.getElementById('backup-modal') || document.getElementById('win-backup');
     const openBackupModalBtn = document.getElementById('open-backup-modal-btn');
     const summaryOpenBackupBtn = document.getElementById('summary-open-backup-btn');
     const closeBackupModalBtn = document.getElementById('close-backup-modal-btn');
@@ -2884,6 +2886,9 @@ function buildDefaultGoldForBase(baseCode) {
 
       if (tabName === 'summary') {
         renderSummary();
+        if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
+      } else if (tabName === 'invest' || tabName === 'money') {
+        render();
       }
     }
 
@@ -3128,8 +3133,15 @@ function buildDefaultGoldForBase(baseCode) {
           ? (spentTotal <= earnedTotal ? `You kept ${keptPct}% of what you earned!` : `Heads up: you spent more than you earned in ${periodNice}.`)
           : `You logged ${formatQAR(spentTotal, 0)} in spending and ${formatQAR(savedTotal + investedTotal, 0)} in savings & investments.`;
 
+        const netCashflow = earnedTotal - spentTotal - savedTotal - investedTotal;
+        const cashflowSummary = earnedTotal > 0
+          ? (netCashflow >= 0
+              ? `Remaining unallocated balance: ${formatQAR(netCashflow, 0)}.`
+              : `Outflows exceeded logged income by ${formatQAR(Math.abs(netCashflow), 0)}.`)
+          : `No income logged yet for this period (${formatQAR(spentTotal, 0)} spent; ${formatQAR(savedTotal + investedTotal, 0)} saved or invested).`;
+
         moneyStoryTextEl.textContent =
-          `In ${periodNice}, you earned ${formatQAR(earnedTotal, 0)}, spent ${formatQAR(spentTotal, 0)}, saved ${formatQAR(savedTotal, 0)}, and put ${formatQAR(investedTotal, 0)} into investments. ${mood}`;
+          `Summary for ${periodNice}: ${formatQAR(earnedTotal, 0)} earned, ${formatQAR(spentTotal, 0)} spent, ${formatQAR(savedTotal, 0)} saved, and ${formatQAR(investedTotal, 0)} invested. ${cashflowSummary}`;
       }
 
       // Live All-Time Net Worth Snapshot (Where Your Money Is Right Now)
@@ -3158,9 +3170,9 @@ function buildDefaultGoldForBase(baseCode) {
       const allPkSal = state.pkTransfers.reduce((s, t) => s + ((t.fundingSource === 'salary' || (!t.fundingSource && t.fromSalary !== false)) ? t.amountQAR : 0), 0);
       const allPkSav = state.pkTransfers.reduce((s, t) => s + (t.fundingSource === 'savings' ? t.amountQAR : 0), 0);
 
-      const loanRecSalary = typeof getLoanReceivedByDest === 'function' ? getLoanReceivedByDest('salary') : 0;
-      const loanRecSavings = typeof getLoanReceivedByDest === 'function' ? getLoanReceivedByDest('savings') : 0;
-      const loanRecPk = typeof getLoanReceivedByDest === 'function' ? getLoanReceivedByDest('pakistan') : 0;
+      const loanRecSalary = (typeof getLoanReceivedByDest === 'function' ? getLoanReceivedByDest('salary') : 0) + getBorrowedReceivedByDest('salary');
+      const loanRecSavings = (typeof getLoanReceivedByDest === 'function' ? getLoanReceivedByDest('savings') : 0) + getBorrowedReceivedByDest('savings');
+      const loanRecPk = (typeof getLoanReceivedByDest === 'function' ? getLoanReceivedByDest('pakistan') : 0) + getBorrowedReceivedByDest('pakistan');
 
       const nwSalary = allIncome + loanRecSalary - allDebitExp - allCcPaidSalary - allCashSavSal - allGoldSal - allStkSal - allOthSal - allPkSal;
       const nwSavings = allCashSavIn + loanRecSavings - allSavExp - allCcPaidSavings - allGoldSav - allStkSav - allOthSav - allPkSav;
@@ -3178,7 +3190,8 @@ function buildDefaultGoldForBase(baseCode) {
       const nwGoldGrams = state.goldHoldings.reduce((s, g) => s + g.grams, 0);
       const nwOther = state.otherInvestments.reduce((s, x) => s + x.currentQAR, 0);
       const nwLoansReceived = typeof getLoanReceivedTotal === 'function' ? getLoanReceivedTotal() : 0;
-      const totalNetWorth = nwSalary + nwSavings + nwPk + nwStocks + nwBrokerage + nwGold + nwOther - allCcDue;
+      const borrowedNwAdj = getBorrowedNetWorthAdjustment();
+      const totalNetWorth = nwSalary + nwSavings + nwPk + nwStocks + nwBrokerage + nwGold + nwOther - allCcDue + borrowedNwAdj + getLoanGivenNetWorthTotal();
 
       netWorthTotalEl.textContent = formatQAR(totalNetWorth);
       nwSalaryEl.textContent = formatQAR(nwSalary, 0);
@@ -3640,9 +3653,9 @@ function buildDefaultGoldForBase(baseCode) {
         (s, inv) => s + (inv.costPaidFromPkQAR || 0),
         0
       );
-      const loanRecSalary = getLoanReceivedByDest('salary');
-      const loanRecSavings = getLoanReceivedByDest('savings');
-      const loanRecPk = getLoanReceivedByDest('pakistan');
+      const loanRecSalary = getLoanReceivedByDest('salary') + getBorrowedReceivedByDest('salary');
+      const loanRecSavings = getLoanReceivedByDest('savings') + getBorrowedReceivedByDest('savings');
+      const loanRecPk = getLoanReceivedByDest('pakistan') + getBorrowedReceivedByDest('pakistan');
       const pkAccountBalance = Number((totalPkAdded + loanRecPk - pkExpenses - totalInvestPaidFromPk - otherInvPaidFromPk).toFixed(2));
       const totalCcPaid = state.ccPayments.reduce((s, p) => s + p.amount, 0);
       const totalCcPaidSalary = state.ccPayments.reduce((s, p) => s + ((p.source || 'salary') !== 'savings' ? p.amount : 0), 0);
@@ -3715,9 +3728,13 @@ function buildDefaultGoldForBase(baseCode) {
         .reduce((s, t) => s + Number(t.amount || 0), 0);
       headerTotalSavingsEl.textContent = formatQAR(netCashSavings);
       headerTotalInvestmentsEl.textContent = formatQAR(totalInvestmentsCombined);
+      const heroInvEl = document.getElementById('hero-total-investments');
+      if (heroInvEl) heroInvEl.textContent = formatQAR(totalInvestmentsCombined, 0);
       summaryIncomeEl.textContent = formatQAR(curCycleIncome, 0);
       totalAmountEl.textContent = formatQAR(curCycleSpent, 0);
       summaryCcDueEl.textContent = formatQAR(ccBillDue, 0);
+      const heroCcEl = document.getElementById('hero-cc-due');
+      if (heroCcEl) heroCcEl.textContent = formatQAR(ccBillDue, 0);
       summaryPkBalEl.textContent = formatQAR(pkAccountBalance, 0);
       const remitMeta = getRemitMeta();
       const pkrRateNow = fxToQar[remitMeta.code] || 0.0129;
@@ -4825,7 +4842,8 @@ function buildDefaultGoldForBase(baseCode) {
 
       renderTradeLog();
 
-      if (typeof renderLoanReceivableList === 'function') renderLoanReceivableList();
+if (typeof renderLoanReceivableList === 'function') renderLoanReceivableList();
+      if (typeof renderLoansReceivedList === 'function') renderLoansReceivedList();
       if (activeTab === 'summary') {
         renderSummary();
       }
@@ -5810,6 +5828,7 @@ function buildDefaultGoldForBase(baseCode) {
         ccPayments: Array.isArray(restored.ccPayments) ? restored.ccPayments : [],
         zakatPayments: Array.isArray(restored.zakatPayments) ? restored.zakatPayments : [],
         loansGiven: Array.isArray(restored.loansGiven) ? restored.loansGiven : [],
+        loansReceived: Array.isArray(restored.loansReceived) ? restored.loansReceived : [],
         zakatConfig: (restored.zakatConfig && typeof restored.zakatConfig === 'object')
           ? {
               eligibleOnly: Boolean(restored.zakatConfig.eligibleOnly),
@@ -7460,6 +7479,14 @@ function buildDefaultGoldForBase(baseCode) {
         document.querySelectorAll('[data-remit-invest-label]').forEach((el) => { el.textContent = `${remit.flag} ${remit.label}`; });
         document.querySelectorAll('[data-remit-nw-label]').forEach((el) => { el.textContent = `${remit.flag} ${remit.label}`; });
         document.querySelectorAll('[data-remit-opt]').forEach((el) => { el.textContent = `${remit.flag} ${remit.label} (${remit.code})`; });
+        const loanRecDestSel = document.getElementById('loan-received-dest-select');
+        if (loanRecDestSel) {
+          const pkOpt = loanRecDestSel.querySelector('option[value="pakistan"]');
+          if (pkOpt) {
+            pkOpt.hidden = hideRemit;
+            pkOpt.textContent = hideRemit ? '' : `${remit.flag} Add to ${remit.label}`;
+          }
+        }
         if (pkPurposeSelect) {
           pkPurposeSelect.innerHTML =
             `<option value="Both">Purpose: Both (${remit.shortName} Expenses + Investments)</option>` +
@@ -7585,7 +7612,7 @@ function buildDefaultGoldForBase(baseCode) {
       const effective = resolveEffectiveTheme(clean);
       document.documentElement.setAttribute('data-theme', effective);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', effective === 'light' ? '#f2f5f7' : '#090e13');
+      if (metaTheme) metaTheme.setAttribute('content', effective === 'light' ? '#f4f6f8' : '#0b1116');
       document.querySelectorAll('.theme-choice-btn').forEach((btn) => {
         const active = btn.dataset.themeChoice === clean;
         btn.className = active
@@ -7786,6 +7813,24 @@ function buildDefaultGoldForBase(baseCode) {
 
 
 
+    
+    function getLoanGivenNetWorthTotal() {
+      return (state.loansGiven || []).reduce((s, ln) => {
+        if (!ln.includeInNetWorth) return s;
+        const rem = Math.max(0, Number(ln.amount || 0) - Number(ln.receivedAmount || 0));
+        return s + rem;
+      }, 0);
+    }
+
+    function getLoanGivenZakatTotal() {
+      return (state.loansGiven || []).reduce((s, ln) => {
+        const incZakat = ln.includeInZakat !== false;
+        if (!incZakat) return s;
+        const rem = Math.max(0, Number(ln.amount || 0) - Number(ln.receivedAmount || 0));
+        return s + rem;
+      }, 0);
+    }
+
     function getLoanOutstandingTotal() {
       return (state.loansGiven || []).reduce((s, ln) => {
         const amt = Number(ln.amount || 0);
@@ -7796,6 +7841,39 @@ function buildDefaultGoldForBase(baseCode) {
 
     function getLoanReceivedTotal() {
       return (state.loansGiven || []).reduce((s, ln) => s + Number(ln.receivedAmount || 0), 0);
+    }
+
+    
+    function getBorrowedReceivedByDest(dest) {
+      return (state.loansReceived || []).reduce((s, lb) => {
+        const amt = Number(lb.amount || 0);
+        if (amt <= 0) return s;
+        return (lb.depositAccount || 'salary') === dest ? s + amt : s;
+      }, 0);
+    }
+
+    function getBorrowedOutstandingTotal() {
+      return (state.loansReceived || []).reduce((s, lb) => {
+        const amt = Number(lb.amount || 0);
+        const rep = Number(lb.repaidAmount || 0);
+        return s + Math.max(0, amt - rep);
+      }, 0);
+    }
+
+    function getBorrowedNetWorthAdjustment() {
+      return (state.loansReceived || []).reduce((s, lb) => {
+        if (!lb.includeInNetWorth) return s;
+        const rem = Math.max(0, Number(lb.amount || 0) - Number(lb.repaidAmount || 0));
+        return s - rem;
+      }, 0);
+    }
+
+    function getBorrowedZakatAdjustment() {
+      return (state.loansReceived || []).reduce((s, lb) => {
+        if (!lb.includeInZakat) return s;
+        const rem = Math.max(0, Number(lb.amount || 0) - Number(lb.repaidAmount || 0));
+        return s - rem;
+      }, 0);
     }
 
     function getLoanReceivedByDest(dest) {
@@ -7907,6 +7985,35 @@ function buildDefaultGoldForBase(baseCode) {
           showToast('Removed loan receivable', false);
         });
 
+        const lgNwWrap = document.createElement('label');
+        lgNwWrap.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 cursor-pointer';
+        const lgNwCb = document.createElement('input');
+        lgNwCb.type = 'checkbox';
+        lgNwCb.checked = Boolean(ln.includeInNetWorth);
+        lgNwCb.addEventListener('change', () => {
+          ln.includeInNetWorth = lgNwCb.checked;
+          saveState();
+          render();
+        });
+        lgNwWrap.appendChild(lgNwCb);
+        lgNwWrap.appendChild(document.createTextNode('Net Worth'));
+
+        const lgZkWrap = document.createElement('label');
+        lgZkWrap.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 cursor-pointer';
+        const lgZkCb = document.createElement('input');
+        lgZkCb.type = 'checkbox';
+        lgZkCb.checked = ln.includeInZakat !== false;
+        lgZkCb.addEventListener('change', () => {
+          ln.includeInZakat = lgZkCb.checked;
+          saveState();
+          render();
+          if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
+        });
+        lgZkWrap.appendChild(lgZkCb);
+        lgZkWrap.appendChild(document.createTextNode('Zakat'));
+
+        right.appendChild(lgNwWrap);
+        right.appendChild(lgZkWrap);
         right.appendChild(recInput);
         right.appendChild(recDateIn);
         right.appendChild(destSel);
@@ -8043,12 +8150,16 @@ function buildDefaultGoldForBase(baseCode) {
         }
         if (errEl) errEl.classList.add('hidden');
         state.loansGiven = Array.isArray(state.loansGiven) ? state.loansGiven : [];
+        const lgNwIn = document.getElementById('loan-given-networth-input');
+        const lgZkIn = document.getElementById('loan-given-zakat-input');
         state.loansGiven.unshift({
           id: Date.now() + Math.random(),
           borrower,
           amount: Number(amt.toFixed(2)),
           receivedAmount: 0,
           receivedDateISO: '',
+          includeInNetWorth: lgNwIn ? Boolean(lgNwIn.checked) : false,
+          includeInZakat: lgZkIn ? Boolean(lgZkIn.checked) : true,
           fundingSource: fundSel ? fundSel.value : 'existing',
           dateISO: gISO,
           date: formatShortDate(gISO)
@@ -8059,6 +8170,209 @@ function buildDefaultGoldForBase(baseCode) {
         render();
         if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
         showToast(`Added ${formatQAR(amt)} Loan Receivable for ${borrower} (${formatShortDate(gISO)})`, false);
+      });
+    }
+
+    function renderLoansReceivedList() {
+      const badgeEl = document.getElementById('loan-borrowed-outstanding-badge');
+      const listEl = document.getElementById('loan-borrowed-list');
+      const emptyEl = document.getElementById('loan-borrowed-empty');
+      const dtInput = document.getElementById('loan-received-date-input');
+      if (dtInput && !dtInput.value) dtInput.value = getTodayISO();
+
+      const borrowed = Array.isArray(state.loansReceived) ? state.loansReceived : [];
+      if (badgeEl) badgeEl.textContent = formatQAR(getBorrowedOutstandingTotal());
+      if (!listEl || !emptyEl) return;
+
+      if (borrowed.length === 0) {
+        emptyEl.classList.remove('hidden');
+        listEl.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.classList.remove('hidden');
+      listEl.innerHTML = '';
+
+      borrowed.forEach((lb) => {
+        const amt = Number(lb.amount || 0);
+        const rep = Number(lb.repaidAmount || 0);
+        const rem = Math.max(0, amt - rep);
+        const dISO = lb.dateISO || getTodayISO();
+        const acct = lb.depositAccount || 'salary';
+        const acctLabel = acct === 'savings'
+          ? '💰 Savings'
+          : (acct === 'pakistan' ? '🇵🇰 Pakistan Account' : '💼 Salary Account');
+
+        const li = document.createElement('li');
+        li.className = 'py-2.5 flex flex-col gap-2 text-xs';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-start justify-between gap-2';
+
+        const left = document.createElement('div');
+        left.className = 'min-w-0';
+        const title = document.createElement('p');
+        title.className = 'font-bold text-slate-900 truncate';
+        title.textContent = `${lb.lender || 'Lender'} • ${formatQAR(amt)} (${formatShortDate(dISO)})`;
+
+        const sub = document.createElement('p');
+        sub.className = 'text-[10px] text-slate-500 tabular-nums mt-0.5';
+        sub.textContent = `Deposited to ${acctLabel} • Repaid: ${formatQAR(rep)} • Balance Due: ${formatQAR(rem)}`;
+
+        const tags = document.createElement('div');
+        tags.className = 'flex flex-wrap gap-1 mt-1';
+        const nwTag = document.createElement('span');
+        nwTag.className = lb.includeInNetWorth
+          ? 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500';
+        nwTag.textContent = lb.includeInNetWorth ? 'Net Worth: Included' : 'Net Worth: Excluded';
+
+        const zkTag = document.createElement('span');
+        zkTag.className = lb.includeInZakat
+          ? 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200'
+          : 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500';
+        zkTag.textContent = lb.includeInZakat ? 'Zakat: Included' : 'Zakat: Excluded';
+
+        tags.appendChild(nwTag);
+        tags.appendChild(zkTag);
+        left.appendChild(title);
+        left.appendChild(sub);
+        left.appendChild(tags);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.setAttribute('aria-label', `Delete loan received from ${lb.lender || 'lender'}`);
+        delBtn.className = 'w-5 h-5 rounded-full text-slate-300 hover:text-rose-500 flex items-center justify-center font-bold shrink-0';
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => {
+          state.loansReceived = (state.loansReceived || []).filter((x) => x.id !== lb.id);
+          saveState();
+          render();
+          if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
+          showToast('Removed loan received', false);
+        });
+
+        top.appendChild(left);
+        top.appendChild(delBtn);
+
+        const controls = document.createElement('div');
+        controls.className = 'flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100';
+
+        const acctSel = document.createElement('select');
+        acctSel.setAttribute('aria-label', `Account for loan received from ${lb.lender || 'lender'}`);
+        acctSel.className = 'px-2 py-1 rounded-lg bg-slate-100 text-[10px] font-semibold text-slate-800';
+        acctSel.innerHTML = `
+          <option value="salary">💼 Salary</option>
+          <option value="savings">💰 Savings</option>
+          <option value="pakistan">🇵🇰 Pakistan</option>
+        `;
+        acctSel.value = acct;
+
+        const nwCbWrap = document.createElement('label');
+        nwCbWrap.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 cursor-pointer';
+        const nwCb = document.createElement('input');
+        nwCb.type = 'checkbox';
+        nwCb.checked = Boolean(lb.includeInNetWorth);
+        nwCbWrap.appendChild(nwCb);
+        nwCbWrap.appendChild(document.createTextNode('Net Worth'));
+
+        const zkCbWrap = document.createElement('label');
+        zkCbWrap.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 cursor-pointer';
+        const zkCb = document.createElement('input');
+        zkCb.type = 'checkbox';
+        zkCb.checked = Boolean(lb.includeInZakat);
+        zkCbWrap.appendChild(zkCb);
+        zkCbWrap.appendChild(document.createTextNode('Zakat'));
+
+        const repIn = document.createElement('input');
+        repIn.type = 'number';
+        repIn.inputMode = 'decimal';
+        repIn.step = '0.01';
+        repIn.min = '0';
+        repIn.max = String(amt);
+        repIn.value = rep.toFixed(2);
+        repIn.setAttribute('aria-label', `Repaid amount for ${lb.lender || 'lender'}`);
+        repIn.className = 'w-20 px-2 py-1 rounded-lg bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-900';
+
+        const updBtn = document.createElement('button');
+        updBtn.type = 'button';
+        updBtn.className = 'px-2.5 py-1 rounded-lg bg-[#0d6e52] hover:bg-[#09523d] text-white text-[10px] font-bold transition';
+        updBtn.textContent = 'Update';
+        updBtn.addEventListener('click', () => {
+          lb.depositAccount = acctSel.value || 'salary';
+          lb.includeInNetWorth = nwCb.checked;
+          lb.includeInZakat = zkCb.checked;
+          lb.repaidAmount = Number(Math.max(0, Math.min(amt, parseFloat(repIn.value) || 0)).toFixed(2));
+          saveState();
+          render();
+          if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
+          showToast('Updated loan received settings', false);
+        });
+
+        controls.appendChild(acctSel);
+        controls.appendChild(nwCbWrap);
+        controls.appendChild(zkCbWrap);
+        controls.appendChild(repIn);
+        controls.appendChild(updBtn);
+
+        li.appendChild(top);
+        li.appendChild(controls);
+        listEl.appendChild(li);
+      });
+    }
+
+    const loanReceivedForm = document.getElementById('loan-received-form');
+    if (loanReceivedForm) {
+      loanReceivedForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const lenderIn = document.getElementById('loan-lender-input');
+        const amtIn = document.getElementById('loan-received-amount-input');
+        const dtIn = document.getElementById('loan-received-date-input');
+        const destSel = document.getElementById('loan-received-dest-select');
+        const nwIn = document.getElementById('loan-include-networth-input');
+        const zkIn = document.getElementById('loan-include-zakat-input');
+        const errEl = document.getElementById('loan-received-error');
+
+        const lender = (lenderIn && lenderIn.value ? lenderIn.value : '').trim() || 'Loan Received';
+        const amt = amtIn ? parseFloat(amtIn.value) : NaN;
+        const rISO = (dtIn && dtIn.value) ? dtIn.value : getTodayISO();
+        const depositAccount = destSel ? destSel.value : 'salary';
+        const includeInNetWorth = nwIn ? Boolean(nwIn.checked) : true;
+        const includeInZakat = zkIn ? Boolean(zkIn.checked) : true;
+
+        if (Number.isNaN(amt) || amt <= 0) {
+          if (errEl) {
+            errEl.textContent = 'Enter a valid loan amount received.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        if (errEl) errEl.classList.add('hidden');
+
+        state.loansReceived = Array.isArray(state.loansReceived) ? state.loansReceived : [];
+        state.loansReceived.unshift({
+          id: Date.now() + Math.random(),
+          lender,
+          amount: Number(amt.toFixed(2)),
+          repaidAmount: 0,
+          depositAccount,
+          includeInNetWorth,
+          includeInZakat,
+          dateISO: rISO,
+          date: formatShortDate(rISO)
+        });
+
+        if (lenderIn) lenderIn.value = '';
+        if (amtIn) amtIn.value = '';
+        saveState();
+        render();
+        if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
+        const destLabel = depositAccount === 'savings'
+          ? 'Savings'
+          : (depositAccount === 'pakistan' ? 'Pakistan Account' : 'Salary Account');
+        showToast(`Added ${formatQAR(amt)} Loan Received into ${destLabel}`, false);
       });
     }
 
@@ -8118,9 +8432,9 @@ function buildDefaultGoldForBase(baseCode) {
       const allPkSal = state.pkTransfers.reduce((s, t) => s + ((t.fundingSource === 'salary' || (!t.fundingSource && t.fromSalary !== false)) ? Number(t.amountQAR || 0) : 0), 0);
       const allPkSav = state.pkTransfers.reduce((s, t) => s + (t.fundingSource === 'savings' ? Number(t.amountQAR || 0) : 0), 0);
 
-      const zRecSal = getLoanReceivedByDest('salary');
-      const zRecSav = getLoanReceivedByDest('savings');
-      const zRecPk = getLoanReceivedByDest('pakistan');
+      const zRecSal = getLoanReceivedByDest('salary') + getBorrowedReceivedByDest('salary');
+      const zRecSav = getLoanReceivedByDest('savings') + getBorrowedReceivedByDest('savings');
+      const zRecPk = getLoanReceivedByDest('pakistan') + getBorrowedReceivedByDest('pakistan');
       const cashOnHand = Math.max(0, allIncome + zRecSal - allDebitExp - allCcPaidSalary - allCashSavSal - allGoldSal - allStkSal - allOthSal - allPkSal);
       const netSavings = Math.max(0, allCashSavIn + zRecSav - allSavExp - allCcPaidSavings - allGoldSav - allStkSav - allOthSav - allPkSav);
       const remitBalance = Math.max(0, allPkIn + zRecPk - allPkExp - allStkPk - allOthPk);
@@ -8151,12 +8465,13 @@ function buildDefaultGoldForBase(baseCode) {
       }, 0);
 
       // Loan Receivable is included in Zakat calculation (unreceived/outstanding portion is zakatable)
-      const loanReceivableTotal = typeof getLoanOutstandingTotal === 'function' ? getLoanOutstandingTotal() : 0;
+      const loanReceivableTotal = typeof getLoanGivenZakatTotal === 'function' ? getLoanGivenZakatTotal() : (typeof getLoanOutstandingTotal === 'function' ? getLoanOutstandingTotal() : 0);
 
       // Madhhab debt deduction rules:
       // - Hanafi & Hanbali: deduct immediate/due debts (CC due) from zakatable wealth
       // - Maliki & Shafi'i: do not deduct general debts from cash/gold/receivables unless strictly offsetting
-      const debtDeduction = (madhhab === 'hanafi' || madhhab === 'hanbali') ? allCcDue : 0;
+      const borrowedZakatAdj = Math.abs(getBorrowedZakatAdjustment());
+      const debtDeduction = ((madhhab === 'hanafi' || madhhab === 'hanbali') ? allCcDue : 0) + borrowedZakatAdj;
 
       const grossAssets = cashOnHand + netSavings + remitBalance + metalsTotal + stocksTotal + brokerageCash + otherTotal + loanReceivableTotal;
       const netZakatableAssets = Math.max(0, grossAssets - debtDeduction);
@@ -8768,6 +9083,9 @@ function buildDefaultGoldForBase(baseCode) {
       if (group === 'reports' && subName === 'zakat') {
         calculateHanafiZakat();
       }
+      if (group === 'reports' && subName === 'networth') {
+        renderSummary();
+      }
     }
 
     document.querySelectorAll('[data-subtab-group]').forEach((btn) => {
@@ -8829,29 +9147,4 @@ function buildDefaultGoldForBase(baseCode) {
         setHideAmounts(next);
         showToast(next ? 'Amounts hidden' : 'Amounts visible', false);
       });
-    }
-
-
-    // =========================================================================
-    // v6.0 NATIVE ANDROID POLISH (Hardware Back Button + Sheet Gestures)
-    // =========================================================================
-    document.addEventListener('backbutton', (e) => {
-      const openWin = document.querySelector('.app-window-backdrop.open');
-      if (openWin) {
-        e.preventDefault();
-        openWin.classList.remove('open');
-        return;
-      }
-      if (activeTab !== 'spend') {
-        e.preventDefault();
-        switchTab('spend');
-      }
-    }, false);
-
-
-    // =========================================================================
-    // v6.0 iOS NATIVE SHELL POLISH (Safe Areas & Standalone Viewport)
-    // =========================================================================
-    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-      document.documentElement.classList.add('is-ios-device');
     }

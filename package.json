@@ -1,17 +1,14 @@
 {
-  "name": "mizan-wealth-ios",
-  "version": "2.0.0",
-  "description": "Mizan Wealth iOS App",
+  "name": "mizan-wealth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mizan Wealth iOS Capacitor Wrapper",
   "scripts": {
-    "cap:add:ios": "npx cap add ios",
-    "cap:sync": "npx cap sync ios",
-    "ios:open": "npx cap open ios"
+    "cap:sync": "npx cap sync ios"
   },
   "dependencies": {
-    "@capacitor/android": "^6.1.2",
     "@capacitor/core": "^6.1.2",
-    "@capacitor/ios": "^6.1.2",
-    "@capacitor/status-bar": "^6.0.1"
+    "@capacitor/ios": "^6.1.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.1.2"

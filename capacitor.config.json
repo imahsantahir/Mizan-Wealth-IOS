@@ -3,16 +3,8 @@
   "appName": "Mizan Wealth",
   "webDir": "www",
   "bundledWebRuntime": false,
-  "backgroundColor": "#f2f5f7",
   "ios": {
     "contentInset": "automatic",
-    "backgroundColor": "#f2f5f7"
-  },
-  "plugins": {
-    "StatusBar": {
-      "style": "LIGHT",
-      "backgroundColor": "#f2f5f7",
-      "overlaysWebView": false
-    }
+    "allowsLinkPreview": false
   }
 }
