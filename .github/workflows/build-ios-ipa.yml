@@ -34,21 +34,24 @@ jobs:
       - name: Build Release App bundle (unsigned)
         run: |
           xcodebuild \
-            -project ios/App/App.xcodeproj \
+            -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            CONFIGURATION_BUILD_DIR="$PWD/build" \
+            -derivedDataPath "$PWD/derived" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Package IPA
         run: |
+          APP_DIR=$(find "$PWD/derived" -name "App.app" -type d | head -n 1)
+          test -n "$APP_DIR"
+          rm -rf Payload MizanWealth.ipa
           mkdir -p Payload
-          cp -r build/App.app Payload/
-          zip -r MizanWealth.ipa Payload
+          cp -R "$APP_DIR" Payload/
+          zip -r -y MizanWealth.ipa Payload
 
       - name: Upload MizanWealth.ipa Artifact
         uses: actions/upload-artifact@v4
