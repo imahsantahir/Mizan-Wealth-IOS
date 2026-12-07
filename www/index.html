@@ -98,8 +98,11 @@
       <button type="button" data-open-window="win-add-expense" class="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#0d6e52] hover:bg-[#09523d] transition">
         + Add Expense
       </button>
+      <button type="button" data-open-window="win-backup" class="w-full py-2 px-3 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition">
+        🛡️ Backups &amp; Data Safety
+      </button>
       <button type="button" data-open-window="win-settings" class="w-full py-2 px-3 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-        ⚙️ Settings &amp; Sync
+        ⚙️ Settings
       </button>
     </div>
   </aside>
@@ -107,7 +110,7 @@
   <div id="main-viewport" class="flex-1 min-w-0">
   <div id="app-shell" class="w-full max-w-md lg:max-w-5xl mx-auto min-h-screen px-4 lg:px-8 pb-24 lg:pb-12 flex flex-col justify-start gap-4" style="padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem); padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));">
 
-    <!-- Simple Top Header (Title + Privacy Eye + Settings Window Button) -->
+    <!-- Clean Top Header -->
     <header id="mobile-header" class="flex items-center justify-between px-1 pt-0.5">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-2xl bg-[#0d6e52] text-white font-extrabold text-base flex items-center justify-center shadow-xs">M</div>
@@ -120,14 +123,14 @@
         <button id="header-hide-amounts-btn" type="button" title="Hide or show amounts" aria-label="Hide or show amounts" class="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center text-sm active:scale-95 transition">
           👁️
         </button>
-        <button type="button" data-open-window="win-settings" title="Settings &amp; Backup" aria-label="Settings and Backup" class="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center text-sm active:scale-95 transition">
-          ⚙️
+        <button type="button" data-open-window="win-backup" title="Backups and Data Safety" aria-label="Backups and Data Safety" class="px-2.5 h-9 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center gap-1 text-[11px] font-bold active:scale-95 transition">
+          <span>🛡️</span><span>Backup</span>
         </button>
       </div>
     </header>
 
     <!-- =======================================================================
-         MAJOR TAB 1: OVERVIEW (Clean Balance + Action Icons that open separate windows + Sub-Tabs)
+         MAJOR TAB 1: OVERVIEW (Focused, Calm Starting Screen)
          ======================================================================= -->
     <main id="tab-spend" class="flex flex-col gap-4">
 
@@ -136,37 +139,34 @@
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs font-medium text-emerald-100">Available Salary Balance</p>
           <button id="active-salary-cycle-pill" type="button" data-open-window="win-cycle" class="text-[11px] font-semibold text-emerald-50 bg-white/15 hover:bg-white/25 px-2.5 py-0.5 rounded-full transition">
-            Cycle: ... ✎
+            Pay period: ... ✎
           </button>
         </div>
         <p id="available-balance" class="amount-sensitive text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums mt-1.5 text-white">QAR 0.00</p>
 
-        <div class="mt-4 pt-3.5 border-t border-white/15 grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+        <div class="mt-4 pt-3.5 border-t border-white/15 grid grid-cols-4 gap-2 text-center">
           <div>
-            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Cycle Income</p>
-            <p id="summary-income" class="amount-sensitive text-sm font-bold tabular-nums mt-0.5">QAR 0</p>
+            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Earned</p>
+            <p id="summary-income" class="amount-sensitive text-xs sm:text-sm font-bold tabular-nums mt-0.5">QAR 0</p>
           </div>
           <div>
-            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Cycle Spent</p>
-            <p id="total-amount" class="amount-sensitive text-sm font-bold tabular-nums mt-0.5">QAR 0</p>
+            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Spent</p>
+            <p id="total-amount" class="amount-sensitive text-xs sm:text-sm font-bold tabular-nums mt-0.5">QAR 0</p>
           </div>
           <div>
-            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Total Savings</p>
-            <p id="header-total-savings" class="amount-sensitive text-sm font-bold tabular-nums mt-0.5 text-emerald-200">QAR 0</p>
+            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Saved</p>
+            <p id="header-total-savings" class="amount-sensitive text-xs sm:text-sm font-bold tabular-nums mt-0.5 text-emerald-200">QAR 0</p>
           </div>
           <div>
-            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">CC Due</p>
-            <p id="hero-cc-due" class="amount-sensitive text-sm font-bold tabular-nums mt-0.5 text-purple-200">QAR 0</p>
-          </div>
-          <div class="col-span-2 sm:col-span-1">
-            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Investments</p>
-            <p id="hero-total-investments" class="amount-sensitive text-sm font-bold tabular-nums mt-0.5 text-sky-200">QAR 0</p>
+            <p class="text-[10px] uppercase tracking-wider text-emerald-100/80">Card Bill</p>
+            <p id="hero-cc-due" class="amount-sensitive text-xs sm:text-sm font-bold tabular-nums mt-0.5 text-purple-200">QAR 0</p>
           </div>
         </div>
+        <span id="hero-total-investments" class="hidden"></span>
       </section>
 
-      <!-- Action Icons — Every Icon Opens Its Own Separate Popup Window (Never switches tabs!) -->
-      <section aria-label="Quick Actions" class="grid grid-cols-4 gap-2">
+      <!-- 4 Main Actions (Remaining tools live cleanly under "More") -->
+      <section aria-label="Quick Actions" class="grid grid-cols-4 gap-2.5">
         <button type="button" data-open-window="win-add-expense" class="icon-window-btn">
           <span class="icon-window-badge bg-rose-50 text-rose-600">💸</span>
           <span class="text-[11px] font-bold text-slate-700">+ Expense</span>
@@ -179,32 +179,16 @@
           <span class="icon-window-badge bg-teal-50 text-teal-700">🏦</span>
           <span class="text-[11px] font-bold text-slate-700">+ Savings</span>
         </button>
-        <button type="button" data-open-window="win-pay-cc" class="icon-window-btn">
-          <span class="icon-window-badge bg-purple-50 text-purple-700">💳</span>
-          <span class="text-[11px] font-bold text-slate-700">Pay Card</span>
-        </button>
-        <button type="button" data-open-window="win-remit" class="icon-window-btn">
-          <span class="icon-window-badge bg-emerald-50 text-emerald-700">🌍</span>
-          <span class="text-[11px] font-bold text-slate-700">Remit</span>
-        </button>
-        <button type="button" data-open-window="win-sms" class="icon-window-btn">
-          <span class="icon-window-badge bg-sky-50 text-sky-700">💬</span>
-          <span class="text-[11px] font-bold text-slate-700">Bank SMS</span>
-        </button>
-        <button type="button" data-open-window="win-backup" class="icon-window-btn">
-          <span class="icon-window-badge bg-amber-50 text-amber-700">📊</span>
-          <span class="text-[11px] font-bold text-slate-700">Export</span>
-        </button>
-        <button type="button" data-open-window="win-settings" class="icon-window-btn">
-          <span class="icon-window-badge bg-slate-100 text-slate-700">⚙️</span>
-          <span class="text-[11px] font-bold text-slate-700">Settings</span>
+        <button type="button" data-open-window="win-more" class="icon-window-btn">
+          <span class="icon-window-badge bg-slate-100 text-slate-700">⋯</span>
+          <span class="text-[11px] font-bold text-slate-700">More</span>
         </button>
       </section>
 
-      <!-- Overview Sub-Tabs: Recent Expenses | Cycle Budget -->
+      <!-- Overview Sub-Tabs: Recent Expenses | Monthly Budget -->
       <div class="subtab-bar" role="tablist">
         <button type="button" data-subtab-group="overview" data-subtab="expenses" class="subtab-pill active">Recent Expenses</button>
-        <button type="button" data-subtab-group="overview" data-subtab="budget" class="subtab-pill">Cycle Budget &amp; Snapshot</button>
+        <button type="button" data-subtab-group="overview" data-subtab="budget" class="subtab-pill">Pay Period Budget</button>
       </div>
 
       <!-- Overview Sub-Tab 1: Recent Expenses -->
@@ -214,27 +198,46 @@
             <h2 class="text-sm font-bold text-slate-900">Transactions</h2>
             <span id="expense-count" class="text-xs text-slate-400">0</span>
           </div>
-          <select id="expense-month-filter" aria-label="Filter by cycle" class="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 max-w-[190px]">
-            <option value="ALL">All Cycles</option>
-          </select>
+          <button id="toggle-expense-filters-btn" type="button" aria-expanded="false" class="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:border-[#0d6e52] transition">
+            Filter
+          </button>
         </div>
 
-        <div class="flex gap-1.5">
-          <input id="expense-search-input" type="search" placeholder="🔍 Search expenses..." class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none">
-          <select id="expense-pay-filter" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 shrink-0">
-            <option value="ALL">All Accounts</option>
-            <option value="debit">💵 Salary</option>
-            <option value="savings">💰 Savings</option>
-            <option value="credit">💳 Card</option>
-            <option id="expense-pay-remit-opt" value="pakistan">🇵🇰 Home</option>
-          </select>
+        <!-- Collapsible Search & Filters (Clean by default, one tap to filter) -->
+        <div id="expense-filters-drawer" class="hidden flex-col gap-2 bg-white border border-slate-200 rounded-2xl p-3">
+          <input id="expense-search-input" type="search" placeholder="🔍 Search by item, note, or amount..." class="w-full px-3.5 py-2 rounded-xl bg-slate-100 text-xs text-slate-800 focus:outline-none">
+          <div class="grid grid-cols-2 gap-2">
+            <select id="expense-month-filter" aria-label="Filter by pay period" class="px-2.5 py-2 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">
+              <option value="ALL">All Pay Periods</option>
+            </select>
+            <select id="expense-pay-filter" aria-label="Filter by payment account" class="px-2.5 py-2 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">
+              <option value="ALL">All Accounts</option>
+              <option value="debit">💵 Salary</option>
+              <option value="savings">💰 Savings</option>
+              <option value="credit">💳 Credit Card</option>
+              <option id="expense-pay-remit-opt" value="pakistan">🇵🇰 Home</option>
+            </select>
+          </div>
         </div>
 
         <div class="ios-card overflow-hidden">
-          <div id="empty-state" class="p-8 text-center">
-            <p class="text-3xl mb-1.5">🧾</p>
-            <p class="text-sm font-bold text-slate-800">No expenses logged yet</p>
-            <p class="text-xs text-slate-400 mt-1">Tap <strong>+ Expense</strong> above to log your first expense.</p>
+          <div id="empty-state" class="p-6 text-center flex flex-col items-center gap-3">
+            <p class="text-3xl">👋</p>
+            <div>
+              <p class="text-sm font-extrabold text-slate-900">Ready to start tracking</p>
+              <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Start by adding your salary or logging your first expense. Everything stays private on your device.</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2 mt-1">
+              <button type="button" data-open-window="win-add-income" class="px-3.5 py-2 rounded-xl bg-emerald-50 text-[#0d6e52] border border-emerald-200 text-xs font-bold">
+                1. + Add Salary
+              </button>
+              <button type="button" data-open-window="win-add-expense" class="px-3.5 py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">
+                2. + Log Expense
+              </button>
+            </div>
+            <button type="button" data-open-window="win-backup" class="text-[11px] text-slate-400 hover:text-[#0d6e52] underline decoration-dotted mt-1">
+              🔒 Saved on this device • How backups &amp; phone transfers work
+            </button>
           </div>
           <ul id="expense-list" class="divide-y divide-slate-100 hidden"></ul>
           <div id="expense-pager" class="hidden border-t border-slate-100 p-2.5 flex items-center justify-center gap-2 bg-slate-50/70">
@@ -244,11 +247,11 @@
         </div>
       </div>
 
-      <!-- Overview Sub-Tab 2: Cycle Budget & Snapshot -->
+      <!-- Overview Sub-Tab 2: Pay Period Budget & Snapshot -->
       <div data-subpanel-group="overview" data-subpanel="budget" class="hidden flex-col gap-3">
         <section class="ios-card p-4">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <h3 id="home-cycle-budget-title" class="text-sm font-bold text-slate-900">Cycle Budget</h3>
+            <h3 id="home-cycle-budget-title" class="text-sm font-bold text-slate-900">Pay Period Budget</h3>
             <p class="amount-sensitive text-xs font-bold text-slate-800 tabular-nums">
               <span id="home-budget-spent">QAR 0</span> <span class="text-slate-400 font-medium">of <span id="home-budget-total">QAR 0</span></span>
             </p>
@@ -257,7 +260,7 @@
             <div id="home-budget-bar" class="h-full bg-[#0d6e52] rounded-full transition-all" style="width: 0%"></div>
           </div>
           <div class="flex items-center justify-between mt-2 text-[11px] text-slate-500 tabular-nums">
-            <span id="home-budget-left-text">Add salary to track cycle budget</span>
+            <span id="home-budget-left-text">Add salary to track your pay period budget</span>
             <span id="summary-saved-cash" class="font-semibold text-emerald-700">Saved: QAR 0</span>
           </div>
         </section>
@@ -268,7 +271,7 @@
             <p id="header-total-investments" class="amount-sensitive text-xs font-extrabold text-slate-900 tabular-nums mt-0.5">QAR 0</p>
           </div>
           <div class="rounded-2xl bg-slate-50 p-3">
-            <p class="text-[10px] text-slate-400 font-semibold">Card Bill Due</p>
+            <p class="text-[10px] text-slate-400 font-semibold">Card Bill</p>
             <p id="summary-cc-due" class="amount-sensitive text-xs font-extrabold text-purple-700 tabular-nums mt-0.5">QAR 0</p>
           </div>
           <div id="summary-remit-col" class="rounded-2xl bg-slate-50 p-3">
@@ -281,21 +284,20 @@
     </main>
 
     <!-- =======================================================================
-         MAJOR TAB 2: ACCOUNTS & BILLS (Organized into 4 clean sub-tabs)
+         MAJOR TAB 2: ACCOUNTS & BILLS
          ======================================================================= -->
     <main id="tab-money" class="hidden flex-col gap-4">
       <div class="flex items-center justify-between px-1">
         <div>
           <h2 class="text-xl font-extrabold text-slate-900">Accounts &amp; Bills</h2>
-          <p class="text-xs text-slate-500">Income, Savings, Credit Card, Remittance &amp; Loans</p>
+          <p class="text-xs text-slate-500">Income, Savings, Credit Card, Home Account &amp; Loans</p>
         </div>
       </div>
 
-      <!-- Sub-Tabs inside Accounts & Bills -->
       <div class="subtab-bar" role="tablist">
         <button type="button" data-subtab-group="accounts" data-subtab="income-sav" class="subtab-pill active">Income &amp; Savings</button>
-        <button type="button" data-subtab-group="accounts" data-subtab="cc-bill" class="subtab-pill">Card Bill</button>
-        <button type="button" data-subtab-group="accounts" data-subtab="remit" class="subtab-pill">Home Wallet</button>
+        <button type="button" data-subtab-group="accounts" data-subtab="cc-bill" class="subtab-pill">Credit Card</button>
+        <button type="button" data-subtab-group="accounts" data-subtab="remit" class="subtab-pill">Home Account</button>
         <button type="button" data-subtab-group="accounts" data-subtab="loans" class="subtab-pill">Loans</button>
       </div>
 
@@ -317,7 +319,7 @@
         <p id="cash-savings-invested-note" class="hidden text-[11px] text-sky-700 px-1"></p>
 
         <section class="ios-card p-4">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Salary Flow Summary</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Where Your Salary Went</h3>
           <div class="space-y-1.5 text-xs">
             <div class="flex justify-between"><span class="text-slate-500">Total Income</span><span id="flow-income" class="amount-sensitive font-bold text-emerald-700 tabular-nums">+ QAR 0.00</span></div>
             <div class="flex justify-between"><span class="text-slate-500">Salary Expenses</span><span id="flow-expenses" class="amount-sensitive font-bold text-rose-600 tabular-nums">- QAR 0.00</span></div>
@@ -352,13 +354,13 @@
       <div data-subpanel-group="accounts" data-subpanel="cc-bill" class="hidden flex-col gap-3">
         <section class="ios-card p-4 flex items-center justify-between">
           <div>
-            <p class="text-xs text-slate-500">Unpaid Credit Card Bill</p>
+            <p class="text-xs text-slate-500">Unpaid Credit Card Balance</p>
             <p id="cc-bill-badge" class="amount-sensitive text-xl font-extrabold text-purple-700 tabular-nums mt-0.5">Due: QAR 0.00</p>
             <p id="cc-paid-total-note" class="text-[11px] text-slate-400 tabular-nums mt-0.5">Charges: QAR 0 • Paid: QAR 0</p>
             <span id="flow-cc-due" class="hidden"></span>
           </div>
           <button type="button" data-open-window="win-pay-cc" class="px-4 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold">
-            Pay Bill
+            Pay Card
           </button>
         </section>
 
@@ -372,29 +374,29 @@
         </section>
       </div>
 
-      <!-- Sub-Tab 2.3: Home Remittance Wallet -->
+      <!-- Sub-Tab 2.3: Home Account -->
       <div data-subpanel-group="accounts" data-subpanel="remit" class="hidden flex-col gap-3">
         <section id="remit-wallet-section" class="ios-card p-4">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
               <span id="remit-wallet-flag" class="text-xl">🇵🇰</span>
               <div>
-                <h3 id="remit-wallet-heading" class="text-sm font-bold text-slate-900">Home Remittance Wallet</h3>
+                <h3 id="remit-wallet-heading" class="text-sm font-bold text-slate-900">Home Country Account</h3>
                 <p id="pk-bal-badge" class="amount-sensitive text-xs font-bold text-emerald-700 tabular-nums">Bal: QAR 0.00</p>
               </div>
             </div>
             <button type="button" data-open-window="win-remit" class="px-3.5 py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">
-              + Send Funds
+              + Send Home
             </button>
           </div>
-          <p id="remit-wallet-desc" class="text-xs text-slate-500">Track money sent home. Expenses and stocks funded from this wallet deduct automatically.</p>
+          <p id="remit-wallet-desc" class="text-xs text-slate-500">Track money sent to your home-country account. Expenses and stocks paid from this account deduct automatically.</p>
 
           <div class="mt-3 pt-3 border-t border-slate-100">
             <div class="flex items-center justify-between mb-1.5">
-              <h4 class="text-xs font-bold text-slate-600"><span data-remit-history-title>Remittance History</span></h4>
+              <h4 class="text-xs font-bold text-slate-600"><span data-remit-history-title>Transfers Sent Home</span></h4>
               <span id="pk-history-count" class="text-[11px] text-slate-400">0 entries</span>
             </div>
-            <p id="pk-transfers-empty" class="text-xs text-slate-400 text-center py-4">No remittances logged yet.</p>
+            <p id="pk-transfers-empty" class="text-xs text-slate-400 text-center py-4">No transfers sent home yet.</p>
             <ul id="pk-transfers-list" class="hidden divide-y divide-slate-100"></ul>
             <div id="pk-transfers-pager" class="hidden mt-2 pt-2 border-t border-slate-100 flex justify-center gap-2"></div>
           </div>
@@ -406,7 +408,7 @@
         <section id="loan-receivable-section" class="ios-card p-4">
           <div class="flex items-center justify-between mb-3">
             <div>
-              <h3 class="text-sm font-bold text-slate-900">🤝 Loans Given (Receivable)</h3>
+              <h3 class="text-sm font-bold text-slate-900">🤝 Money Lent to Others</h3>
               <p class="text-[11px] text-slate-400">Included in Zakat; enters Net Worth when repaid</p>
             </div>
             <strong id="loan-outstanding-badge" class="amount-sensitive text-sm font-extrabold text-slate-900 tabular-nums">QAR 0.00</strong>
@@ -432,7 +434,7 @@
                 <span>Include in Zakat</span>
               </label>
             </div>
-            <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">+ Add Loan Given</button>
+            <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">+ Add Money Lent</button>
           </form>
           <p id="loan-given-error" class="hidden text-xs text-rose-600 mb-2"></p>
 
@@ -452,7 +454,7 @@
         <section id="loan-borrowed-section" class="ios-card p-4">
           <div class="flex items-center justify-between mb-3">
             <div>
-              <h3 class="text-sm font-bold text-slate-900">📥 Loans Received (Borrowed)</h3>
+              <h3 class="text-sm font-bold text-slate-900">📥 Money Borrowed (Loans Owed)</h3>
               <p class="text-[11px] text-slate-400">Choose whether to include in Net Worth &amp; Zakat, and where funds were deposited</p>
             </div>
             <strong id="loan-borrowed-outstanding-badge" class="amount-sensitive text-sm font-extrabold text-rose-600 tabular-nums">QAR 0.00</strong>
@@ -465,7 +467,7 @@
             <select id="loan-received-dest-select" aria-label="Deposit loan received into account" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-semibold">
               <option value="salary">💼 Add to Salary Account</option>
               <option value="savings">💰 Add to Savings</option>
-              <option value="pakistan">🇵🇰 Add to Pakistan Account</option>
+              <option value="pakistan">🇵🇰 Add to Home Account</option>
             </select>
             <div class="sm:col-span-2 flex flex-wrap items-center gap-3 px-1 py-1 text-[11px] font-semibold text-slate-700">
               <label class="inline-flex items-center gap-1.5 cursor-pointer">
@@ -477,18 +479,18 @@
                 <span>Include in Zakat</span>
               </label>
             </div>
-            <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Add Loan Received</button>
+            <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Add Money Borrowed</button>
           </form>
           <p id="loan-received-error" class="hidden text-xs text-rose-600 mb-2"></p>
 
-          <p id="loan-borrowed-empty" class="text-xs text-slate-400 text-center py-3">No loans received logged yet.</p>
+          <p id="loan-borrowed-empty" class="text-xs text-slate-400 text-center py-3">No borrowed loans logged yet.</p>
           <ul id="loan-borrowed-list" class="divide-y divide-slate-100 hidden"></ul>
         </section>
       </div>
     </main>
 
     <!-- =======================================================================
-         MAJOR TAB 3: INVESTMENTS (Clean Portfolio + Action Windows + Sub-Tabs)
+         MAJOR TAB 3: INVESTMENTS
          ======================================================================= -->
     <main id="tab-invest" class="hidden flex-col gap-4">
       <div class="flex items-center justify-between px-1">
@@ -497,7 +499,7 @@
           <p class="text-xs text-slate-500">Live Portfolio &amp; Asset Classes</p>
         </div>
         <button id="refresh-all-assets-btn" type="button" class="px-3.5 py-2 rounded-full bg-emerald-50 text-[#0d6e52] text-xs font-bold">
-          🔄 Refresh Live
+          🔄 Refresh Prices
         </button>
       </div>
 
@@ -506,7 +508,7 @@
         <p class="text-xs text-slate-400 font-semibold">Total Portfolio Value</p>
         <div class="flex items-baseline justify-between gap-2 mt-1">
           <p id="portfolio-grand-value" class="amount-sensitive text-2xl font-extrabold text-slate-900 tabular-nums">QAR 0.00</p>
-          <span id="portfolio-grand-pl" class="amount-sensitive text-xs font-bold tabular-nums text-emerald-600">Live P&amp;L: QAR 0 (0.0%)</span>
+          <span id="portfolio-grand-pl" class="amount-sensitive text-xs font-bold tabular-nums text-emerald-600">Gain/Loss: QAR 0 (0.0%)</span>
         </div>
         <p id="portfolio-grand-cost" class="text-[11px] text-slate-400 tabular-nums mt-0.5">Total Invested: QAR 0.00</p>
         <span id="invest-total-value" class="hidden"></span>
@@ -517,7 +519,7 @@
         <span id="gold-grams-total" class="hidden"></span>
       </section>
 
-      <!-- Separate Popup Window Buttons for Adding Each Asset Class -->
+      <!-- Add Asset Buttons -->
       <section class="grid grid-cols-3 gap-2">
         <button type="button" data-open-window="win-add-stock" class="icon-window-btn">
           <span class="icon-window-badge bg-sky-50 text-sky-700">📈</span>
@@ -533,21 +535,21 @@
         </button>
       </section>
 
-      <!-- Investments Sub-Tabs: Markets | Gold & Metals | Property & Other | History -->
+      <!-- Investments Sub-Tabs: Markets | Gold & Metals | Property & Other | Activity -->
       <div class="subtab-bar" role="tablist">
         <button type="button" data-subtab-group="invest" data-subtab="markets" class="subtab-pill active">Markets</button>
         <button type="button" data-subtab-group="invest" data-subtab="metals" class="subtab-pill">Gold &amp; Metals</button>
         <button type="button" data-subtab-group="invest" data-subtab="property" class="subtab-pill">Property</button>
-        <button type="button" data-subtab-group="invest" data-subtab="history" class="subtab-pill">Trade Log</button>
+        <button type="button" data-subtab-group="invest" data-subtab="history" class="subtab-pill">Activity</button>
       </div>
 
       <!-- Invest Sub-Tab 1: Markets -->
       <div data-subpanel-group="invest" data-subpanel="markets" class="flex flex-col gap-3">
-        <!-- Brokerage Cash -->
+        <!-- Uninvested Cash in Brokerage -->
         <section class="ios-card px-4 py-3 flex flex-col gap-2">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-[11px] font-semibold text-slate-500">💼 Brokerage Cash</p>
+              <p class="text-[11px] font-semibold text-slate-500">💼 Uninvested Brokerage Cash</p>
               <div class="flex items-baseline gap-2">
                 <p id="brokerage-cash-qar" class="amount-sensitive text-sm font-extrabold text-slate-900 tabular-nums">QAR 0.00</p>
                 <span id="brokerage-cash-pkr" class="text-[11px] text-slate-400 tabular-nums"></span>
@@ -555,12 +557,13 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button id="brokerage-withdraw-toggle-btn" type="button" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">Withdraw</button>
-              <button id="stock-feed-toggle-btn" type="button" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-full">⚙️ Feed</button>
+              <button id="stock-feed-toggle-btn" type="button" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-full">⚙️ Price Feed</button>
               <button id="refresh-stocks-btn" type="button" class="text-xs font-bold text-[#0d6e52] bg-emerald-50 px-3 py-1.5 rounded-full">Refresh</button>
             </div>
           </div>
 
           <form id="stock-feed-form" class="hidden pt-2 border-t border-slate-100 flex flex-col gap-2" novalidate>
+            <p class="text-[10px] text-slate-500">Optional custom price server URL for live stock quotes.</p>
             <div class="flex gap-1.5">
               <input id="stock-feed-url-input" type="url" placeholder="https://your-worker.workers.dev" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-100 text-xs">
               <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Save</button>
@@ -573,7 +576,7 @@
               <input id="brokerage-withdraw-amount" type="number" step="0.01" min="0.01" placeholder="Amount" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold tabular-nums">
               <select id="brokerage-withdraw-dest" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-semibold">
                 <option value="savings">💰 Cash Savings</option>
-                <option value="pakistan" data-remit-opt>🌍 Home Wallet</option>
+                <option value="pakistan" data-remit-opt>🌍 Home Account</option>
                 <option value="salary">💵 Available Salary</option>
               </select>
             </div>
@@ -588,17 +591,17 @@
         <div class="flex flex-wrap gap-1 px-0.5" id="holdings-filter-bar">
           <button type="button" data-hold-filter="ALL" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0d6e52] text-white">All</button>
           <button type="button" data-hold-filter="STOCK" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Stocks</button>
-          <button type="button" data-hold-filter="ETF" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">ETFs</button>
-          <button type="button" data-hold-filter="FUND" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Funds</button>
+          <button type="button" data-hold-filter="ETF" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Index Funds (ETFs)</button>
+          <button type="button" data-hold-filter="FUND" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Mutual Funds</button>
           <button type="button" data-hold-filter="CRYPTO" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Crypto</button>
           <button type="button" data-hold-filter="COMMODITY" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Commodities</button>
-          <button type="button" data-hold-filter="SUKUK_REIT" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Sukuk/REIT</button>
+          <button type="button" data-hold-filter="SUKUK_REIT" title="Islamic bonds (Sukuk) and property funds (REITs)" class="hold-filter-btn px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">Bonds &amp; Property</button>
         </div>
 
         <div class="ios-card overflow-hidden">
           <div id="invest-empty" class="p-6 text-center">
-            <p class="text-sm font-bold text-slate-700">No market assets yet</p>
-            <p class="text-xs text-slate-400 mt-1">Tap <strong>+ Markets</strong> above to add stocks, ETFs, funds, or crypto.</p>
+            <p class="text-sm font-bold text-slate-700">No market investments yet</p>
+            <p class="text-xs text-slate-400 mt-1">Tap <strong>+ Markets</strong> above to add stocks, funds, or crypto.</p>
           </div>
           <ul id="invest-list" class="divide-y divide-slate-100 hidden"></ul>
           <div id="invest-pager" class="hidden border-t border-slate-100 p-2 flex justify-center gap-2"></div>
@@ -611,7 +614,7 @@
       <div data-subpanel-group="invest" data-subpanel="metals" class="hidden flex-col gap-3">
         <div class="flex items-center justify-between px-1 gap-2">
           <h3 class="text-sm font-bold text-slate-900">Gold &amp; Metals</h3>
-          <input id="gold-cert-search" type="search" maxlength="36" placeholder="🔍 Search cert #..." class="w-40 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px]">
+          <input id="gold-cert-search" type="search" maxlength="36" placeholder="🔍 Search certificate #..." class="w-44 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px]">
         </div>
         <div class="ios-card overflow-hidden">
           <div id="gold-empty" class="p-6 text-center">
@@ -635,11 +638,11 @@
         </div>
       </div>
 
-      <!-- Invest Sub-Tab 4: Sold History & Trade Log -->
+      <!-- Invest Sub-Tab 4: Buy & Sell History -->
       <div data-subpanel-group="invest" data-subpanel="history" class="hidden flex-col gap-3">
         <section class="ios-card overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <h4 class="text-xs font-bold text-slate-800">Trade Log</h4>
+            <h4 class="text-xs font-bold text-slate-800">Buy &amp; Sell History</h4>
             <div class="inline-flex bg-slate-100 p-0.5 rounded-lg">
               <button type="button" data-log-filter="ALL" class="tradelog-filter-btn px-2 py-0.5 rounded-md text-[10px] font-bold bg-white text-[#0d6e52]">All</button>
               <button type="button" data-log-filter="BUY" class="tradelog-filter-btn px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-500">Buys</button>
@@ -650,7 +653,7 @@
             <span id="tradelog-symbol-filter-label" class="font-semibold text-emerald-800"></span>
             <button id="clear-tradelog-symbol-btn" type="button" class="text-[11px] font-bold text-emerald-700">Show All</button>
           </div>
-          <div id="tradelog-empty" class="p-4 text-center text-xs text-slate-400">No trades recorded yet.</div>
+          <div id="tradelog-empty" class="p-4 text-center text-xs text-slate-400">No buys or sells recorded yet.</div>
           <ul id="tradelog-list" class="divide-y divide-slate-100 hidden"></ul>
           <div id="tradelog-pager" class="hidden p-2 flex justify-center gap-2">
             <button id="tradelog-load-more-btn" type="button" class="text-xs font-bold text-[#0d6e52] px-3 py-1 rounded-lg bg-emerald-50">Show More</button>
@@ -675,7 +678,7 @@
     </main>
 
     <!-- =======================================================================
-         MAJOR TAB 4: REPORTS & ZAKAT (Organized into 3 clean sub-tabs)
+         MAJOR TAB 4: REPORTS & ZAKAT
          ======================================================================= -->
     <main id="tab-summary" class="hidden flex-col gap-4">
       <div class="flex items-center justify-between px-1">
@@ -688,7 +691,6 @@
         </button>
       </div>
 
-      <!-- Reports Sub-Tabs: Spending | Net Worth | Zakat -->
       <div class="subtab-bar" role="tablist">
         <button type="button" data-subtab-group="reports" data-subtab="spending" class="subtab-pill active">Spending</button>
         <button type="button" data-subtab-group="reports" data-subtab="networth" class="subtab-pill">Net Worth</button>
@@ -698,7 +700,7 @@
       <!-- Reports Sub-Tab 1: Spending & Allocation -->
       <div data-subpanel-group="reports" data-subpanel="spending" class="flex flex-col gap-3">
         <div class="grid grid-cols-3 bg-[#e6ece9] p-1 rounded-2xl gap-1">
-          <button type="button" data-summary-mode="month" class="summary-mode-btn py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-2xs">Salary Cycle</button>
+          <button type="button" data-summary-mode="month" class="summary-mode-btn py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-2xs">Pay Period</button>
           <button type="button" data-summary-mode="year" class="summary-mode-btn py-1.5 rounded-xl text-xs font-semibold text-slate-500">Year</button>
           <button type="button" data-summary-mode="all" class="summary-mode-btn py-1.5 rounded-xl text-xs font-semibold text-slate-500">All Time</button>
         </div>
@@ -760,7 +762,7 @@
         </section>
 
         <section class="ios-card p-4">
-          <div class="flex justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Quick Picks (% of Income)</h3><span id="summary-qp-label" class="text-xs text-slate-400"></span></div>
+          <div class="flex justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Frequent Items (% of Income)</h3><span id="summary-qp-label" class="text-xs text-slate-400"></span></div>
           <p id="summary-qp-total" class="text-xs text-slate-500 mb-2"></p>
           <div id="summary-quickpick-breakdown" class="space-y-2"></div>
         </section>
@@ -774,10 +776,10 @@
           <div class="grid grid-cols-2 gap-2 text-xs mt-3">
             <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">💵 Salary Left</p><p id="nw-salary" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p></div>
             <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">🏦 Savings</p><p id="nw-savings" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p></div>
-            <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400"><span data-remit-nw-label>🇵🇰 Home Wallet</span></p><p id="nw-pk" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-pk-pkr" class="text-[10px] text-emerald-700 tabular-nums">PKR 0</p></div>
-            <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">📈 Stocks</p><p id="nw-stocks" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-stocks-pl" class="text-[10px] text-slate-400 tabular-nums">P&amp;L: QAR 0</p></div>
+            <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400"><span data-remit-nw-label>🇵🇰 Home Account</span></p><p id="nw-pk" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-pk-pkr" class="text-[10px] text-emerald-700 tabular-nums">PKR 0</p></div>
+            <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">📈 Stocks</p><p id="nw-stocks" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-stocks-pl" class="text-[10px] text-slate-400 tabular-nums">Gain/Loss: QAR 0</p></div>
             <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">🪙 Gold</p><p id="nw-gold" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-gold-g" class="text-[10px] text-amber-700 tabular-nums">0.00 g</p></div>
-            <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">🌐 Other / CC</p><p id="nw-other" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-cc-due" class="text-[10px] text-purple-700 font-semibold tabular-nums">CC Due: QAR 0</p></div>
+            <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">🌐 Other / Card</p><p id="nw-other" class="amount-sensitive font-bold text-slate-900 tabular-nums mt-0.5">QAR 0</p><p id="nw-cc-due" class="text-[10px] text-purple-700 font-semibold tabular-nums">Card Bill: QAR 0</p></div>
             <div class="col-span-2 rounded-2xl bg-slate-50 p-3 flex justify-between items-center">
               <div><p class="text-[10px] text-slate-400">🤝 Loans Repaid</p><p id="nw-loan-received" class="amount-sensitive font-bold text-slate-900 tabular-nums">QAR 0</p></div>
               <p id="nw-loan-outstanding" class="text-xs text-amber-700 font-semibold tabular-nums">Due Back: QAR 0</p>
@@ -805,7 +807,7 @@
               <h3 class="text-sm font-bold text-slate-900">Zakat Calculator</h3>
             </div>
             <div class="flex items-center gap-1.5">
-              <select id="zakat-madhhab-select" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-800">
+              <select id="zakat-madhhab-select" aria-label="Islamic legal school" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-800">
                 <option value="hanafi" selected>Hanafi</option>
                 <option value="maliki">Maliki</option>
                 <option value="shafii">Shafi&apos;i</option>
@@ -817,12 +819,29 @@
             </div>
           </div>
 
+          <!-- Plain-English Definitions of Nisab & Hawl -->
+          <div class="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3 text-[11px] text-slate-700 space-y-1">
+            <p><strong class="text-emerald-900">What is Nisab?</strong> The minimum amount of savings &amp; assets you must own before Zakat applies (equal to 87.48g of gold or 612.36g of silver).</p>
+            <p><strong class="text-emerald-900">What is a Zakat Year (Hawl)?</strong> Once your wealth stays above Nisab for 1 full lunar year (354 days), 2.5% Zakat becomes due.</p>
+          </div>
+
+          <!-- Optional Zakat Start Date (moved here for anyone who skipped during setup) -->
+          <div class="rounded-2xl bg-slate-50 p-3 text-xs">
+            <label for="zakat-nisab-date-input" class="block font-bold text-slate-800">Zakat Start Date (Nisab Reached Date)</label>
+            <p class="text-[10px] text-slate-500 mt-0.5 mb-2">Optional — pick the date your savings first reached the minimum threshold (Nisab). Leave blank to auto-start when your wealth qualifies.</p>
+            <div class="flex items-center gap-2">
+              <input id="zakat-nisab-date-input" type="date" class="flex-1 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold">
+              <button id="zakat-save-nisab-btn" type="button" class="px-3 py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Save Date</button>
+              <button id="zakat-clear-nisab-btn" type="button" class="px-2.5 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-semibold">Clear</button>
+            </div>
+          </div>
+
           <div id="hanafi-zakat-panel" class="flex flex-col gap-3 pt-2 border-t border-slate-100">
-            <p id="zakat-auto-rule-sub" class="text-[11px] text-slate-500">Auto Nisab calculation based on live spot prices.</p>
-            <div class="flex items-center gap-1.5 text-[10px]">
-              <span class="font-semibold text-slate-500">Metal Rate:</span>
-              <button type="button" id="zakat-metal-mode-gross" class="px-2.5 py-1 rounded-lg font-bold bg-[#0d6e52] text-white">Gross Spot</button>
-              <button type="button" id="zakat-metal-mode-net" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 text-slate-700">Net After Fee</button>
+            <p id="zakat-auto-rule-sub" class="text-[11px] text-slate-500">Minimum wealth threshold calculated automatically from today's gold and silver prices.</p>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span class="font-semibold text-slate-500">Gold/Silver Valuation:</span>
+              <button type="button" id="zakat-metal-mode-gross" title="Full market price before dealer resale deductions" class="px-2.5 py-1 rounded-lg font-bold bg-[#0d6e52] text-white">Full Market Value</button>
+              <button type="button" id="zakat-metal-mode-net" title="Estimated resale value after dealer fee" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 text-slate-700">After Resale Fee</button>
             </div>
 
             <div id="zakat-pending-warning" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
@@ -834,8 +853,8 @@
             </div>
 
             <div class="grid grid-cols-3 gap-2 text-xs">
-              <div class="rounded-2xl bg-slate-50 p-3"><p id="zakat-nisab-label" class="text-[10px] text-slate-400">Nisab</p><p id="zakat-nisab-threshold" class="font-extrabold text-slate-900 tabular-nums mt-0.5">--</p></div>
-              <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">Zakatable</p><p id="zakat-net-assets" class="font-extrabold text-slate-900 tabular-nums mt-0.5">--</p></div>
+              <div class="rounded-2xl bg-slate-50 p-3"><p id="zakat-nisab-label" class="text-[10px] text-slate-400">Minimum (Nisab)</p><p id="zakat-nisab-threshold" class="font-extrabold text-slate-900 tabular-nums mt-0.5">--</p></div>
+              <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] text-slate-400">Eligible Wealth</p><p id="zakat-net-assets" class="font-extrabold text-slate-900 tabular-nums mt-0.5">--</p></div>
               <div class="rounded-2xl bg-[#0d6e52] text-white p-3"><p class="text-[10px] text-emerald-100">Zakat (2.5%)</p><p id="zakat-payable-amount" class="font-extrabold tabular-nums mt-0.5">--</p></div>
             </div>
 
@@ -846,15 +865,15 @@
 
             <div class="rounded-2xl bg-slate-50 p-3 text-xs">
               <div class="flex items-center justify-between">
-                <span class="font-semibold text-slate-700">Change Since Nisab Date</span>
+                <span class="font-semibold text-slate-700">Wealth Change Since Start Date</span>
                 <span id="zakat-nisab-net-delta" class="font-bold text-slate-900">--</span>
               </div>
               <p id="zakat-nisab-delta-sub" class="text-[10px] text-slate-400 mt-0.5"></p>
             </div>
 
             <div class="rounded-2xl bg-slate-50 p-3 text-xs">
-              <p class="font-bold text-slate-800 mb-1.5">Hawl Years</p>
-              <p id="zakat-years-empty" class="text-[11px] text-slate-400">Set your Nisab date in Settings to track Hawl cycles.</p>
+              <p class="font-bold text-slate-800 mb-1.5">Yearly Zakat Schedule (every 354 days)</p>
+              <p id="zakat-years-empty" class="text-[11px] text-slate-400">Set your Zakat Start Date above to track yearly due dates.</p>
               <ul id="zakat-years-list" class="divide-y divide-slate-200/70 hidden"></ul>
             </div>
 
@@ -865,8 +884,8 @@
               <select id="zakat-paid-source" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-semibold">
                 <option value="salary">💵 Salary</option>
                 <option value="savings">💰 Savings</option>
-                <option value="credit">💳 Card</option>
-                <option value="pakistan">🇵🇰 Home</option>
+                <option value="credit">💳 Credit Card</option>
+                <option value="pakistan">🇵🇰 Home Account</option>
               </select>
               <div class="sm:col-span-2 flex gap-2">
                 <button id="zakat-fill-calc-btn" type="button" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">Fill Calculated</button>
@@ -889,7 +908,7 @@
   </div>
 
   <!-- =======================================================================
-       4 MAJOR BOTTOM TABS (Overview | Accounts | Investments | Reports)
+       4 MAJOR BOTTOM TABS
        ======================================================================= -->
   <nav id="mobile-bottom-nav" aria-label="Major Tabs" class="fixed left-0 right-0 z-30">
     <div class="max-w-md mx-auto grid grid-cols-4">
@@ -913,8 +932,58 @@
   </nav>
 
   <!-- =======================================================================
-       SEPARATE DEDICATED POPUP WINDOWS FOR EVERY ACTION ICON
+       POPUP WINDOWS FOR EVERY ACTION
        ======================================================================= -->
+
+  <!-- WINDOW: More Actions (keeps first screen simple with 4 main actions) -->
+  <div id="win-more" class="app-window-backdrop" role="dialog" aria-modal="true">
+    <div class="app-window-box flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">More Actions</h3>
+          <p class="text-[11px] text-slate-500">Additional tools when you need them</p>
+        </div>
+        <button type="button" data-close-window="win-more" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
+      </div>
+      <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl overflow-hidden">
+        <button type="button" data-open-window="win-pay-cc" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center text-base">💳</span>
+            <div><p class="text-xs font-bold text-slate-900">Pay Credit Card Bill</p><p class="text-[11px] text-slate-400">Record a card payment from salary or savings</p></div>
+          </div>
+          <span class="text-slate-400 font-bold">&rsaquo;</span>
+        </button>
+        <button type="button" data-open-window="win-remit" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-base">🌍</span>
+            <div><p class="text-xs font-bold text-slate-900">Send Money Home</p><p class="text-[11px] text-slate-400">Log transfers to your home-country account</p></div>
+          </div>
+          <span class="text-slate-400 font-bold">&rsaquo;</span>
+        </button>
+        <button type="button" data-open-window="win-sms" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-base">💬</span>
+            <div><p class="text-xs font-bold text-slate-900">Paste Bank SMS</p><p class="text-[11px] text-slate-400">Auto-add an expense from a bank text alert</p></div>
+          </div>
+          <span class="text-slate-400 font-bold">&rsaquo;</span>
+        </button>
+        <button type="button" data-open-window="win-backup" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-base">🛡️</span>
+            <div><p class="text-xs font-bold text-slate-900">Backups &amp; Excel Export</p><p class="text-[11px] text-slate-400">Save a backup file before changing phones, or export</p></div>
+          </div>
+          <span class="text-slate-400 font-bold">&rsaquo;</span>
+        </button>
+        <button type="button" data-open-window="win-settings" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-base">⚙️</span>
+            <div><p class="text-xs font-bold text-slate-900">Settings &amp; Categories</p><p class="text-[11px] text-slate-400">Currency, payday schedule, categories &amp; theme</p></div>
+          </div>
+          <span class="text-slate-400 font-bold">&rsaquo;</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- WINDOW 1: Add Expense -->
   <div id="win-add-expense" class="app-window-backdrop" role="dialog" aria-modal="true">
@@ -922,18 +991,21 @@
       <div class="flex items-center justify-between mb-3">
         <div>
           <h3 class="text-base font-extrabold text-slate-900">💸 Add Expense</h3>
-          <p id="fx-status-pill" class="text-[10px] text-emerald-700 font-semibold">Live FX</p>
+          <p id="fx-status-pill" class="text-[10px] text-emerald-700 font-semibold">Live exchange rates</p>
         </div>
         <button type="button" data-close-window="win-add-expense" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
       </div>
       <form id="custom-expense-form" class="flex flex-col gap-3" novalidate>
-        <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-pay-method="debit" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-[#0d6e52] text-white">💵 Salary</button>
-          <button type="button" data-pay-method="savings" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💰 Savings</button>
-          <button type="button" data-pay-method="credit" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💳 Card</button>
-          <button type="button" data-pay-method="pakistan" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700"><span data-remit-btn-label>🇵🇰 Home</span></button>
+        <div>
+          <span class="block text-[11px] font-bold text-slate-500 mb-1">Paid from</span>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-pay-method="debit" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-[#0d6e52] text-white">💵 Salary</button>
+            <button type="button" data-pay-method="savings" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💰 Savings</button>
+            <button type="button" data-pay-method="credit" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💳 Card</button>
+            <button type="button" data-pay-method="pakistan" class="pay-method-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700"><span data-remit-btn-label>🇵🇰 Home</span></button>
+          </div>
+          <p id="pay-method-hint" class="text-[11px] text-emerald-700 font-medium mt-1">Deducts from your Available Salary Balance right away.</p>
         </div>
-        <p id="pay-method-hint" class="text-[11px] text-emerald-700 font-medium">Deducts from your Available Salary Balance.</p>
 
         <div>
           <div class="flex items-center justify-between mb-1">
@@ -1035,10 +1107,10 @@
         <button type="button" data-close-window="win-add-savings" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
       </div>
       <div class="grid grid-cols-2 gap-2 mb-2">
-        <button type="button" data-savings-mode="salary" class="savings-mode-btn py-2 rounded-xl text-xs font-bold bg-[#0d6e52] text-white">💼 From Salary</button>
-        <button type="button" data-savings-mode="existing" class="savings-mode-btn py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🏦 Already Have</button>
+        <button type="button" data-savings-mode="salary" class="savings-mode-btn py-2 rounded-xl text-xs font-bold bg-[#0d6e52] text-white">💼 Move from Salary</button>
+        <button type="button" data-savings-mode="existing" class="savings-mode-btn py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🏦 Already Saved</button>
       </div>
-      <p id="savings-mode-hint" class="text-[11px] text-slate-400 mb-2.5">Deducts from Salary and adds to Savings.</p>
+      <p id="savings-mode-hint" class="text-[11px] text-slate-400 mb-2.5">Deducts from Salary and adds to Cash Savings.</p>
       <span id="savings-mode-badge" class="hidden"></span>
       <div class="grid grid-cols-3 gap-2 mb-2.5">
         <button type="button" data-quick-save="500" class="py-2 rounded-xl bg-emerald-50 text-emerald-800 font-bold text-xs">+ 500</button>
@@ -1082,7 +1154,7 @@
           <button type="submit" class="px-4 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold">Pay</button>
         </div>
         <div class="flex items-center justify-between">
-          <button id="cc-pay-full-btn" type="button" class="text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1.5 rounded-xl">Pay Full Due</button>
+          <button id="cc-pay-full-btn" type="button" class="text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1.5 rounded-xl">Pay Full Balance</button>
           <input id="cc-pay-date" type="date" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs">
         </div>
         <p id="cc-pay-error" class="hidden text-xs text-rose-600"></p>
@@ -1090,11 +1162,11 @@
     </div>
   </div>
 
-  <!-- WINDOW 5: Send Remittance -->
+  <!-- WINDOW 5: Send Money Home -->
   <div id="win-remit" class="app-window-backdrop" role="dialog" aria-modal="true">
     <div class="app-window-box">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-extrabold text-slate-900">🌍 Send to Home Wallet</h3>
+        <h3 class="text-base font-extrabold text-slate-900">🌍 Send Money Home</h3>
         <button type="button" data-close-window="win-remit" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
       </div>
       <div class="grid grid-cols-3 gap-1.5 mb-2.5">
@@ -1103,9 +1175,9 @@
         <button type="button" data-pk-mode="existing" class="pk-mode-btn py-1.5 rounded-xl text-[10px] font-bold bg-slate-100 text-slate-700"><span data-remit-existing-label>🏦 Existing</span></button>
       </div>
       <select id="pk-purpose-select" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-semibold mb-2.5">
-        <option value="Both (Expenses + PSX)">Both (Expenses + Investments)</option>
-        <option value="PK Expenses">Family Expenses</option>
-        <option value="PSX Investment">Investments</option>
+        <option value="Both (Expenses + Investments)">Both (Family Expenses + Investments)</option>
+        <option value="Home Expenses">Family Expenses</option>
+        <option value="Investments">Investments</option>
       </select>
       <form id="pk-transfer-form" class="flex flex-col gap-2.5" novalidate>
         <div class="flex gap-2">
@@ -1137,7 +1209,7 @@
             <option value="auto">Account: Auto</option>
             <option value="debit">💵 Salary</option>
             <option value="savings">💰 Savings</option>
-            <option value="credit">💳 Card</option>
+            <option value="credit">💳 Credit Card</option>
           </select>
         </div>
         <div class="flex items-center justify-between gap-2">
@@ -1158,8 +1230,8 @@
     <div class="app-window-box">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <h3 class="text-base font-extrabold text-slate-900">📈 Add Market Asset</h3>
-          <p id="invest-fx-note" class="text-[10px] text-slate-400">Stocks, ETFs, Funds, Crypto</p>
+          <h3 class="text-base font-extrabold text-slate-900">📈 Add Market Investment</h3>
+          <p id="invest-fx-note" class="text-[10px] text-slate-400">Stocks, Index Funds, Mutual Funds, Islamic Bonds &amp; Crypto</p>
         </div>
         <button type="button" data-close-window="win-add-stock" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
       </div>
@@ -1168,21 +1240,21 @@
           <button type="button" data-asset-class="ALL" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-[#0d6e52] text-white">All</button>
           <button type="button" data-asset-class="STOCK" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Stocks</button>
           <button type="button" data-asset-class="ETF" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">ETFs</button>
-          <button type="button" data-asset-class="FUND" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Funds</button>
+          <button type="button" data-asset-class="FUND" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Mutual Funds</button>
           <button type="button" data-asset-class="CRYPTO" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Crypto</button>
           <button type="button" data-asset-class="COMMODITY" class="asset-class-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Commodities</button>
         </div>
 
         <div class="grid grid-cols-2 gap-1.5">
-          <button type="button" data-invest-own="existing" class="invest-own-btn py-2 px-2 rounded-xl text-[11px] font-bold bg-[#0d6e52] text-white">🏦 Owned</button>
-          <button type="button" data-invest-own="pakistan" class="invest-own-btn py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700"><span data-remit-invest-label>🌍 Home Wallet</span></button>
+          <button type="button" data-invest-own="existing" class="invest-own-btn py-2 px-2 rounded-xl text-[11px] font-bold bg-[#0d6e52] text-white">🏦 Already Owned</button>
+          <button type="button" data-invest-own="pakistan" class="invest-own-btn py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700"><span data-remit-invest-label>🌍 Home Account</span></button>
           <button type="button" data-invest-own="salary" class="invest-own-btn py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700"><span data-base-salary-label>💼 Salary</span></button>
           <button type="button" data-invest-own="savings" class="invest-own-btn py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💰 Savings</button>
-          <button type="button" id="invest-own-brokerage-btn" data-invest-own="brokerage" class="invest-own-btn col-span-2 py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💼 Brokerage Cash</button>
+          <button type="button" id="invest-own-brokerage-btn" data-invest-own="brokerage" class="invest-own-btn col-span-2 py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700">💼 Uninvested Brokerage Cash</button>
         </div>
 
         <div class="relative">
-          <input id="invest-symbol-input" type="text" autocomplete="off" maxlength="32" placeholder="Search ticker or company..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold">
+          <input id="invest-symbol-input" type="text" autocomplete="off" maxlength="32" placeholder="Search symbol or company..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold">
           <ul id="stock-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto z-20 divide-y divide-slate-100"></ul>
         </div>
 
@@ -1215,13 +1287,13 @@
           </div>
         </div>
 
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Add Asset</button>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Add Investment</button>
         <p id="invest-error" class="hidden text-xs text-rose-600"></p>
       </form>
     </div>
   </div>
 
-  <!-- WINDOW 8: Add Gold / Metal / Commodity -->
+  <!-- WINDOW 8: Add Gold / Metal -->
   <div id="win-add-gold" class="app-window-backdrop" role="dialog" aria-modal="true">
     <div class="app-window-box">
       <div class="flex items-center justify-between mb-3">
@@ -1236,13 +1308,13 @@
           <option value="24K" selected>🪙 24K Pure Gold (per gram)</option>
           <option value="22K">🪙 22K Gold 916 (per gram)</option>
           <option value="18K">🪙 18K Gold 750 (per gram)</option>
-          <option value="XAG">🥈 Silver Spot (per gram)</option>
-          <option value="XPT">⚪ Platinum Spot (per gram)</option>
-          <option value="HG">🔶 Copper Spot (per gram)</option>
+          <option value="XAG">🥈 Silver Market Price (per gram)</option>
+          <option value="XPT">⚪ Platinum Market Price (per gram)</option>
+          <option value="HG">🔶 Copper Market Price (per gram)</option>
         </select>
 
         <div class="rounded-xl bg-amber-50 p-2.5 flex justify-between items-center">
-          <div><p id="selected-commodity-title" class="text-xs font-bold text-amber-900">24K Pure Gold</p><p id="gold-rate-status" class="text-[10px] text-amber-700">Live rate</p></div>
+          <div><p id="selected-commodity-title" class="text-xs font-bold text-amber-900">24K Pure Gold</p><p id="gold-rate-status" class="text-[10px] text-amber-700">Today's market price</p></div>
           <div class="text-right"><p id="commodity-live-rate-badge" class="text-sm font-extrabold text-amber-800">--</p><p id="selected-commodity-unit-label" class="text-[10px] text-amber-700">per g</p></div>
         </div>
 
@@ -1270,7 +1342,7 @@
             <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-amber-700 text-[10px] font-bold">%</span>
           </div>
         </div>
-        <p id="gold-fee-hint" class="text-[10px] text-amber-700">24K defaults to 2% sell deduction.</p>
+        <p id="gold-fee-hint" class="text-[10px] text-amber-700">24K defaults to 2% dealer resale fee.</p>
 
         <div id="gold-cert-wrap"><input id="gold-cert-input" type="text" maxlength="36" placeholder="Certificate # (optional)" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs"></div>
         <div id="gold-making-wrap" class="hidden"><input id="gold-making-input" type="number" step="0.01" min="0" placeholder="Making charges" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs"></div>
@@ -1318,27 +1390,29 @@
     </div>
   </div>
 
-  <!-- WINDOW 10: Salary Cycle Window -->
+  <!-- WINDOW 10: Payday Schedule Window -->
   <div id="win-cycle" class="app-window-backdrop" role="dialog" aria-modal="true">
     <div class="app-window-box">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-extrabold text-slate-900">📅 Salary Cycle</h3>
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-extrabold text-slate-900">📅 Payday Schedule</h3>
         <button type="button" data-close-window="win-cycle" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
       </div>
+      <p class="text-[11px] text-slate-500 mb-3">Your monthly budget runs from one payday to the next.</p>
       <form id="cycle-settings-form" class="flex flex-col gap-3" novalidate>
         <div>
           <label for="cycle-day-input" class="block text-xs font-bold text-slate-700 mb-1">Payday of Month (1–31)</label>
           <input id="cycle-day-input" type="number" min="1" max="31" value="25" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 text-xs font-bold">
         </div>
         <div>
-          <label for="cycle-weekend-select" class="block text-xs font-bold text-slate-700 mb-1">Weekend Adjustment</label>
+          <label for="cycle-weekend-select" class="block text-xs font-bold text-slate-700 mb-0.5">If Payday Lands on a Weekend</label>
+          <p class="text-[10px] text-slate-400 mb-1">Choose whether your employer pays earlier or on the next working day.</p>
           <select id="cycle-weekend-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold">
-            <option value="fri_sat">Fri/Sat → Thu</option>
-            <option value="sat_sun">Sat/Sun → Fri</option>
-            <option value="none">Exact day</option>
+            <option value="fri_sat">Pay early on Thursday (if Fri/Sat weekend)</option>
+            <option value="sat_sun">Pay early on Friday (if Sat/Sun weekend)</option>
+            <option value="none">Keep exact date</option>
           </select>
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Save Cycle</button>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Save Payday Schedule</button>
         <button id="cycle-settings-cancel-btn" type="button" class="hidden"></button>
       </form>
     </div>
@@ -1354,7 +1428,7 @@
 
       <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl overflow-hidden">
         <button type="button" id="open-prefs-modal-btn" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
-          <div><p class="text-xs font-bold text-slate-900">🌍 Currency &amp; Home Wallet</p><p class="text-[11px] text-slate-400">Change country, payday, or Zakat Nisab date</p></div>
+          <div><p class="text-xs font-bold text-slate-900">🌍 Currency &amp; Home Account</p><p class="text-[11px] text-slate-400">Change main currency, home wallet, or payday</p></div>
           <span class="text-slate-400 font-bold">&rsaquo;</span>
         </button>
         <button type="button" id="settings-cat-btn" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
@@ -1362,15 +1436,18 @@
           <span class="text-slate-400 font-bold">&rsaquo;</span>
         </button>
         <button type="button" data-open-window="win-cycle" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
-          <div><p class="text-xs font-bold text-slate-900">📅 Salary Cycle</p><p class="text-[11px] text-slate-400">Customize payday &amp; weekend rules</p></div>
+          <div><p class="text-xs font-bold text-slate-900">📅 Payday Schedule</p><p class="text-[11px] text-slate-400">Customize payday &amp; weekend rules</p></div>
           <span class="text-slate-400 font-bold">&rsaquo;</span>
         </button>
         <button type="button" data-open-window="win-backup" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
-          <div><p class="text-xs font-bold text-slate-900">☁️ Cloud Sync &amp; Excel Export</p><p class="text-[11px] text-slate-400">Back up, restore, or download .xlsx</p></div>
+          <div>
+            <p class="text-xs font-bold text-slate-900">🛡️ Backups &amp; Data Safety</p>
+            <p id="settings-backup-status-hint" class="text-[11px] text-slate-400">Saved on this device — back up before switching phones</p>
+          </div>
           <span class="text-slate-400 font-bold">&rsaquo;</span>
         </button>
         <button type="button" id="force-refresh-app-btn" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50">
-          <div><p class="text-xs font-bold text-slate-900">🔄 Reload App</p><p class="text-[11px] text-slate-400">Refresh live rates &amp; latest version</p></div>
+          <div><p class="text-xs font-bold text-slate-900">🔄 Reload App</p><p class="text-[11px] text-slate-400">Refresh exchange rates &amp; latest version</p></div>
           <span class="text-slate-400 font-bold">&rsaquo;</span>
         </button>
       </div>
@@ -1387,53 +1464,89 @@
     </div>
   </div>
 
-  <!-- WINDOW 12: Backup & Export Window -->
+  <!-- WINDOW 12: Data Safety, Backups & Export Window -->
   <div id="win-backup" class="app-window-backdrop" role="dialog" aria-modal="true">
     <div class="app-window-box flex flex-col gap-3">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-900">📊 Export &amp; Backups</h3>
+        <h3 class="text-base font-extrabold text-slate-900">🛡️ Data Safety &amp; Backups</h3>
         <button type="button" data-close-window="win-backup" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">&times;</button>
       </div>
 
-      <div class="bg-emerald-50/70 rounded-2xl p-3.5">
-        <div class="flex items-center justify-between mb-2">
-          <p class="text-xs font-bold text-slate-900">⚡ Quick Cloud Backup</p>
-          <span id="one-click-sync-status" class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full">Ready</span>
+      <!-- Plain-English Storage & Phone Transfer Explanation -->
+      <div id="backup-trust-banner" class="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-3.5 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-extrabold text-emerald-950">Where is your data stored?</p>
+          <span id="backup-device-count-badge" class="text-[10px] font-bold text-emerald-800 bg-white px-2 py-0.5 rounded-full border border-emerald-200">On this device</span>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="one-click-backup-btn" type="button" class="py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">☁️ Back Up Now</button>
-          <button id="one-click-restore-btn" type="button" class="py-2 rounded-xl bg-white border border-emerald-200 text-emerald-800 text-xs font-bold">⬇️ Restore</button>
-        </div>
+        <p class="text-[11px] text-emerald-900 leading-relaxed">
+          No account is required — your records stay private on this device. <strong>If you change phones or clear browser data</strong>, local data will not transfer automatically unless you save a backup below.
+        </p>
+        <p id="last-manual-backup-info" class="text-[10px] font-semibold text-emerald-800 pt-0.5">No external backup saved yet.</p>
       </div>
 
+      <!-- Option 1: Portable Backup File (Simplest & Most Private for Switching Phones) -->
       <div class="bg-slate-50 rounded-2xl p-3.5 space-y-2">
-        <p class="text-xs font-bold text-slate-800">Spreadsheet Export</p>
-        <button id="modal-export-excel-btn" type="button" class="w-full py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">📊 Download Excel (.xlsx)</button>
-        <button id="modal-copy-sheets-btn" type="button" class="w-full py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold">📗 Copy for Google Sheets</button>
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-bold text-slate-900">1. Save a Backup File (Recommended)</p>
+          <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">For new phones</span>
+        </div>
+        <p class="text-[11px] text-slate-500">Save a portable backup file to iCloud Drive, Google Drive, or your computer. Restore it on any new phone in one tap.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="download-json-btn" type="button" class="py-2.5 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">⬇️ Save Backup File</button>
+          <label class="py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold text-center cursor-pointer hover:bg-slate-100">
+            ⬆️ Restore from File
+            <input id="restore-json-input" type="file" accept=".json,application/json" class="hidden">
+          </label>
+        </div>
+        <p id="backup-modal-status" class="hidden text-xs mt-1 px-2.5 py-1.5 rounded-lg"></p>
       </div>
 
-      <div class="bg-slate-50 rounded-2xl p-3.5">
-        <div class="flex items-center justify-between mb-1.5">
-          <p class="text-xs font-bold text-slate-800">Custom Sync Server</p>
-          <span id="cloud-sync-badge" class="text-[10px] text-slate-500">Off</span>
+      <!-- Option 2: Sync Across Devices with a Personal Passphrase -->
+      <div class="bg-slate-50 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-bold text-slate-900">2. Sync Across Devices (Optional)</p>
+          <span id="cloud-sync-badge" class="text-[10px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200">Not set up</span>
         </div>
+        <p class="text-[11px] text-slate-500">Create a secret passphrase and enter the exact same passphrase on your phone and laptop to sync automatically.</p>
         <form id="cloud-sync-form" class="flex flex-col gap-2" novalidate>
-          <input id="cloud-sync-url-input" type="url" placeholder="Worker URL" class="w-full px-3 py-2 rounded-xl bg-white border text-xs">
           <div class="flex gap-1.5">
-            <input id="cloud-sync-key-input" type="password" maxlength="64" placeholder="Passphrase" class="flex-1 px-3 py-2 rounded-xl bg-white border text-xs">
-            <button type="submit" class="px-3 py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Save</button>
+            <input id="cloud-sync-key-input" type="password" maxlength="64" placeholder="Create your secret passphrase" class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0d6e52] text-white text-xs font-bold">Enable</button>
           </div>
+          <details class="text-[11px] text-slate-500">
+            <summary class="cursor-pointer font-semibold text-slate-600 hover:text-slate-800">Advanced: Private Sync Server</summary>
+            <div class="mt-2 space-y-1">
+              <p class="text-[10px] text-slate-400">Optional — only change this if you host your own sync worker.</p>
+              <input id="cloud-sync-url-input" type="url" placeholder="Sync Server URL" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+            </div>
+          </details>
         </form>
-        <div class="grid grid-cols-2 gap-2 mt-2">
-          <button id="cloud-push-btn" type="button" class="py-1.5 rounded-xl bg-slate-800 text-white text-[11px] font-bold">Push</button>
-          <button id="cloud-pull-btn" type="button" class="py-1.5 rounded-xl bg-white border text-slate-700 text-[11px] font-bold">Pull</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="cloud-push-btn" type="button" class="py-2 rounded-xl bg-slate-800 text-white text-[11px] font-bold">☁️ Save to Cloud</button>
+          <button id="cloud-pull-btn" type="button" class="py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold">⬇️ Load from Cloud</button>
         </div>
-        <p id="cloud-sync-status" class="text-[10px] text-slate-500 mt-1"></p>
+        <div class="hidden">
+          <span id="one-click-sync-status"></span>
+          <button id="one-click-backup-btn" type="button"></button>
+          <button id="one-click-restore-btn" type="button"></button>
+        </div>
+        <p id="cloud-sync-status" class="text-[10px] text-slate-500"></p>
       </div>
 
+      <!-- Option 3: Spreadsheet Export -->
+      <div class="bg-slate-50 rounded-2xl p-3.5 space-y-2">
+        <p class="text-xs font-bold text-slate-900">3. Export to Spreadsheet</p>
+        <p class="text-[11px] text-slate-500">Download a formatted Excel workbook or copy a table into Google Sheets.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="modal-export-excel-btn" type="button" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">📊 Excel (.xlsx)</button>
+          <button id="modal-copy-sheets-btn" type="button" class="py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold">📗 Google Sheets</button>
+        </div>
+      </div>
+
+      <!-- Local Restore Points -->
       <div class="bg-slate-50 rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-1">
-          <p class="text-xs font-bold text-slate-800">Local Snapshots (<span id="summary-autobackup-badge">ON</span>)</p>
+          <p class="text-xs font-bold text-slate-800">Device Restore Points (<span id="summary-autobackup-badge">ON</span>)</p>
           <label class="inline-flex items-center gap-1">
             <input id="autobackup-toggle" type="checkbox" checked>
             <span id="autobackup-toggle-label" class="text-[11px] font-bold text-emerald-700">ON</span>
@@ -1441,18 +1554,6 @@
         </div>
         <p id="last-backup-info" class="text-[10px] text-slate-500 mb-2"></p>
         <ul id="snapshots-list" class="divide-y bg-white rounded-xl overflow-hidden"></ul>
-      </div>
-
-      <div class="bg-slate-50 rounded-2xl p-3.5">
-        <p class="text-xs font-bold text-slate-800 mb-2">Backup File (JSON)</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="download-json-btn" type="button" class="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">⬇️ Save File</button>
-          <label class="py-2 rounded-xl bg-white border text-slate-700 text-xs font-bold text-center cursor-pointer">
-            ⬆️ Restore File
-            <input id="restore-json-input" type="file" accept=".json,application/json" class="hidden">
-          </label>
-        </div>
-        <p id="backup-modal-status" class="hidden text-xs mt-2 px-2.5 py-1.5 rounded-lg"></p>
       </div>
     </div>
   </div>
@@ -1509,7 +1610,7 @@
         </div>
         <select id="sell-destination-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 text-xs font-bold">
           <option value="savings">🏦 Cash Savings</option>
-          <option value="pakistan" data-remit-opt>🌍 Home Wallet</option>
+          <option value="pakistan" data-remit-opt>🌍 Home Account</option>
           <option value="salary">💼 Available Salary</option>
           <option value="brokerage">💼 Keep in Brokerage</option>
         </select>
@@ -1539,7 +1640,7 @@
         <select id="sell-gold-dest" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 text-xs font-bold">
           <option value="savings">🏦 Cash Savings</option>
           <option value="salary">💼 Available Salary</option>
-          <option value="pakistan" data-remit-opt>🌍 Home Wallet</option>
+          <option value="pakistan" data-remit-opt>🌍 Home Account</option>
           <option value="none">🪙 Log Sale Only</option>
         </select>
         <p id="sell-gold-preview" class="text-xs font-semibold text-slate-700 bg-slate-50 rounded-xl px-3 py-2"></p>
@@ -1549,15 +1650,20 @@
     </div>
   </div>
 
+  <!-- Quick Setup Modal (With Plain-English Explanations & Optional Zakat Step) -->
   <div id="onboarding-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true">
     <div class="ios-card w-full max-w-md p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-bold text-slate-900">Quick Setup</h3>
-        <button id="close-onboarding-btn" type="button" class="hidden w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold items-center justify-center">&times;</button>
-      </div>
-      <form id="onboarding-form" class="flex flex-col gap-3.5" novalidate>
+      <div class="flex items-start justify-between mb-3 gap-2">
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1.5">1. Main Currency</label>
+          <h3 class="text-base font-extrabold text-slate-900">Welcome to Mizan Wealth</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Takes 30 seconds. You can change any of these later in Settings.</p>
+        </div>
+        <button id="close-onboarding-btn" type="button" class="hidden w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold items-center justify-center shrink-0">&times;</button>
+      </div>
+      <form id="onboarding-form" class="flex flex-col gap-4" novalidate>
+        <div>
+          <label class="block text-xs font-bold text-slate-900">1. Main Currency</label>
+          <p class="text-[11px] text-slate-500 mb-2">Pick the currency you earn and spend in daily. You can still log expenses in any other currency.</p>
           <div id="ob-gcc-grid" class="grid grid-cols-3 gap-2">
             <button type="button" data-ob-gcc="QAR" class="ob-gcc-btn py-2 px-2 rounded-xl border text-xs font-bold bg-[#0d6e52] text-white">🇶🇦 Qatar (QAR)</button>
             <button type="button" data-ob-gcc="AED" class="ob-gcc-btn py-2 px-2 rounded-xl border text-xs font-bold bg-slate-50 text-slate-700">🇦🇪 UAE (AED)</button>
@@ -1568,24 +1674,41 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1">2. Home Country Wallet</label>
+          <label for="ob-remit-select" class="block text-xs font-bold text-slate-900">2. Home Country Wallet <span class="text-slate-400 font-medium">(Optional)</span></label>
+          <p class="text-[11px] text-slate-500 mb-1.5">If you send money back home, pick that currency to track your home balance separately. Pick "None" if not needed.</p>
           <select id="ob-remit-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 text-xs font-semibold">
+            <option value="NONE">🚫 None — Just track my main currency</option>
             <option value="INR">🇮🇳 India (INR)</option><option value="BDT">🇧🇩 Bangladesh (BDT)</option><option value="PKR">🇵🇰 Pakistan (PKR)</option>
             <option value="EGP">🇪🇬 Egypt (EGP)</option><option value="PHP">🇵🇭 Philippines (PHP)</option><option value="NPR">🇳🇵 Nepal (NPR)</option>
             <option value="LKR">🇱🇰 Sri Lanka (LKR)</option><option value="JOD">🇯🇴 Jordan (JOD)</option><option value="IDR">🇮🇩 Indonesia (IDR)</option>
             <option value="MYR">🇲🇾 Malaysia (MYR)</option><option value="TRY">🇹🇷 Turkey (TRY)</option><option value="GBP">🇬🇧 UK (GBP)</option>
-            <option value="EUR">🇪🇺 Europe (EUR)</option><option value="USD">🇺🇸 USD Account</option><option value="NONE">🚫 None</option>
+            <option value="EUR">🇪🇺 Europe (EUR)</option><option value="USD">🇺🇸 USD Account</option>
           </select>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="block text-xs font-bold text-slate-800 mb-1">3. Salary Day</label><input id="ob-payday-input" type="number" min="1" max="31" value="25" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold"></div>
-          <div><label class="block text-xs font-bold text-slate-800 mb-1">Weekend Shift</label><select id="ob-weekend-select" class="w-full px-2 py-2 rounded-xl bg-slate-100 text-xs font-semibold"><option value="fri_sat">Fri/Sat → Thu</option><option value="sat_sun">Sat/Sun → Fri</option><option value="none">Exact day</option></select></div>
-        </div>
         <div>
-          <label class="block text-xs font-bold text-slate-800 mb-1">4. Zakat Nisab Date</label>
-          <input id="ob-nisab-date-input" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-semibold">
+          <label class="block text-xs font-bold text-slate-900">3. Your Payday</label>
+          <p class="text-[11px] text-slate-500 mb-2">Which day do you normally get paid? Your monthly budget will group spending from one payday to the next.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label for="ob-payday-input" class="block text-[10px] font-semibold text-slate-600 mb-1">Day of month (1–31)</label><input id="ob-payday-input" type="number" min="1" max="31" value="25" class="w-full px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold"></div>
+            <div><label for="ob-weekend-select" class="block text-[10px] font-semibold text-slate-600 mb-1">If payday is a weekend</label><select id="ob-weekend-select" class="w-full px-2 py-2 rounded-xl bg-slate-100 text-xs font-semibold"><option value="fri_sat">Pay early on Thu</option><option value="sat_sun">Pay early on Fri</option><option value="none">Keep exact date</option></select></div>
+          </div>
         </div>
-        <button type="submit" class="w-full py-3 rounded-xl bg-[#0d6e52] text-white text-sm font-bold">Save &amp; Continue</button>
+
+        <!-- Optional Step 4: Collapsed by default so new users aren't stuck on day one -->
+        <details id="ob-zakat-details" class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3">
+          <summary class="cursor-pointer text-xs font-bold text-slate-800 flex items-center justify-between">
+            <span>4. Zakat Start Date <span class="text-emerald-700 font-semibold">(Optional — skip for now)</span></span>
+          </summary>
+          <div class="mt-2.5 space-y-2">
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Only needed if you track annual 2.5% Zakat. This is the date your savings first passed the minimum Zakat threshold (<strong>Nisab</strong> — equal to 87.48g gold or 612.36g silver). <strong>Leave blank if unsure</strong>; you can set it anytime later in <em>Reports → Zakat</em>.
+            </p>
+            <input id="ob-nisab-date-input" type="date" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold">
+          </div>
+        </details>
+
+        <p class="text-[10px] text-slate-400 text-center">🔒 Your data stays private on this device. You can export a backup file anytime.</p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#0d6e52] text-white text-sm font-bold">Save &amp; Get Started</button>
       </form>
     </div>
   </div>

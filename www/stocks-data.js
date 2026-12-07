@@ -20,11 +20,11 @@
       { symbol: 'TON11419-USD', yahoo: 'TON11419-USD', name: 'Toncoin (TON)', exchange: 'Crypto', currency: 'USD', assetType: 'CRYPTO' },
 
       // --- COMMODITIES (Precious Metals, Energy & Agriculture — Live Feed) ---
-      { symbol: 'XAU', yahoo: 'XAU', name: 'Gold Spot (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
-      { symbol: 'XAG', yahoo: 'XAG', name: 'Silver Spot (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
-      { symbol: 'XPT', yahoo: 'XPT', name: 'Platinum Spot (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
-      { symbol: 'XPD', yahoo: 'XPD', name: 'Palladium Spot (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
-      { symbol: 'HG', yahoo: 'HG', name: 'Copper Spot', exchange: 'Industrial Metals', currency: 'USD', assetType: 'COMMODITY' },
+      { symbol: 'XAU', yahoo: 'XAU', name: 'Gold Market Price (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
+      { symbol: 'XAG', yahoo: 'XAG', name: 'Silver Market Price (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
+      { symbol: 'XPT', yahoo: 'XPT', name: 'Platinum Market Price (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
+      { symbol: 'XPD', yahoo: 'XPD', name: 'Palladium Market Price (Troy Ounce)', exchange: 'Precious Metals', currency: 'USD', assetType: 'COMMODITY' },
+      { symbol: 'HG', yahoo: 'HG', name: 'Copper Market Price', exchange: 'Industrial Metals', currency: 'USD', assetType: 'COMMODITY' },
       { symbol: 'CL=F', yahoo: 'CL=F', name: 'WTI Crude Oil Futures', exchange: 'Energy', currency: 'USD', assetType: 'COMMODITY' },
       { symbol: 'BZ=F', yahoo: 'BZ=F', name: 'Brent Crude Oil Futures', exchange: 'Energy', currency: 'USD', assetType: 'COMMODITY' },
       { symbol: 'NG=F', yahoo: 'NG=F', name: 'Natural Gas Futures', exchange: 'Energy', currency: 'USD', assetType: 'COMMODITY' },
