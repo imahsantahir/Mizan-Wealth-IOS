@@ -1,12 +1,23 @@
 {
   "name": "Mizan Wealth",
   "short_name": "Mizan Wealth",
-  "description": "Simple everyday personal finance, accounts, investments, and reports.",
+  "description": "Simple everyday personal finance, payday budgeting, accounts, investments, and Zakat.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f6f8",
+  "background_color": "#f6f8fa",
   "theme_color": "#0d6e52",
   "orientation": "portrait-primary",
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  },
   "icons": [
     {
       "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230d6e52'/%3E%3Ctext x='90' y='118' font-family='sans-serif' font-size='86' font-weight='800' fill='white' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E",
