@@ -154,10 +154,10 @@
       }
       if (lblEl) lblEl.textContent = label || 'Value';
       if (submitBtn) submitBtn.textContent = confirmText || 'Confirm';
-      inpEl.type = inputType;
+      inpEl.type = inputMode === 'decimal' ? 'text' : inputType;
       inpEl.setAttribute('inputmode', inputMode);
       inpEl.placeholder = placeholder;
-      inpEl.value = defaultValue || '';
+      inpEl.value = (inputMode === 'decimal' && defaultValue) ? formatCommaNumberInput(defaultValue) : (defaultValue || '');
 
       let settled = false;
       const cleanup = (val, skipHist = false) => {
@@ -541,6 +541,77 @@
     `;
   }
 
+  // --- 9. Live Comma Number Formatting Helpers ---
+  function parseFormattedNumber(val) {
+    if (typeof val === 'number') return val;
+    let s = String(val === undefined || val === null ? '' : val).trim();
+    if (!s) return NaN;
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    s = s
+      .replace(/[٠-٩]/g, (d) => String(ar.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String(fa.indexOf(d)))
+      .replace(/٫/g, '.')
+      .replace(/,/g, '');
+    const n = parseFloat(s);
+    return Number.isNaN(n) ? NaN : n;
+  }
+
+  function formatCommaNumberInput(raw) {
+    let s = String(raw === undefined || raw === null ? '' : raw);
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    s = s
+      .replace(/[٠-٩]/g, (d) => String(ar.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String(fa.indexOf(d)))
+      .replace(/٫/g, '.')
+      .replace(/[^0-9.]/g, '');
+    if (!s) return '';
+    const dotIdx = s.indexOf('.');
+    let intPart = dotIdx >= 0 ? s.slice(0, dotIdx) : s;
+    const decPart = dotIdx >= 0 ? s.slice(dotIdx + 1).replace(/\./g, '') : null;
+    if (intPart.length > 1) {
+      intPart = intPart.replace(/^0+(?=\d)/, '');
+    }
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return decPart !== null ? `${formattedInt}.${decPart}` : formattedInt;
+  }
+
+  function formatInputDisplayValue(num, maxDecimals = 2) {
+    const n = Number(num);
+    if (Number.isNaN(n)) return '';
+    const fixed = maxDecimals >= 0 ? Number(n.toFixed(maxDecimals)) : n;
+    return formatCommaNumberInput(String(fixed));
+  }
+
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.dataset.noComma === 'true') return;
+    const mode = el.getAttribute('inputmode') || el.inputMode || '';
+    if (mode !== 'decimal' || el.type !== 'text') return;
+
+    const oldVal = el.value;
+    const caret = typeof el.selectionStart === 'number' ? el.selectionStart : oldVal.length;
+    const tokensBefore = oldVal.slice(0, caret).replace(/[^0-9.٠-٩۰-۹٫]/g, '').length;
+    const formatted = formatCommaNumberInput(oldVal);
+    if (formatted !== oldVal) {
+      el.value = formatted;
+      if (typeof el.setSelectionRange === 'function') {
+        let seen = 0;
+        let nextPos = formatted.length;
+        for (let i = 0; i < formatted.length; i++) {
+          if (formatted[i] !== ',') seen++;
+          if (seen >= tokensBefore) {
+            nextPos = tokensBefore === 0 ? 0 : i + 1;
+            break;
+          }
+        }
+        try { el.setSelectionRange(nextPos, nextPos); } catch (err) {}
+      }
+    }
+  }, true);
+
   window.MizanFeatures = {
     registerModalOpen,
     registerModalClose,
@@ -553,6 +624,9 @@
     normalizeCsvDate,
     parseCsvAmount,
     guessCsvColumns,
-    buildChartTableHtml
+    buildChartTableHtml,
+    parseFormattedNumber,
+    formatCommaNumberInput,
+    formatInputDisplayValue
   };
 })();

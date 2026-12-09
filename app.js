@@ -255,6 +255,21 @@ function buildDefaultGoldForBase(baseCode) {
     let lastAction = null;
     let toastTimer = null;
 
+    function parseNum(val) {
+      if (window.MizanFeatures && window.MizanFeatures.parseFormattedNumber) {
+        return window.MizanFeatures.parseFormattedNumber(val);
+      }
+      const s = String(val === undefined || val === null ? '' : val).replace(/,/g, '').trim();
+      return s ? parseNum(s) : NaN;
+    }
+
+    function fmtInputNum(val, decimals = 2) {
+      if (window.MizanFeatures && window.MizanFeatures.formatInputDisplayValue) {
+        return window.MizanFeatures.formatInputDisplayValue(val, decimals);
+      }
+      return String(val === undefined || val === null ? '' : val);
+    }
+
     function getTodayISO() {
       const now = new Date();
       const y = now.getFullYear();
@@ -354,8 +369,14 @@ function buildDefaultGoldForBase(baseCode) {
                 remitCurrency: REMITTANCE_WALLETS[parsed.profile.remitCurrency] ? parsed.profile.remitCurrency : 'NONE',
                 onboarded: Boolean(parsed.profile.onboarded)
               };
-            } else if (state.expenses.length > 0 || state.incomes.length > 0) {
-              // Existing QuickSpend user migrated seamlessly
+            } else if (
+              state.expenses.length > 0 ||
+              state.incomes.length > 0 ||
+              state.recurringBills.length > 0 ||
+              state.savingsGoals.length > 0 ||
+              Object.keys(state.categoryBudgets || {}).length > 0
+            ) {
+              // Existing user migrated seamlessly
               state.profile = { baseCurrency: 'QAR', remitCurrency: 'PKR', onboarded: true };
             }
             const hasInvData = state.investments.length > 0 || state.goldHoldings.length > 0 || state.otherInvestments.length > 0;
@@ -408,12 +429,21 @@ function buildDefaultGoldForBase(baseCode) {
           state.savingsTransfers.length +
           state.goldHoldings.length +
           state.ccPayments.length;
+        const clonedData = JSON.parse(JSON.stringify(state));
+        if (Array.isArray(clonedData.expenses)) {
+          clonedData.expenses = clonedData.expenses.map((e) => {
+            if (!e || !e.receiptDataUrl) return e;
+            const copy = { ...e };
+            delete copy.receiptDataUrl;
+            return copy;
+          });
+        }
         const entry = {
           id: Date.now(),
           timestamp: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
           summary: `${state.expenses.length} exp • ${state.incomes.length} inc • ${state.goldHoldings.length} gold`,
           totalRecords,
-          data: JSON.parse(JSON.stringify(state))
+          data: clonedData
         };
         snapshots.unshift(entry);
         localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots.slice(0, 5)));
@@ -429,10 +459,20 @@ function buildDefaultGoldForBase(baseCode) {
       if (!isPullingFromCloud) {
         state.updatedAtTs = Date.now();
       }
+      const serialized = JSON.stringify(state);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, serialized);
       } catch (e) {
-        // Ignore storage errors
+        try {
+          localStorage.removeItem(SNAPSHOTS_KEY);
+          localStorage.removeItem(`${FX_CACHE_KEY}_${getBaseCurrency()}`);
+          localStorage.removeItem(`${GOLD_CACHE_KEY}_${getBaseCurrency()}`);
+          localStorage.setItem(STORAGE_KEY, serialized);
+        } catch (retryErr) {
+          if (typeof showToast === 'function') {
+            showToast('Browser storage blocked or full — save a JSON backup file.', true);
+          }
+        }
       }
       if (!skipSnapshot) {
         saveAutoSnapshot();
@@ -1450,7 +1490,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     function updateExpenseItem(expenseId, newLabel, newAmount, newDateISO, newPayMethod) {
       const clean = (newLabel || '').trim();
-      const amt = parseFloat(newAmount);
+      const amt = parseNum(newAmount);
       const target = state.expenses.find((e) => e.id === expenseId);
       editingExpenseId = null;
       if (!target) {
@@ -1477,7 +1517,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     function updateFxPreview() {
       const currency = currencySelect.value;
-      const rawAmount = parseFloat(amountInput.value);
+      const rawAmount = parseNum(amountInput.value);
       if (currency === getBaseCurrency()) {
         fxPreviewEl.classList.add('hidden');
         return;
@@ -1614,7 +1654,7 @@ function buildDefaultGoldForBase(baseCode) {
       const target = state.ccPayments.find((p) => p.id === paymentId);
       editingCcPaymentId = null;
       if (!target) { render(); return; }
-      const amt = parseFloat(newAmount);
+      const amt = parseNum(newAmount);
       if (!Number.isNaN(amt) && amt > 0) target.amount = Number(amt.toFixed(2));
       if (newDateISO && /^\d{4}-\d{2}-\d{2}$/.test(newDateISO)) {
         target.dateISO = newDateISO;
@@ -1919,7 +1959,7 @@ function buildDefaultGoldForBase(baseCode) {
       function parseNum(s) {
         const t = cleanText(s).replace(/,/g, '').replace(/^(PKR|Rs\.?)/i, '').trim();
         if (!/^[+-]?[0-9]+(?:\.[0-9]+)?$/.test(t)) return NaN;
-        return parseFloat(t);
+        return parseNum(t);
       }
 
       function isDateStr(s) {
@@ -2531,7 +2571,7 @@ function buildDefaultGoldForBase(baseCode) {
     function updateStockPrice(id, newPrice) {
       const target = state.investments.find((s) => s.id === id);
       if (!target) return;
-      const val = parseFloat(newPrice);
+      const val = parseNum(newPrice);
       if (Number.isNaN(val) || val <= 0) return;
       target.currentPrice = val;
       target.updatedAt = formatTime(new Date());
@@ -2545,8 +2585,8 @@ function buildDefaultGoldForBase(baseCode) {
       if (!stock) return;
       sellingStockId = stockId;
       sellStockSummaryEl.textContent = `${stock.symbol} (${stock.companyName || stock.market}) • You own ${stock.shares} shares at avg buy ${stock.currency} ${stock.buyPrice}`;
-      sellSharesInput.value = stock.shares;
-      sellPriceInput.value = stock.currentPrice;
+      sellSharesInput.value = fmtInputNum(stock.shares, 6);
+      sellPriceInput.value = fmtInputNum(stock.currentPrice, 4);
       sellCurrLabelEl.textContent = stock.currency;
       sellErrorEl.classList.add('hidden');
       updateSellPreview();
@@ -2565,8 +2605,8 @@ function buildDefaultGoldForBase(baseCode) {
     function updateSellPreview() {
       const stock = state.investments.find((s) => s.id === sellingStockId);
       if (!stock) return;
-      const qty = parseFloat(sellSharesInput.value);
-      const price = parseFloat(sellPriceInput.value);
+      const qty = parseNum(sellSharesInput.value);
+      const price = parseNum(sellPriceInput.value);
       if (Number.isNaN(qty) || qty <= 0 || Number.isNaN(price) || price <= 0) {
         sellPreviewPlEl.textContent = 'Enter shares and selling price to preview profit/loss.';
         return;
@@ -2675,11 +2715,11 @@ function buildDefaultGoldForBase(baseCode) {
       const defaultFee = typeof g.sellFeePct === 'number' ? g.sellFeePct : (g.purity === '24K' ? 2 : 0);
       const makingNote = g.makingCharges > 0 ? ` • Making: ${formatQAR(g.makingCharges, 0)} (not recovered)` : '';
       sellGoldSummaryEl.textContent = `${g.label} (${g.purity}) • You hold ${g.grams}g • Buy avg: ${getBaseCurrency()} ${Number(g.buyPricePerGram || 0).toFixed(2)}/g${makingNote}`;
-      sellGoldGramsInput.value = g.grams;
-      sellGoldRateInput.value = liveRate.toFixed(2);
+      sellGoldGramsInput.value = fmtInputNum(g.grams, 4);
+      sellGoldRateInput.value = fmtInputNum(liveRate, 2);
       sellGoldFeePctInput.value = defaultFee;
       const gross = g.grams * liveRate;
-      sellGoldChargesQarInput.value = (gross * (defaultFee / 100)).toFixed(2);
+      sellGoldChargesQarInput.value = fmtInputNum(gross * (defaultFee / 100), 2);
       sellGoldErrorEl.classList.add('hidden');
       updateSellGoldPreview();
       sellGoldModal.classList.remove('hidden');
@@ -2697,8 +2737,8 @@ function buildDefaultGoldForBase(baseCode) {
     function updateSellGoldPreview(fromFlatCharges = false) {
       const g = state.goldHoldings.find((item) => item.id === sellingGoldId);
       if (!g) return;
-      const grams = parseFloat(sellGoldGramsInput.value);
-      const rate = parseFloat(sellGoldRateInput.value);
+      const grams = parseNum(sellGoldGramsInput.value);
+      const rate = parseNum(sellGoldRateInput.value);
       if (Number.isNaN(grams) || grams <= 0 || Number.isNaN(rate) || rate <= 0) {
         sellGoldPreviewEl.textContent = 'Enter grams and sale rate to preview net proceeds.';
         return;
@@ -2706,12 +2746,12 @@ function buildDefaultGoldForBase(baseCode) {
       const gross = grams * rate;
       let charges = 0;
       if (fromFlatCharges) {
-        charges = Math.max(0, parseFloat(sellGoldChargesQarInput.value) || 0);
+        charges = Math.max(0, parseNum(sellGoldChargesQarInput.value) || 0);
         sellGoldFeePctInput.value = gross > 0 ? ((charges / gross) * 100).toFixed(2) : '0';
       } else {
-        const feePct = Math.max(0, parseFloat(sellGoldFeePctInput.value) || 0);
+        const feePct = Math.max(0, parseNum(sellGoldFeePctInput.value) || 0);
         charges = gross * (feePct / 100);
-        sellGoldChargesQarInput.value = charges.toFixed(2);
+        sellGoldChargesQarInput.value = fmtInputNum(charges, 2);
       }
       const netProceeds = Math.max(0, gross - charges);
       const fullOrigCost = g.totalPaid > 0 ? g.totalPaid : (g.grams * (g.buyPricePerGram || 0) + (g.makingCharges || 0));
@@ -2820,7 +2860,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     function updateOtherInvestmentValue(id, newVal) {
       const target = state.otherInvestments.find((x) => x.id === id);
-      const val = parseFloat(newVal);
+      const val = parseNum(newVal);
       if (!target || Number.isNaN(val) || val < 0) return;
       target.currentQAR = val;
       saveState();
@@ -2832,6 +2872,9 @@ function buildDefaultGoldForBase(baseCode) {
       if (!Array.isArray(state[listName])) return;
       const target = state[listName].find((item) => item.id === id);
       state[listName] = state[listName].filter((item) => item.id !== id);
+      if (listName === 'savingsGoals') {
+        state.savingsTransfers = (state.savingsTransfers || []).filter((t) => t.goalId !== id);
+      }
       if (listName === 'expenses' && target && target.zakatPaymentId) {
         state.zakatPayments = (state.zakatPayments || []).filter((zp) => zp.id !== target.zakatPaymentId);
       } else if (listName === 'expenses' && target && target.source === 'zakat') {
@@ -2885,15 +2928,13 @@ function buildDefaultGoldForBase(baseCode) {
         lblIn.addEventListener('change', () => { qItem.label = lblIn.value.trim() || qItem.label; saveState(true); });
 
         const amtIn = document.createElement('input');
-        amtIn.type = 'number';
+        amtIn.type = 'text';
         amtIn.inputMode = 'decimal';
-        amtIn.step = '0.01';
-        amtIn.min = '0.01';
-        amtIn.value = Number(qItem.amountQAR || 0).toFixed(2);
+        amtIn.value = fmtInputNum(qItem.amountQAR || 0, 2);
         amtIn.setAttribute('aria-label', `Amount in ${getBaseCurrency()}`);
         amtIn.className = 'px-2 py-1.5 rounded-lg bg-slate-100 text-xs font-extrabold tabular-nums text-slate-900';
         amtIn.addEventListener('change', () => {
-          const v = parseFloat(amtIn.value);
+          const v = parseNum(amtIn.value);
           if (!Number.isNaN(v) && v > 0) {
             qItem.amountQAR = Number(v.toFixed(2));
             saveState(true);
@@ -4132,11 +4173,9 @@ function buildDefaultGoldForBase(baseCode) {
               wrap.className = 'flex flex-wrap items-center gap-1.5 w-full';
 
               const amtIn = document.createElement('input');
-              amtIn.type = 'number';
+              amtIn.type = 'text';
               amtIn.inputMode = 'decimal';
-              amtIn.step = '0.01';
-              amtIn.min = '0.01';
-              amtIn.value = Number(pay.amount).toFixed(2);
+              amtIn.value = fmtInputNum(pay.amount, 2);
               amtIn.className = 'w-24 px-2 py-1 rounded-lg bg-white border border-purple-300 text-xs font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-1 focus:ring-purple-500';
 
               const srcIn = document.createElement('select');
@@ -4227,6 +4266,17 @@ function buildDefaultGoldForBase(baseCode) {
         cashSavingsInvestedNoteEl.classList.remove('hidden');
       } else {
         cashSavingsInvestedNoteEl.classList.add('hidden');
+      }
+      const goalsReservedEl = document.getElementById('cash-savings-goals-note');
+      if (goalsReservedEl) {
+        const reservedForGoals = (state.savingsGoals || []).reduce((s, g) => s + Number(g.fromSalary || 0) + Number(g.fromSavings || 0), 0);
+        if (reservedForGoals > 0) {
+          const freeSav = Math.max(0, netCashSavings - reservedForGoals);
+          goalsReservedEl.textContent = `Reserved for goals: ${formatQAR(reservedForGoals, 0)} • Free cash: ${formatQAR(freeSav, 0)}`;
+          goalsReservedEl.classList.remove('hidden');
+        } else {
+          goalsReservedEl.classList.add('hidden');
+        }
       }
       const totalGoldInvested = state.goldHoldings.reduce((s, g) => s + Number(g.totalPaid || g.costPaid || 0), 0);
       const totalGoldPl = totalGoldLiveValue - totalGoldInvested;
@@ -4355,11 +4405,9 @@ function buildDefaultGoldForBase(baseCode) {
             row2.className = 'flex flex-wrap items-center gap-1.5';
 
             const editAmt = document.createElement('input');
-            editAmt.type = 'number';
+            editAmt.type = 'text';
             editAmt.inputMode = 'decimal';
-            editAmt.step = '0.01';
-            editAmt.min = '0.01';
-            editAmt.value = Number(item.amount).toFixed(2);
+            editAmt.value = fmtInputNum(item.amount, 2);
             editAmt.placeholder = getBaseCurrency();
             editAmt.setAttribute('aria-label', `Edit expense amount in ${getBaseCurrency()}`);
             editAmt.className = 'w-20 px-2 py-1 rounded-md bg-white border border-blue-300 text-xs font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500';
@@ -4825,11 +4873,9 @@ function buildDefaultGoldForBase(baseCode) {
           const updRow = document.createElement('div');
           updRow.className = 'flex items-center gap-1.5';
           const valInput = document.createElement('input');
-          valInput.type = 'number';
+          valInput.type = 'text';
           valInput.inputMode = 'decimal';
-          valInput.step = '0.01';
-          valInput.min = '0';
-          valInput.value = inv.currentQAR;
+          valInput.value = fmtInputNum(inv.currentQAR, 2);
           valInput.setAttribute('aria-label', `Update value for ${inv.name}`);
           valInput.className = 'flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold tabular-nums text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500';
           const updBtn = document.createElement('button');
@@ -5031,11 +5077,9 @@ function buildDefaultGoldForBase(baseCode) {
           actionRow.className = 'flex items-center gap-1.5 pt-1.5 border-t border-slate-100';
 
           const priceInput = document.createElement('input');
-          priceInput.type = 'number';
+          priceInput.type = 'text';
           priceInput.inputMode = 'decimal';
-          priceInput.step = 'any';
-          priceInput.min = '0.0001';
-          priceInput.value = inv.currentPrice;
+          priceInput.value = fmtInputNum(inv.currentPrice, 4);
           priceInput.setAttribute('aria-label', `Update current ${inv.currency} price for ${inv.symbol}`);
           priceInput.className = 'flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold tabular-nums text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500';
 
@@ -5195,6 +5239,9 @@ function buildDefaultGoldForBase(baseCode) {
       if (typeof renderCategoryBudgets === 'function') renderCategoryBudgets();
       if (typeof renderWrittenInsights === 'function') renderWrittenInsights();
       if (typeof renderSmsQueue === 'function') renderSmsQueue();
+      if (state.features && state.features.zakat && typeof calculateHanafiZakat === 'function') {
+        calculateHanafiZakat();
+      }
       if (activeTab === 'summary') {
         renderSummary();
       }
@@ -6148,11 +6195,11 @@ function buildDefaultGoldForBase(baseCode) {
     }
 
     function updateEstimatedGoldCost() {
-      const grams = parseFloat(goldGramsInput.value);
-      const buyPerG = parseFloat(goldBuyGramInput.value);
-      const making = selectedPurity !== '24K' ? Math.max(0, parseFloat(goldMakingInput.value) || 0) : 0;
+      const grams = parseNum(goldGramsInput.value);
+      const buyPerG = parseNum(goldBuyGramInput.value);
+      const making = selectedPurity !== '24K' ? Math.max(0, parseNum(goldMakingInput.value) || 0) : 0;
       if (!Number.isNaN(grams) && grams > 0 && !Number.isNaN(buyPerG) && buyPerG > 0) {
-        goldCostInput.value = (grams * buyPerG + making).toFixed(2);
+        goldCostInput.value = fmtInputNum(grams * buyPerG + making, 2);
       }
     }
 
@@ -6243,7 +6290,7 @@ function buildDefaultGoldForBase(baseCode) {
       const base = getBaseCurrency();
       const rCode = getRemitMeta().code !== 'NONE' ? getRemitMeta().code : 'PKR';
       const cur = pkCurrencySelect ? pkCurrencySelect.value : base;
-      const v = parseFloat(pkQarInput.value);
+      const v = parseNum(pkQarInput.value);
       const pkrRate = fxToQar[rCode] || 0.0129;
       pkQarInput.placeholder = `Amount (${cur})`;
       if (cur === rCode) {
@@ -6265,7 +6312,7 @@ function buildDefaultGoldForBase(baseCode) {
       const base = getBaseCurrency();
       const rCode = getRemitMeta().code !== 'NONE' ? getRemitMeta().code : 'PKR';
       const cur = pkCurrencySelect ? pkCurrencySelect.value : base;
-      const amt = parseFloat(pkQarInput.value);
+      const amt = parseNum(pkQarInput.value);
       if (Number.isNaN(amt) || amt <= 0) {
         pkErrorEl.textContent = `Enter a valid ${cur} amount.`;
         pkErrorEl.classList.remove('hidden');
@@ -6323,10 +6370,10 @@ function buildDefaultGoldForBase(baseCode) {
 
     function updateSplitRemainingNote() {
       if (!splitRemainingNoteEl || !expenseSplitsRowsEl) return;
-      const total = convertToQAR(parseFloat(amountInput.value) || 0, currencySelect.value);
+      const total = convertToQAR(parseNum(amountInput.value) || 0, currencySelect.value);
       let sum = 0;
       expenseSplitsRowsEl.querySelectorAll('.split-row-amt').forEach((inp) => {
-        sum += Math.max(0, parseFloat(inp.value) || 0);
+        sum += Math.max(0, parseNum(inp.value) || 0);
       });
       const rem = Number((total - sum).toFixed(2));
       splitRemainingNoteEl.textContent = total > 0
@@ -6355,12 +6402,10 @@ function buildDefaultGoldForBase(baseCode) {
       });
 
       const amt = document.createElement('input');
-      amt.type = 'number';
+      amt.type = 'text';
       amt.inputMode = 'decimal';
-      amt.step = '0.01';
-      amt.min = '0.01';
       amt.placeholder = getBaseCurrency();
-      amt.value = amtVal;
+      amt.value = amtVal ? fmtInputNum(amtVal, 2) : '';
       amt.setAttribute('aria-label', 'Split amount');
       amt.className = 'col-span-4 px-2 py-1.5 rounded-lg bg-slate-100 text-xs font-bold tabular-nums split-row-amt';
       amt.addEventListener('input', updateSplitRemainingNote);
@@ -6396,7 +6441,7 @@ function buildDefaultGoldForBase(baseCode) {
         const on = expenseSplitToggle.checked;
         expenseSplitsWrap.classList.toggle('hidden', !on);
         if (on && expenseSplitsRowsEl && expenseSplitsRowsEl.children.length === 0) {
-          const total = convertToQAR(parseFloat(amountInput.value) || 0, currencySelect.value);
+          const total = convertToQAR(parseNum(amountInput.value) || 0, currencySelect.value);
           addSplitRow(selectedCategory, total > 0 ? (total / 2).toFixed(2) : '');
           const secondCat = getCategories().find((c) => c.id !== selectedCategory);
           addSplitRow(secondCat ? secondCat.id : selectedCategory, total > 0 ? (total / 2).toFixed(2) : '');
@@ -6440,7 +6485,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     customForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const rawAmount = parseFloat(amountInput.value);
+      const rawAmount = parseNum(amountInput.value);
       if (Number.isNaN(rawAmount) || rawAmount <= 0) {
         formErrorEl.textContent = 'Please enter an amount greater than 0.';
         formErrorEl.classList.remove('hidden');
@@ -6454,7 +6499,7 @@ function buildDefaultGoldForBase(baseCode) {
       if (expenseSplitToggle && expenseSplitToggle.checked && expenseSplitsRowsEl) {
         const rows = Array.from(expenseSplitsRowsEl.querySelectorAll('.split-row')).map((r) => ({
           category: r.querySelector('.split-row-cat')?.value || selectedCategory,
-          amount: parseFloat(r.querySelector('.split-row-amt')?.value) || 0,
+          amount: parseNum(r.querySelector('.split-row-amt')?.value) || 0,
           note: r.querySelector('.split-row-note')?.value || ''
         })).filter((s) => s.amount > 0);
         const splitSum = rows.reduce((s, r) => s + r.amount, 0);
@@ -6508,7 +6553,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     ccPayForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const amount = parseFloat(ccPayAmountInput.value);
+      const amount = parseNum(ccPayAmountInput.value);
       if (Number.isNaN(amount) || amount <= 0) {
         ccPayErrorEl.textContent = 'Enter a card payment amount greater than 0.';
         ccPayErrorEl.classList.remove('hidden');
@@ -6570,7 +6615,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     incomeForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const amount = parseFloat(incomeAmountInput.value);
+      const amount = parseNum(incomeAmountInput.value);
       if (Number.isNaN(amount) || amount <= 0) {
         incomeErrorEl.textContent = `Please enter a valid income amount in ${getBaseCurrency()}.`;
         incomeErrorEl.classList.remove('hidden');
@@ -6609,13 +6654,13 @@ function buildDefaultGoldForBase(baseCode) {
     document.querySelectorAll('[data-quick-save]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const deduct = selectedSavingsMode === 'salary';
-        addSavingsTransfer(parseFloat(btn.dataset.quickSave), '', getTodayISO(), deduct);
+        addSavingsTransfer(parseNum(btn.dataset.quickSave), '', getTodayISO(), deduct);
       });
     });
 
     savingsForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const amount = parseFloat(savingsAmountInput.value);
+      const amount = parseNum(savingsAmountInput.value);
       if (Number.isNaN(amount) || amount <= 0) {
         savingsErrorEl.textContent = `Please enter a valid savings amount in ${getBaseCurrency()}.`;
         savingsErrorEl.classList.remove('hidden');
@@ -6706,7 +6751,7 @@ function buildDefaultGoldForBase(baseCode) {
         goldRateStatusEl.textContent = `Today's ${getBaseCurrency()} price • Updated ${formatTime(new Date())}`;
       }
       if (rateVal && (!goldBuyGramInput.value || Number(goldBuyGramInput.dataset.autoFilled) === 1)) {
-        goldBuyGramInput.value = Number(rateVal).toFixed(rateVal < 1 ? 4 : 2);
+        goldBuyGramInput.value = fmtInputNum(rateVal, rateVal < 1 ? 4 : 2);
         goldBuyGramInput.dataset.autoFilled = '1';
       }
       goldFeeHintEl.textContent = cMeta.isGold && selectedPurity === '24K'
@@ -6772,10 +6817,10 @@ function buildDefaultGoldForBase(baseCode) {
 
     goldForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const grams = parseFloat(goldGramsInput.value);
-      const buyPerG = parseFloat(goldBuyGramInput.value);
-      const totalPaid = parseFloat(goldCostInput.value);
-      const sellFeePct = parseFloat(goldSellFeeInput.value);
+      const grams = parseNum(goldGramsInput.value);
+      const buyPerG = parseNum(goldBuyGramInput.value);
+      const totalPaid = parseNum(goldCostInput.value);
+      const sellFeePct = parseNum(goldSellFeeInput.value);
 
       if (Number.isNaN(grams) || grams <= 0) {
         goldErrorEl.textContent = 'Please enter weight in grams.';
@@ -6790,7 +6835,7 @@ function buildDefaultGoldForBase(baseCode) {
         return;
       }
 
-      const makingCharges = selectedPurity !== '24K' ? Math.max(0, parseFloat(goldMakingInput.value) || 0) : 0;
+      const makingCharges = selectedPurity !== '24K' ? Math.max(0, parseNum(goldMakingInput.value) || 0) : 0;
       const finalTotalPaid = !Number.isNaN(totalPaid) && totalPaid > 0
         ? totalPaid
         : Number((grams * buyPerG + makingCharges).toFixed(2));
@@ -6926,9 +6971,9 @@ function buildDefaultGoldForBase(baseCode) {
     investForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const sym = investSymbolInput.value.trim();
-      const shares = parseFloat(investSharesInput.value);
-      const buyPrice = parseFloat(investBuyInput.value);
-      let currentPrice = parseFloat(investCurrentInput.value);
+      const shares = parseNum(investSharesInput.value);
+      const buyPrice = parseNum(investBuyInput.value);
+      let currentPrice = parseNum(investCurrentInput.value);
       const currency = investCurrencySelect.value;
 
       if (!sym) {
@@ -7187,7 +7232,7 @@ function buildDefaultGoldForBase(baseCode) {
           return false;
         }
 
-        if (manual || localEmpty || cloudTs > localTs) {
+        if (manual || ((localEmpty || cloudTs > localTs) && countTotalRecords(cloudState) > 0)) {
           isPullingFromCloud = true;
           try {
             applyRestoredState(cloudState);
@@ -7282,7 +7327,7 @@ function buildDefaultGoldForBase(baseCode) {
 
     brokerageWithdrawForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const amt = parseFloat(brokerageWithdrawAmountInput.value);
+      const amt = parseNum(brokerageWithdrawAmountInput.value);
       const avail = getBrokerageCashQAR();
       if (Number.isNaN(amt) || amt <= 0) {
         brokerageWithdrawErrorEl.textContent = `Enter a valid ${getBaseCurrency()} amount to move.`;
@@ -7360,8 +7405,8 @@ function buildDefaultGoldForBase(baseCode) {
       event.preventDefault();
       const stock = state.investments.find((s) => s.id === sellingStockId);
       if (!stock) return;
-      const qty = parseFloat(sellSharesInput.value);
-      const price = parseFloat(sellPriceInput.value);
+      const qty = parseNum(sellSharesInput.value);
+      const price = parseNum(sellPriceInput.value);
       if (Number.isNaN(qty) || qty <= 0 || qty > stock.shares) {
         sellErrorEl.textContent = `Enter shares between 0 and ${stock.shares}.`;
         sellErrorEl.classList.remove('hidden');
@@ -7445,9 +7490,9 @@ function buildDefaultGoldForBase(baseCode) {
       event.preventDefault();
       const g = state.goldHoldings.find((item) => item.id === sellingGoldId);
       if (!g) return;
-      const grams = parseFloat(sellGoldGramsInput.value);
-      const rate = parseFloat(sellGoldRateInput.value);
-      const charges = parseFloat(sellGoldChargesQarInput.value) || 0;
+      const grams = parseNum(sellGoldGramsInput.value);
+      const rate = parseNum(sellGoldRateInput.value);
+      const charges = parseNum(sellGoldChargesQarInput.value) || 0;
       if (Number.isNaN(grams) || grams <= 0 || grams > g.grams) {
         sellGoldErrorEl.textContent = `Enter grams between 0 and ${g.grams}g.`;
         sellGoldErrorEl.classList.remove('hidden');
@@ -7477,8 +7522,8 @@ function buildDefaultGoldForBase(baseCode) {
     otherInvForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const name = otherInvNameInput.value.trim();
-      const cost = parseFloat(otherInvCostInput.value);
-      const cur = parseFloat(otherInvCurrentInput.value);
+      const cost = parseNum(otherInvCostInput.value);
+      const cur = parseNum(otherInvCurrentInput.value);
       if (!name) {
         otherInvErrorEl.textContent = 'Enter an investment name.';
         otherInvErrorEl.classList.remove('hidden');
@@ -7757,7 +7802,17 @@ function buildDefaultGoldForBase(baseCode) {
       setObStep(1);
       if (obRemitSelect) obRemitSelect.value = prof.remitCurrency;
       const sampleCb = document.getElementById('ob-sample-data-cb');
-      if (sampleCb) sampleCb.checked = !prof.onboarded && state.expenses.length === 0 && state.incomes.length === 0;
+      const hasAnyUserData =
+        state.expenses.length > 0 ||
+        state.incomes.length > 0 ||
+        state.recurringBills.length > 0 ||
+        state.savingsGoals.length > 0 ||
+        Object.keys(state.categoryBudgets || {}).length > 0 ||
+        state.investments.length > 0 ||
+        state.goldHoldings.length > 0 ||
+        state.loansGiven.length > 0 ||
+        state.loansReceived.length > 0;
+      if (sampleCb) sampleCb.checked = !prof.onboarded && !hasAnyUserData;
       const obNisabIn = document.getElementById('ob-nisab-date-input');
       const obZakatDetails = document.getElementById('ob-zakat-details');
       const existingNisab = (state.zakatConfig && state.zakatConfig.nisabReachedDate) || '';
@@ -8149,12 +8204,9 @@ function buildDefaultGoldForBase(baseCode) {
         right.className = 'flex flex-wrap items-center gap-1.5 shrink-0';
 
         const recInput = document.createElement('input');
-        recInput.type = 'number';
+        recInput.type = 'text';
         recInput.inputMode = 'decimal';
-        recInput.step = '0.01';
-        recInput.min = '0';
-        recInput.max = String(amt);
-        recInput.value = rec.toFixed(2);
+        recInput.value = fmtInputNum(rec, 2);
         recInput.setAttribute('aria-label', `Edit received amount for ${ln.borrower || 'loan'}`);
         recInput.className = 'w-24 px-2 py-1 rounded-lg bg-slate-100 text-xs font-semibold tabular-nums text-slate-900';
 
@@ -8180,7 +8232,7 @@ function buildDefaultGoldForBase(baseCode) {
         saveBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition';
         saveBtn.textContent = 'Save Repaid';
         saveBtn.addEventListener('click', () => {
-          const nextRec = Math.max(0, Math.min(amt, parseFloat(recInput.value) || 0));
+          const nextRec = Math.max(0, Math.min(amt, parseNum(recInput.value) || 0));
           ln.receivedAmount = Number(nextRec.toFixed(2));
           ln.receivedDateISO = recDateIn.value || getTodayISO();
           ln.receivedDest = destSel.value || 'salary';
@@ -8283,12 +8335,9 @@ function buildDefaultGoldForBase(baseCode) {
             rRight.className = 'flex flex-wrap items-center gap-1.5 shrink-0';
 
             const eAmt = document.createElement('input');
-            eAmt.type = 'number';
+            eAmt.type = 'text';
             eAmt.inputMode = 'decimal';
-            eAmt.step = '0.01';
-            eAmt.min = '0';
-            eAmt.max = String(maxAmt);
-            eAmt.value = curRec.toFixed(2);
+            eAmt.value = fmtInputNum(curRec, 2);
             eAmt.setAttribute('aria-label', `Edit received amount for ${rl.borrower || 'loan'}`);
             eAmt.className = 'w-24 px-2 py-1 rounded-lg bg-slate-100 text-xs font-semibold tabular-nums text-slate-900';
 
@@ -8313,7 +8362,7 @@ function buildDefaultGoldForBase(baseCode) {
             eSave.className = 'px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition';
             eSave.textContent = 'Update';
             eSave.addEventListener('click', () => {
-              const updatedRec = Math.max(0, Math.min(maxAmt, parseFloat(eAmt.value) || 0));
+              const updatedRec = Math.max(0, Math.min(maxAmt, parseNum(eAmt.value) || 0));
               rl.receivedAmount = Number(updatedRec.toFixed(2));
               rl.receivedDateISO = eDate.value || getTodayISO();
               rl.receivedDest = eDest.value || 'salary';
@@ -8361,7 +8410,7 @@ function buildDefaultGoldForBase(baseCode) {
         const fundSel = document.getElementById('loan-fund-select');
         const errEl = document.getElementById('loan-given-error');
         const borrower = (borIn && borIn.value ? borIn.value : '').trim() || 'Loan Given';
-        const amt = amtIn ? parseFloat(amtIn.value) : NaN;
+        const amt = amtIn ? parseNum(amtIn.value) : NaN;
         const gISO = (dtIn && dtIn.value) ? dtIn.value : getTodayISO();
         if (Number.isNaN(amt) || amt <= 0) {
           if (errEl) { errEl.textContent = 'Enter a valid loan amount.'; errEl.classList.remove('hidden'); }
@@ -8506,12 +8555,9 @@ function buildDefaultGoldForBase(baseCode) {
         zkCbWrap.appendChild(document.createTextNode('Zakat'));
 
         const repIn = document.createElement('input');
-        repIn.type = 'number';
+        repIn.type = 'text';
         repIn.inputMode = 'decimal';
-        repIn.step = '0.01';
-        repIn.min = '0';
-        repIn.max = String(amt);
-        repIn.value = rep.toFixed(2);
+        repIn.value = fmtInputNum(rep, 2);
         repIn.setAttribute('aria-label', `Repaid amount for ${lb.lender || 'lender'}`);
         repIn.className = 'w-20 px-2 py-1 rounded-lg bg-slate-100 text-xs font-semibold tabular-nums text-slate-900';
 
@@ -8523,7 +8569,7 @@ function buildDefaultGoldForBase(baseCode) {
           lb.depositAccount = acctSel.value || 'salary';
           lb.includeInNetWorth = nwCb.checked;
           lb.includeInZakat = zkCb.checked;
-          lb.repaidAmount = Number(Math.max(0, Math.min(amt, parseFloat(repIn.value) || 0)).toFixed(2));
+          lb.repaidAmount = Number(Math.max(0, Math.min(amt, parseNum(repIn.value) || 0)).toFixed(2));
           saveState();
           render();
           if (typeof calculateHanafiZakat === 'function') calculateHanafiZakat();
@@ -8555,7 +8601,7 @@ function buildDefaultGoldForBase(baseCode) {
         const errEl = document.getElementById('loan-received-error');
 
         const lender = (lenderIn && lenderIn.value ? lenderIn.value : '').trim() || 'Loan Borrowed';
-        const amt = amtIn ? parseFloat(amtIn.value) : NaN;
+        const amt = amtIn ? parseNum(amtIn.value) : NaN;
         const rISO = (dtIn && dtIn.value) ? dtIn.value : getTodayISO();
         const depositAccount = destSel ? destSel.value : 'salary';
         const includeInNetWorth = nwIn ? Boolean(nwIn.checked) : true;
@@ -8864,6 +8910,8 @@ function buildDefaultGoldForBase(baseCode) {
 
     function calculateHanafiZakat() {
       const snap = computeZakatSnapshot();
+      const madhhabNames = { hanafi: 'Hanafi', maliki: 'Maliki', shafii: "Shafi'i", hanbali: 'Hanbali' };
+      const mLabel = madhhabNames[snap.madhhab] || 'Hanafi';
       const { standard, nisabThreshold, netZakatableAssets, cashSavingsRemit, metalsTotal, investmentsTotal } = snap;
       const today = getTodayISO();
       const zCfg = state.zakatConfig || { eligibleOnly: false, nisabReachedDate: '', baselineNetWealth: null };
@@ -9029,16 +9077,14 @@ function buildDefaultGoldForBase(baseCode) {
         const activeCycleObj = yearCycles.find((c) => String(c.yearNum) === paidCycleSel.value) || listToShow[0];
         if (paidAmtInput && activeCycleObj && document.activeElement !== paidAmtInput) {
           const suggested = activeCycleObj.estZakat > 0 ? activeCycleObj.estZakat : pendingUnpaidTotal;
-          if (suggested > 0) paidAmtInput.value = suggested.toFixed(2);
+          if (suggested > 0) paidAmtInput.value = fmtInputNum(suggested, 2);
         }
       } else if (paidAmtInput && !paidAmtInput.value && pendingUnpaidTotal > 0) {
-        paidAmtInput.value = pendingUnpaidTotal.toFixed(2);
+        paidAmtInput.value = fmtInputNum(pendingUnpaidTotal, 2);
       }
 
       if (paidDateInput && !paidDateInput.value) paidDateInput.value = today;
 
-      const madhhabNames = { hanafi: 'Hanafi', maliki: 'Maliki', shafii: "Shafi'i", hanbali: 'Hanbali' };
-      const mLabel = madhhabNames[snap.madhhab] || 'Hanafi';
       const grossBtn = document.getElementById('zakat-metal-mode-gross');
       const netBtn = document.getElementById('zakat-metal-mode-net');
       const isNet = Boolean(state.zakatConfig && state.zakatConfig.useNetMetal);
@@ -9271,7 +9317,7 @@ function buildDefaultGoldForBase(baseCode) {
         const amtInput = document.getElementById('zakat-paid-amount');
         const snap = computeZakatSnapshot();
         const est = Number((snap.netZakatableAssets * 0.025).toFixed(2));
-        if (amtInput && est > 0) amtInput.value = est.toFixed(2);
+        if (amtInput && est > 0) amtInput.value = fmtInputNum(est, 2);
       });
     }
 
@@ -9282,9 +9328,9 @@ function buildDefaultGoldForBase(baseCode) {
         const amtInput = document.getElementById('zakat-paid-amount');
         if (!payEl || !amtInput) return;
         const raw = payEl.textContent.replace(/[^0-9.]/g, '');
-        const val = parseFloat(raw);
+        const val = parseNum(raw);
         if (!Number.isNaN(val) && val > 0) {
-          amtInput.value = val.toFixed(2);
+          amtInput.value = fmtInputNum(val, 2);
         }
       });
     }
@@ -9298,7 +9344,7 @@ function buildDefaultGoldForBase(baseCode) {
         const srcEl = document.getElementById('zakat-paid-source');
         const errEl = document.getElementById('zakat-paid-error');
         const dISO = (dateEl && dateEl.value) ? dateEl.value : getTodayISO();
-        const amt = amtEl ? parseFloat(amtEl.value) : NaN;
+        const amt = amtEl ? parseNum(amtEl.value) : NaN;
         if (Number.isNaN(amt) || amt <= 0) {
           if (errEl) {
             errEl.textContent = 'Enter a valid Zakat amount.';
@@ -9839,7 +9885,7 @@ function buildDefaultGoldForBase(baseCode) {
         const accEl = document.getElementById('bill-account-select');
         const errEl = document.getElementById('bill-error');
         const name = (nameEl && nameEl.value.trim()) || '';
-        const amt = parseFloat(amtEl && amtEl.value);
+        const amt = parseNum(amtEl && amtEl.value);
         const dueDay = Math.min(31, Math.max(1, parseInt(dayEl && dayEl.value, 10) || 1));
         if (!name || Number.isNaN(amt) || amt <= 0) {
           if (errEl) {
@@ -9888,7 +9934,109 @@ function buildDefaultGoldForBase(baseCode) {
       });
     }
 
-    // --- Savings Goals ---
+    // --- Savings Goals (Account-Linked) ---
+    let contributingGoalId = null;
+
+    function applyGoalFunding(goal, amount, source, dateISO) {
+      const amt = Number(Number(amount || 0).toFixed(2));
+      if (!goal || Number.isNaN(amt) || amt <= 0) return;
+      const dISO = (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(dateISO)) ? dateISO : getTodayISO();
+      const src = ['salary', 'savings', 'external'].includes(source) ? source : 'salary';
+      goal.saved = Number((Number(goal.saved || 0) + amt).toFixed(2));
+      if (src === 'salary') {
+        goal.fromSalary = Number((Number(goal.fromSalary || 0) + amt).toFixed(2));
+        if (!Array.isArray(state.savingsTransfers)) state.savingsTransfers = [];
+        state.savingsTransfers.unshift({
+          id: Date.now() + Math.random(),
+          goalId: goal.id,
+          label: `Goal: ${goal.name}`,
+          amount: amt,
+          deductFromSalary: true,
+          dateISO: dISO,
+          date: formatShortDate(dISO)
+        });
+      } else if (src === 'savings') {
+        goal.fromSavings = Number((Number(goal.fromSavings || 0) + amt).toFixed(2));
+      } else {
+        goal.fromExternal = Number((Number(goal.fromExternal || 0) + amt).toFixed(2));
+      }
+    }
+
+    function openGoalContributeModal(goal) {
+      if (!goal) return;
+      contributingGoalId = goal.id;
+      const sumEl = document.getElementById('goal-contrib-summary');
+      const amtEl = document.getElementById('goal-contrib-amount');
+      const srcEl = document.getElementById('goal-contrib-source');
+      const dtEl = document.getElementById('goal-contrib-date');
+      const errEl = document.getElementById('goal-contrib-error');
+      const titleEl = document.getElementById('goal-contrib-title');
+      if (titleEl) titleEl.textContent = `Add to "${goal.name}"`;
+      if (sumEl) {
+        const rem = Math.max(0, Number(goal.target || 0) - Number(goal.saved || 0));
+        sumEl.textContent = `Saved: ${formatQAR(goal.saved, 0)} / ${formatQAR(goal.target, 0)} • Remaining: ${formatQAR(rem, 0)}`;
+      }
+      if (amtEl) amtEl.value = '';
+      if (srcEl) srcEl.value = ['salary', 'savings', 'external'].includes(goal.defaultSource) ? goal.defaultSource : 'salary';
+      if (dtEl) dtEl.value = getTodayISO();
+      if (errEl) errEl.classList.add('hidden');
+      updateGoalContribImpactHint();
+      openAppWindow('win-goal-contribute');
+    }
+
+    function updateGoalContribImpactHint() {
+      const srcEl = document.getElementById('goal-contrib-source');
+      const amtEl = document.getElementById('goal-contrib-amount');
+      const hintEl = document.getElementById('goal-contrib-impact');
+      if (!srcEl || !hintEl) return;
+      const src = srcEl.value;
+      const val = parseNum(amtEl ? amtEl.value : '');
+      const amtTxt = (!Number.isNaN(val) && val > 0) ? formatQAR(val) : 'amount';
+      if (src === 'salary') {
+        hintEl.textContent = `Deducts ${amtTxt} from Salary Left and adds it to Cash Savings (reserved for this goal).`;
+        hintEl.className = 'text-xs text-emerald-700 font-medium mt-2';
+      } else if (src === 'savings') {
+        hintEl.textContent = `Earmarks ${amtTxt} already sitting in Cash Savings (Salary Left stays unchanged).`;
+        hintEl.className = 'text-xs text-sky-700 font-medium mt-2';
+      } else {
+        hintEl.textContent = `Tracks ${amtTxt} toward this goal without changing Salary or Cash Savings.`;
+        hintEl.className = 'text-xs text-slate-600 font-medium mt-2';
+      }
+    }
+
+    const goalContribForm = document.getElementById('goal-contrib-form');
+    const goalContribSrcEl = document.getElementById('goal-contrib-source');
+    const goalContribAmtEl = document.getElementById('goal-contrib-amount');
+    if (goalContribSrcEl) goalContribSrcEl.addEventListener('change', updateGoalContribImpactHint);
+    if (goalContribAmtEl) goalContribAmtEl.addEventListener('input', updateGoalContribImpactHint);
+    if (goalContribForm) {
+      goalContribForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const goal = (state.savingsGoals || []).find((g) => g.id === contributingGoalId);
+        const amtEl = document.getElementById('goal-contrib-amount');
+        const srcEl = document.getElementById('goal-contrib-source');
+        const dtEl = document.getElementById('goal-contrib-date');
+        const errEl = document.getElementById('goal-contrib-error');
+        const amt = parseNum(amtEl ? amtEl.value : '');
+        if (!goal || Number.isNaN(amt) || amt <= 0) {
+          if (errEl) {
+            errEl.textContent = `Enter a valid amount in ${getBaseCurrency()}.`;
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        if (errEl) errEl.classList.add('hidden');
+        const src = srcEl ? srcEl.value : 'salary';
+        const dISO = (dtEl && dtEl.value) || getTodayISO();
+        applyGoalFunding(goal, amt, src, dISO);
+        saveState();
+        render();
+        closeAppWindow('win-goal-contribute');
+        const msgSrc = src === 'salary' ? 'from Salary → Cash Savings' : (src === 'savings' ? 'earmarked from Cash Savings' : 'tracked externally');
+        showToast(`Added ${formatQAR(amt)} to "${goal.name}" (${msgSrc})`, false);
+      });
+    }
+
     function renderSavingsGoals() {
       const goals = Array.isArray(state.savingsGoals) ? state.savingsGoals : [];
       const previewEl = document.getElementById('home-goals-preview');
@@ -9944,7 +10092,14 @@ function buildDefaultGoldForBase(baseCode) {
         title.textContent = goal.name;
         const sub = document.createElement('p');
         sub.className = 'text-xs text-slate-500 tabular-nums';
-        sub.textContent = `${formatQAR(goal.saved, 0)} of ${formatQAR(goal.target, 0)} (${pct}%)${goal.targetDate ? ' • Target ' + formatShortDate(goal.targetDate) : ''}`;
+        const srcParts = [];
+        if (Number(goal.fromSalary || 0) > 0) srcParts.push(`Salary→Sav ${formatQAR(goal.fromSalary, 0)}`);
+        if (Number(goal.fromSavings || 0) > 0) srcParts.push(`Cash Sav ${formatQAR(goal.fromSavings, 0)}`);
+        if (Number(goal.fromExternal || 0) > 0) srcParts.push(`External ${formatQAR(goal.fromExternal, 0)}`);
+        const srcStr = srcParts.length > 0
+          ? ` • ${srcParts.join(' + ')}`
+          : (goal.defaultSource === 'salary' ? ' • Account: Salary→Savings' : (goal.defaultSource === 'savings' ? ' • Account: Cash Savings' : ''));
+        sub.textContent = `${formatQAR(goal.saved, 0)} of ${formatQAR(goal.target, 0)} (${pct}%)${goal.targetDate ? ' • Target ' + formatShortDate(goal.targetDate) : ''}${srcStr}`;
         left.appendChild(title);
         left.appendChild(sub);
 
@@ -9954,28 +10109,10 @@ function buildDefaultGoldForBase(baseCode) {
         addBtn.type = 'button';
         addBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 text-[#0d6e52] text-xs font-bold';
         addBtn.textContent = '+ Add';
-        addBtn.addEventListener('click', async () => {
-          const valStr = (window.MizanFeatures && window.MizanFeatures.askInputDialog)
-            ? await window.MizanFeatures.askInputDialog({
-                title: `Add to "${goal.name}"`,
-                message: `Current saved: ${formatQAR(goal.saved, 0)} of ${formatQAR(goal.target, 0)}`,
-                label: `Amount (${getBaseCurrency()})`,
-                inputType: 'number',
-                inputMode: 'decimal',
-                placeholder: '0.00',
-                confirmText: 'Add'
-              })
-            : window.prompt(`Add toward "${goal.name}" (${getBaseCurrency()}):`);
-          const val = parseFloat(valStr || '');
-          if (!Number.isNaN(val) && val > 0) {
-            goal.saved = Number((Number(goal.saved || 0) + val).toFixed(2));
-            saveState();
-            render();
-            showToast(`Added ${formatQAR(val)} to "${goal.name}"`, false);
-          }
-        });
+        addBtn.addEventListener('click', () => openGoalContributeModal(goal));
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
+        delBtn.setAttribute('aria-label', `Delete goal ${goal.name}`);
         delBtn.className = 'w-6 h-6 rounded-full text-slate-500 hover:text-rose-500 text-xs font-bold';
         delBtn.textContent = '×';
         delBtn.addEventListener('click', () => deleteItem('savingsGoals', goal.id));
@@ -10005,10 +10142,12 @@ function buildDefaultGoldForBase(baseCode) {
         const targetEl = document.getElementById('goal-target-input');
         const savedEl = document.getElementById('goal-saved-input');
         const dateEl = document.getElementById('goal-date-input');
+        const srcEl = document.getElementById('goal-source-select');
         const errEl = document.getElementById('goal-error');
         const name = (nameEl && nameEl.value.trim()) || '';
-        const target = parseFloat(targetEl && targetEl.value);
-        const saved = Math.max(0, parseFloat(savedEl && savedEl.value) || 0);
+        const target = parseNum(targetEl && targetEl.value);
+        const saved = Math.max(0, parseNum(savedEl && savedEl.value) || 0);
+        const defaultSource = srcEl ? srcEl.value : 'salary';
         if (!name || Number.isNaN(target) || target <= 0) {
           if (errEl) {
             errEl.textContent = 'Enter a goal name and valid target amount.';
@@ -10018,13 +10157,21 @@ function buildDefaultGoldForBase(baseCode) {
         }
         if (errEl) errEl.classList.add('hidden');
         if (!Array.isArray(state.savingsGoals)) state.savingsGoals = [];
-        state.savingsGoals.push({
+        const newGoal = {
           id: Date.now() + Math.random(),
           name,
           target: Number(target.toFixed(2)),
-          saved: Number(saved.toFixed(2)),
+          saved: 0,
+          defaultSource,
+          fromSalary: 0,
+          fromSavings: 0,
+          fromExternal: 0,
           targetDate: (dateEl && dateEl.value) || ''
-        });
+        };
+        if (saved > 0) {
+          applyGoalFunding(newGoal, saved, defaultSource, getTodayISO());
+        }
+        state.savingsGoals.push(newGoal);
         if (nameEl) nameEl.value = '';
         if (targetEl) targetEl.value = '';
         if (savedEl) savedEl.value = '';
@@ -10169,7 +10316,7 @@ function buildDefaultGoldForBase(baseCode) {
           if (savedOffer) exIn.value = savedOffer;
         } catch (e) {}
       }
-      const offer = parseFloat(exIn && exIn.value);
+      const offer = parseNum(exIn && exIn.value);
       if (spreadNoteEl) {
         if (!Number.isNaN(offer) && offer > 0 && remitPerBase > 0) {
           const diffPct = (((remitPerBase - offer) / remitPerBase) * 100);
@@ -10213,12 +10360,12 @@ function buildDefaultGoldForBase(baseCode) {
       const sIn = document.getElementById('mr-silver-input');
       const uIn = document.getElementById('mr-usd-input');
       const rIn = document.getElementById('mr-remit-input');
-      if (gIn) gIn.value = Number(getGold24kRatePerGramBase()).toFixed(2);
-      if (sIn) sIn.value = Number(getSilverRatePerGramBase()).toFixed(2);
-      if (uIn) uIn.value = Number(fxToQar.USD || getBaseMeta().usdRate).toFixed(4);
+      if (gIn) gIn.value = fmtInputNum(getGold24kRatePerGramBase(), 2);
+      if (sIn) sIn.value = fmtInputNum(getSilverRatePerGramBase(), 2);
+      if (uIn) uIn.value = fmtInputNum(fxToQar.USD || getBaseMeta().usdRate, 4);
       if (rIn) {
         const curRate = (rCode !== 'NONE' && fxToQar[rCode] > 0) ? (1 / fxToQar[rCode]) : 77.5;
-        rIn.value = Number(curRate).toFixed(2);
+        rIn.value = fmtInputNum(curRate, 2);
       }
     }
 
@@ -10228,10 +10375,10 @@ function buildDefaultGoldForBase(baseCode) {
         e.preventDefault();
         const base = getBaseCurrency();
         const store = getManualRatesStore();
-        const gVal = parseFloat(document.getElementById('mr-gold24-input')?.value);
-        const sVal = parseFloat(document.getElementById('mr-silver-input')?.value);
-        const uVal = parseFloat(document.getElementById('mr-usd-input')?.value);
-        const rVal = parseFloat(document.getElementById('mr-remit-input')?.value);
+        const gVal = parseNum(document.getElementById('mr-gold24-input')?.value);
+        const sVal = parseNum(document.getElementById('mr-silver-input')?.value);
+        const uVal = parseNum(document.getElementById('mr-usd-input')?.value);
+        const rVal = parseNum(document.getElementById('mr-remit-input')?.value);
         store[base] = {
           gold24: gVal > 0 ? gVal : null,
           silver: sVal > 0 ? sVal : null,
@@ -10535,21 +10682,21 @@ function buildDefaultGoldForBase(baseCode) {
           lbl.textContent = `${c.icon} ${c.label}`;
           const inp = document.createElement('input');
           inp.id = inpId;
-          inp.type = 'number';
+          inp.type = 'text';
           inp.inputMode = 'decimal';
-          inp.step = '1';
-          inp.min = '0';
           inp.placeholder = `Limit (${getBaseCurrency()})`;
-          inp.value = Number(budgets[c.id] || 0) > 0 ? String(budgets[c.id]) : '';
+          inp.value = Number(budgets[c.id] || 0) > 0 ? fmtInputNum(budgets[c.id], 2) : '';
           inp.className = 'w-28 px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold tabular-nums';
-          inp.addEventListener('change', () => {
-            const v = parseFloat(inp.value);
+          const saveCatBudget = () => {
+            const v = parseNum(inp.value);
             if (!state.categoryBudgets) state.categoryBudgets = {};
             if (!Number.isNaN(v) && v > 0) state.categoryBudgets[c.id] = Number(v.toFixed(2));
             else delete state.categoryBudgets[c.id];
             saveState();
             renderWrittenInsights();
-          });
+          };
+          inp.addEventListener('input', saveCatBudget);
+          inp.addEventListener('change', saveCatBudget);
           row.appendChild(lbl);
           row.appendChild(inp);
           container.appendChild(row);
