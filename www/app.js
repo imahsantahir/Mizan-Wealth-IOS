@@ -470,7 +470,7 @@ function buildDefaultGoldForBase(baseCode) {
           localStorage.setItem(STORAGE_KEY, serialized);
         } catch (retryErr) {
           if (typeof showToast === 'function') {
-            showToast('Browser storage blocked or full — save a JSON backup file.', true);
+            showToast('Browser storage blocked or full — save a JSON backup file.', false);
           }
         }
       }
@@ -849,7 +849,7 @@ function buildDefaultGoldForBase(baseCode) {
       toastTimer = setTimeout(() => {
         toastEl.classList.add('opacity-0', 'pointer-events-none');
         toastEl.classList.remove('opacity-100');
-      }, 3800);
+      }, String(message || '').length > 45 ? 5200 : 3800);
     }
 
     function showSmsFeedback(type, message) {
@@ -3185,6 +3185,9 @@ function buildDefaultGoldForBase(baseCode) {
         }
       });
 
+      const vp = document.getElementById('main-viewport');
+      if (vp) vp.scrollTop = 0;
+
       document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
         const isCurrent = btn.dataset.tab === tabName;
         btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
@@ -4480,7 +4483,7 @@ function buildDefaultGoldForBase(baseCode) {
             const editBtn = document.createElement('button');
             editBtn.type = 'button';
             editBtn.setAttribute('aria-label', `Edit ${item.label}`);
-            editBtn.className = 'text-xs text-slate-500 hover:text-blue-600 px-1 rounded transition shrink-0';
+            editBtn.className = 'compact-action-btn text-xs text-slate-500 hover:text-blue-600 px-1 rounded transition shrink-0';
             editBtn.textContent = '✎';
             editBtn.addEventListener('click', () => {
               editingExpenseId = item.id;
@@ -4540,7 +4543,7 @@ function buildDefaultGoldForBase(baseCode) {
 
           const catSelect = document.createElement('select');
           catSelect.setAttribute('aria-label', `Change category for ${item.label}`);
-          catSelect.className = 'text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer';
+          catSelect.className = 'expense-row-cat-select text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer';
           const activeCats = getCategories();
           const hasItemCat = activeCats.some((c) => c.id === item.category);
           if (!hasItemCat && item.category) {
@@ -6463,7 +6466,7 @@ function buildDefaultGoldForBase(baseCode) {
             showToast('Receipt photo attached!', false);
           }
         } catch (err) {
-          showToast(err.message || 'Could not attach receipt image', true);
+          showToast(err.message || 'Could not attach receipt image', false);
           expenseReceiptInput.value = '';
         }
       });
@@ -10462,6 +10465,7 @@ function buildDefaultGoldForBase(baseCode) {
       const status = document.getElementById('biometric-status-text');
       const btn = document.getElementById('toggle-biometric-btn');
       const unlockBtn = document.getElementById('biometric-unlock-btn');
+      const helpNote = document.getElementById('biometric-help-note');
       const supported = Boolean(window.MizanExtras && window.MizanExtras.isBiometricSupported && window.MizanExtras.isBiometricSupported());
       const enabled = Boolean(window.MizanExtras && window.MizanExtras.hasBiometricLock && window.MizanExtras.hasBiometricLock());
       if (row) {
@@ -10471,23 +10475,37 @@ function buildDefaultGoldForBase(baseCode) {
       if (status) status.textContent = enabled ? 'Device Biometric (WebAuthn): Active' : 'Device Biometric (WebAuthn): Off';
       if (btn) btn.textContent = enabled ? 'Disable Biometric' : 'Enable Biometric';
       if (unlockBtn) unlockBtn.classList.toggle('hidden', !(supported && enabled));
+      if (helpNote && !supported) {
+        helpNote.textContent = 'Face ID / Passkey (WebAuthn) requires Safari over HTTPS and is blocked by iOS inside sideloaded/Capacitor WebView apps. Use the 4-digit PIN lock above instead.';
+        helpNote.classList.remove('hidden');
+      } else if (helpNote && supported && enabled) {
+        helpNote.classList.add('hidden');
+      }
     }
 
     const toggleBioBtn = document.getElementById('toggle-biometric-btn');
     if (toggleBioBtn) {
       toggleBioBtn.addEventListener('click', async () => {
         if (!window.MizanExtras) return;
+        const helpNote = document.getElementById('biometric-help-note');
         if (window.MizanExtras.hasBiometricLock()) {
           window.MizanExtras.clearBiometricLock();
+          if (helpNote) helpNote.classList.add('hidden');
           syncBiometricUI();
           showToast('Biometric unlock disabled', false);
         } else {
           try {
             await window.MizanExtras.registerBiometricLock();
+            if (helpNote) helpNote.classList.add('hidden');
             syncBiometricUI();
             showToast('Biometric screen lock enabled!', false);
           } catch (err) {
-            showToast(err.message || 'Biometric setup cancelled', true);
+            const msg = (err && err.message) || 'Biometric setup unavailable here — use the 4-digit PIN lock.';
+            if (helpNote) {
+              helpNote.textContent = msg;
+              helpNote.classList.remove('hidden');
+            }
+            showToast(msg, false);
           }
         }
       });
@@ -10507,7 +10525,7 @@ function buildDefaultGoldForBase(baseCode) {
             }
           }
         } catch (err) {
-          showToast('Biometric check failed — enter your PIN', true);
+          showToast('Biometric check failed — enter your PIN', false);
         }
       });
     }
@@ -10558,7 +10576,7 @@ function buildDefaultGoldForBase(baseCode) {
         const inp = document.getElementById('pin-setup-input');
         const pin = (inp && inp.value.trim()) || '';
         if (!/^\d{4}$/.test(pin)) {
-          showToast('Enter a 4-digit numeric PIN', true);
+          showToast('Enter a 4-digit numeric PIN', false);
           return;
         }
         if (window.MizanExtras && window.MizanExtras.hashPin) {

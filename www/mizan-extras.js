@@ -748,8 +748,19 @@
   // --- Local WebAuthn Biometric Screen-Lock Helper ---
   const WEBAUTHN_CRED_KEY = 'mizan_webauthn_cred_v1';
 
+  function isCapacitorOrNonHttpsIos() {
+    try {
+      const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      const isCap = Boolean(window.Capacitor) || window.location.protocol === 'capacitor:';
+      return isCap || (isIos && window.location.protocol !== 'https:');
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isBiometricSupported() {
     return Boolean(
+      !isCapacitorOrNonHttpsIos() &&
       window.PublicKeyCredential &&
       navigator.credentials &&
       typeof navigator.credentials.create === 'function' &&
@@ -766,28 +777,42 @@
   }
 
   async function registerBiometricLock() {
+    if (isCapacitorOrNonHttpsIos()) {
+      throw new Error('Face ID / Passkey requires opening the app in Safari over HTTPS (blocked by iOS inside sideloaded WebView apps). Use the 4-digit PIN lock instead.');
+    }
     if (!isBiometricSupported()) {
-      throw new Error('Biometric passkey unlock requires HTTPS or localhost in a supported browser.');
+      throw new Error('Biometric passkey unlock requires Safari/Chrome over HTTPS.');
     }
     const challenge = window.crypto.getRandomValues(new Uint8Array(32));
     const userId = window.crypto.getRandomValues(new Uint8Array(16));
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge,
-        rp: { name: 'Mizan Wealth' },
-        user: { id: userId, name: 'mizan-local-user', displayName: 'Mizan Wealth User' },
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: {
-          authenticatorAttachment: 'platform',
-          userVerification: 'required'
-        },
-        timeout: 60000
+    const rpObj = { name: 'Mizan Wealth' };
+    if (window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname.includes('.')) {
+      rpObj.id = window.location.hostname;
+    }
+    try {
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: rpObj,
+          user: { id: userId, name: 'mizan-local-user', displayName: 'Mizan Wealth User' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'required'
+          },
+          timeout: 60000
+        }
+      });
+      if (!cred || !cred.rawId) throw new Error('Biometric enrollment cancelled.');
+      const credIdB64 = bufToB64(cred.rawId);
+      localStorage.setItem(WEBAUTHN_CRED_KEY, credIdB64);
+      return true;
+    } catch (err) {
+      if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
+        throw new Error('Biometric prompt was blocked or cancelled in this browser/app. Use the 4-digit PIN lock instead.');
       }
-    });
-    if (!cred || !cred.rawId) throw new Error('Biometric enrollment cancelled.');
-    const credIdB64 = bufToB64(cred.rawId);
-    localStorage.setItem(WEBAUTHN_CRED_KEY, credIdB64);
-    return true;
+      throw err;
+    }
   }
 
   async function verifyBiometricLock() {

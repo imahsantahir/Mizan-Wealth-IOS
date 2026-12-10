@@ -1,5 +1,5 @@
 /* Mizan Wealth Service Worker — Offline App Shell Cache */
-const CACHE_NAME = 'mizan-wealth-v45';
+const CACHE_NAME = 'mizan-wealth-v48';
 const APP_SHELL = [
   './',
   './index.html',
