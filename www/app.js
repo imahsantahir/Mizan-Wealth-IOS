@@ -6,6 +6,10 @@
   'use strict';
 
   const C = window.MizanCore;
+  const N = window.MizanNative || {
+    haptic: () => {}, syncStatusBar: () => {}, hideSplash: () => {},
+    bindAndroidBack: () => {}, isNativeApp: () => false
+  };
   const STORAGE_KEY = 'mizan_wealth_v5';
 
   function buildSampleShortcuts(code) {
@@ -22,7 +26,6 @@
     return [
       { id: 'shortcuts', visible: true },
       { id: 'insights', visible: true },
-      { id: 'upcomingBills', visible: true },
       { id: 'activity', visible: true }
     ];
   }
@@ -75,6 +78,7 @@
       pinHash: '',
       pinLength: 4,
       biometricCredId: '',
+      autoLockMode: 'hide',
       backupPlatform: 'all',
       icloudSyncedAt: '',
       gdriveSyncedAt: '',
@@ -379,7 +383,7 @@
       ...defaults,
       ...parsed,
       modules: { ...defaults.modules, ...(parsed.modules || {}) },
-      widgets: Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets : defaults.widgets,
+      widgets: Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets.filter((w) => w.id !== 'upcomingBills') : defaults.widgets,
       merchantRules: parsed.merchantRules && typeof parsed.merchantRules === 'object' ? parsed.merchantRules : {},
       accounts: parsed.accounts && Object.keys(parsed.accounts).length ? parsed.accounts : defaults.accounts,
       categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
@@ -402,6 +406,9 @@
   let toastTimer = null;
   let activeEditSave = null;
   let wealthSliceHitboxes = [];
+  let pulseMiddleTab = 'summary';
+  let showAllActivity = false;
+  let activeCatFilter = '';
 
   function persistState() {
     try {
@@ -552,6 +559,7 @@
     state.transactions.unshift(tx);
     if (!skipAccountAdjust) applyTxToAccount(tx, 1);
     renderAll();
+    N.haptic('success');
     showToast(`Logged ${label} (${C.formatMoney(tx.amountMinor, state.currency)})`, false);
   }
 
@@ -1420,6 +1428,7 @@
   function applyShellPreferences() {
     const html = document.documentElement;
     html.classList.toggle('dark', state.theme === 'dark');
+    N.syncStatusBar(state.theme === 'dark');
     const themeMeta = document.getElementById('meta-theme-color');
     if (themeMeta) themeMeta.setAttribute('content', state.theme === 'dark' ? '#08090C' : '#F2F4F7');
     html.setAttribute('data-accent', state.accent || 'emerald');
@@ -1471,7 +1480,7 @@
     document.getElementById('header-cmd-btn').innerHTML = `${C.icon('command', 14)} <span class="hidden-xs">⌘K</span>`;
     document.getElementById('header-design-btn').innerHTML = `${C.icon('palette', 14)} <span>Design</span>`;
     document.getElementById('header-lock-btn').innerHTML = C.icon('lock', 15);
-    document.getElementById('open-dashboard-customizer').innerHTML = `${C.icon('sliders', 13)} <span>Customize</span>`;
+    document.getElementById('open-dashboard-customizer').innerHTML = C.icon('sliders', 15);
     document.getElementById('period-prev-btn').innerHTML = C.icon('chevLeft', 16);
     document.getElementById('period-next-btn').innerHTML = C.icon('chevRight', 16);
     document.getElementById('hero-add-salary-btn').innerHTML = `${C.icon('banknote', 14)} + Income`;
@@ -1513,6 +1522,7 @@
     state.activeView = viewName;
     ['pulse', 'accounts', 'wealth', 'settings'].forEach((v) => document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName));
     document.querySelectorAll('.nav-item, .mobile-nav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === viewName));
+    N.haptic('light');
     persistState();
   }
   function setAccSub(sub) {
@@ -1522,7 +1532,7 @@
   }
   function setWealthSub(sub) {
     state.wealthSub = sub;
-    ['portfolio', 'gold', 'zakat'].forEach((s) => document.getElementById(`wealth-sub-${s}`).classList.toggle('hidden', s !== sub));
+    ['portfolio', 'gold', 'networth', 'zakat'].forEach((s) => document.getElementById(`wealth-sub-${s}`).classList.toggle('hidden', s !== sub));
     document.querySelectorAll('[data-wealth-sub]').forEach((b) => b.classList.toggle('active', b.dataset.wealthSub === sub));
   }
   function setSettingsTab(tab) {
@@ -1540,18 +1550,15 @@
     document.getElementById('sub-btn-loans').classList.toggle('hidden', !m.loans);
     if ((state.accSub === 'bills' && !m.bills) || (state.accSub === 'goals' && !m.goals) || (state.accSub === 'loans' && !m.loans)) setAccSub('wallets');
 
-    const anyWealth = m.investments || m.gold || m.zakat;
+    const anyWealth = m.investments || m.gold || m.zakat || true;
     document.getElementById('dnav-wealth').classList.toggle('hidden', !anyWealth);
     document.getElementById('mnav-wealth').classList.toggle('hidden', !anyWealth);
     document.getElementById('sub-btn-portfolio').classList.toggle('hidden', !m.investments);
     document.getElementById('sub-btn-gold').classList.toggle('hidden', !m.gold);
     document.getElementById('sub-btn-zakat').classList.toggle('hidden', !m.zakat);
-    if (!anyWealth && state.activeView === 'wealth') setActiveView('pulse');
-    else if (anyWealth) {
-      if (state.wealthSub === 'portfolio' && !m.investments) setWealthSub(m.gold ? 'gold' : 'zakat');
-      if (state.wealthSub === 'gold' && !m.gold) setWealthSub(m.investments ? 'portfolio' : 'zakat');
-      if (state.wealthSub === 'zakat' && !m.zakat) setWealthSub(m.investments ? 'portfolio' : 'gold');
-    }
+    if (state.wealthSub === 'portfolio' && !m.investments) setWealthSub(m.gold ? 'gold' : 'networth');
+    if (state.wealthSub === 'gold' && !m.gold) setWealthSub(m.investments ? 'portfolio' : 'networth');
+    if (state.wealthSub === 'zakat' && !m.zakat) setWealthSub(m.investments ? 'portfolio' : 'networth');
   }
 
   function syncDynamicDropdowns() {
@@ -1603,15 +1610,14 @@
     document.getElementById('custom-range-bar').classList.toggle('hidden', state.periodMode !== 'custom');
     document.getElementById('custom-start-date').value = state.customStart;
     document.getElementById('custom-end-date').value = state.customEnd;
-    document.querySelectorAll('[data-period]').forEach((b) => b.classList.toggle('active', b.dataset.period === state.periodMode));
+    document.getElementById('period-mode-select').value = state.periodMode || 'cycle';
 
     // Apply widget ordering & visibility
     const wCont = document.getElementById('pulse-widgets-container');
     state.widgets.forEach((w) => {
       const el = wCont.querySelector(`[data-widget-id="${w.id}"]`);
       if (!el) return;
-      const forceHidden = w.id === 'upcomingBills' && !state.modules.bills;
-      el.classList.toggle('hidden', !w.visible || forceHidden);
+      el.classList.toggle('hidden', !w.visible);
       wCont.appendChild(el);
     });
 
@@ -1697,7 +1703,7 @@
       logTransaction({ label: sc.label, amountMinor: sc.amountMinor, category: sc.cat, account: state.accounts[sc.account] ? sc.account : 'salary', type: 'expense', dateISO: C.todayISO() });
     }));
 
-    // Budgets (Sorted from Most Spent → Lowest!)
+    // Budgets (Sorted from Most Spent → Lowest, with Remaining/Over & Tap-to-Filter)
     const spentByCat = {};
     scopeTx.filter((t) => t.type === 'expense').forEach((t) => { spentByCat[t.category] = (spentByCat[t.category] || 0) + t.amountMinor; });
     const mult = state.periodMode === 'year' || state.periodMode === 'all' ? 12 : 1;
@@ -1708,19 +1714,37 @@
     document.getElementById('budget-bars-list').innerHTML = budgetCats.length ? budgetCats.map((meta) => {
       const spent = spentByCat[meta.name] || 0, cap = meta.budgetMinor * mult;
       const ratio = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 0, over = spent > cap;
-      return `<div>
-        <div class="flex-between text-xs" style="margin-bottom:5px;">
+      const remMinor = Math.abs(cap - spent);
+      const activeCls = activeCatFilter === meta.name ? 'style="width:100%; text-align:start; padding:8px; border-radius:12px; background:var(--accent-soft);"' : 'style="width:100%; text-align:start;"';
+      return `<button type="button" data-filter-cat="${escapeHtml(meta.name)}" class="cat-filter-btn" ${activeCls}>
+        <div class="flex-between text-xs" style="margin-bottom:4px;">
           <span class="fw-bold">${escapeHtml(meta.icon)} ${escapeHtml(meta.name)}</span>
           <span class="sensitive tabular ${over ? 'text-rose fw-bold' : 'text-muted'}">${C.formatMoney(spent, c)} / ${C.formatMoney(cap, c)}</span>
         </div>
         <div class="progress-track"><div class="progress-fill" style="width:${ratio}%; background:${over ? '#F43F5E' : meta.color};"></div></div>
-      </div>`;
+        <div class="text-xxs ${over ? 'text-rose fw-bold' : 'text-muted'}" style="margin-top:3px;">${over ? `Over by ${C.formatMoney(remMinor, c)}` : `${C.formatMoney(remMinor, c)} left`}</div>
+      </button>`;
     }).join('') : '<div class="text-xs text-muted">No category budgets set yet.</div>';
+    document.querySelectorAll('.cat-filter-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const catName = btn.dataset.filterCat;
+      activeCatFilter = activeCatFilter === catName ? '' : catName;
+      renderPulse();
+    }));
 
-    // Plain-Language Monthly Summary (compact 2x2 grid next to Category Budgets)
+    // Unified Overview / Budgets / Bills Panel State
+    const unpaid = state.bills.filter((b) => !b.paid);
+    document.getElementById('pulse-tab-bills-btn').classList.toggle('hidden', !state.modules.bills);
+    document.getElementById('pulse-tab-bills-btn').textContent = unpaid.length ? `Bills (${unpaid.length})` : 'Bills';
+    if (pulseMiddleTab === 'bills' && !state.modules.bills) pulseMiddleTab = 'summary';
+
+    document.querySelectorAll('[data-pulse-tab]').forEach((b) => b.classList.toggle('active', b.dataset.pulseTab === pulseMiddleTab));
+    document.getElementById('pulse-panel-summary').classList.toggle('hidden', pulseMiddleTab !== 'summary');
+    document.getElementById('pulse-panel-budgets').classList.toggle('hidden', pulseMiddleTab !== 'budgets');
+    document.getElementById('pulse-panel-bills').classList.toggle('hidden', pulseMiddleTab !== 'bills');
+    document.getElementById('edit-cats-shortcut').textContent = pulseMiddleTab === 'budgets' ? 'Edit Budgets ›' : (pulseMiddleTab === 'bills' ? 'All Bills ›' : '');
+
+    // Plain-Language Monthly Summary (compact 2x2 grid + Cycle Comparison)
     const intelBody = document.getElementById('pulse-intel-body');
-    document.getElementById('main-chart-title').textContent = 'Your Month at a Glance';
-    document.getElementById('main-chart-sub').textContent = 'Simple snapshot of your spending & savings';
 
     const liquidCash = getActiveAccounts(true)
       .filter((a) => a.type !== 'credit_card' && a.balanceMinor > 0)
@@ -1739,6 +1763,20 @@
     const actualDaily = Math.round(periodSpent / elapsedDays);
     const safeDaily = Math.round(remainingBudget / daysLeft);
 
+    let cycleCompNote = `Limit: <strong class="sensitive">${C.formatMoney(safeDaily, c)}/d</strong>`;
+    if (state.periodMode === 'cycle') {
+      const prevB = C.getCycleBounds(state.cycleOffset - 1, state.paydayDay, state.weekendRule);
+      const prevSpent = state.transactions
+        .filter((t) => t.type === 'expense' && (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, prevB))
+        .reduce((s, t) => s + t.amountMinor, 0);
+      if (prevSpent > 0) {
+        const diffPct = Math.round(((periodSpent - prevSpent) / prevSpent) * 100);
+        cycleCompNote = diffPct <= 0
+          ? `<span class="text-accent fw-bold">↓ ${Math.abs(diffPct)}%</span> vs last cycle`
+          : `<span class="text-rose fw-bold">↑ ${diffPct}%</span> vs last cycle`;
+      }
+    }
+
     const topCat = Object.entries(spentByCat).sort((a, b) => b[1] - a[1])[0];
     const biggestTx = scopeTx.filter((t) => t.type === 'expense').sort((a, b) => b.amountMinor - a.amountMinor)[0];
     const unpaidList = state.bills.filter((b) => !b.paid);
@@ -1747,29 +1785,28 @@
       <div class="intel-grid">
         <div class="intel-tile">
           <div class="text-xxs text-muted fw-bold">Backup Savings</div>
-          <div class="sensitive tabular fw-extra text-accent" style="font-size:18px; margin-top:4px;">${runwayMonths.toFixed(1)} months</div>
-          <div class="text-xxs text-muted" style="margin-top:3px;">Your cash (${C.formatMoney(liquidCash, c)}) covers about ${runwayMonths.toFixed(1)} months of spending</div>
+          <div class="sensitive tabular fw-extra text-accent" style="font-size:17px; margin-top:3px;">${runwayMonths.toFixed(1)} mo</div>
+          <div class="text-xxs text-muted" style="margin-top:2px;">${C.formatMoney(liquidCash, c)} in cash</div>
         </div>
         <div class="intel-tile">
           <div class="text-xxs text-muted fw-bold">Daily Spending</div>
-          <div class="sensitive tabular fw-extra ${actualDaily > safeDaily && safeDaily > 0 ? 'text-rose' : ''}" style="font-size:18px; margin-top:4px;">${C.formatMoney(actualDaily, c)} / day</div>
-          <div class="text-xxs text-muted" style="margin-top:3px;">Daily limit left: <strong class="sensitive">${C.formatMoney(safeDaily, c)}/day</strong></div>
+          <div class="sensitive tabular fw-extra ${actualDaily > safeDaily && safeDaily > 0 ? 'text-rose' : ''}" style="font-size:17px; margin-top:3px;">${C.formatMoney(actualDaily, c)}</div>
+          <div class="text-xxs text-muted" style="margin-top:2px;">${cycleCompNote}</div>
         </div>
         <div class="intel-tile">
           <div class="text-xxs text-muted fw-bold">Left After Bills</div>
-          <div class="sensitive tabular fw-extra ${rawLeft >= 0 ? 'text-accent' : 'text-rose'}" style="font-size:18px; margin-top:4px;">${rawLeft >= 0 ? C.formatMoney(rawLeft, c) : '-' + C.formatMoney(Math.abs(rawLeft), c)}</div>
-          <div class="text-xxs text-muted" style="margin-top:3px;">${unpaidList.length ? `${unpaidList.length} bill(s) still unpaid (${C.formatMoney(unpaidBillsMinor, c)})` : 'All monthly bills are paid'}</div>
+          <div class="sensitive tabular fw-extra ${rawLeft >= 0 ? 'text-accent' : 'text-rose'}" style="font-size:17px; margin-top:3px;">${rawLeft >= 0 ? C.formatMoney(rawLeft, c) : '-' + C.formatMoney(Math.abs(rawLeft), c)}</div>
+          <div class="text-xxs text-muted" style="margin-top:2px;">${unpaidList.length ? `${unpaidList.length} unpaid (${C.formatMoney(unpaidBillsMinor, c)})` : 'All bills paid ✓'}</div>
         </div>
         <div class="intel-tile">
           <div class="text-xxs text-muted fw-bold">Spent Most On</div>
-          <div class="text-xs fw-extra" style="margin-top:5px;">${topCat ? `${escapeHtml(getCatMeta(topCat[0]).icon)} ${escapeHtml(topCat[0])} (${C.formatMoney(topCat[1], c)})` : 'No expenses yet'}</div>
-          <div class="text-xxs text-muted" style="margin-top:4px;">${biggestTx ? `Biggest item: ${escapeHtml(biggestTx.label)} (${C.formatMoney(biggestTx.amountMinor, c)})` : 'Log an item to see details'}</div>
+          <div class="text-xs fw-extra truncate" style="margin-top:5px;">${topCat ? `${escapeHtml(getCatMeta(topCat[0]).icon)} ${escapeHtml(topCat[0])}` : 'No expenses yet'}</div>
+          <div class="text-xxs text-muted" style="margin-top:2px;">${topCat ? `${C.formatMoney(topCat[1], c)}${biggestTx ? ` • Top: ${C.formatMoney(biggestTx.amountMinor, c)}` : ''}` : 'Log spending to track'}</div>
         </div>
       </div>
     `;
 
-    // Upcoming Bills Strip on Pulse
-    const unpaid = state.bills.filter((b) => !b.paid);
+    // Upcoming Bills inside Unified Panel
     document.getElementById('pulse-bills-sub').textContent = unpaid.length ? `${unpaid.length} unpaid item${unpaid.length === 1 ? '' : 's'} totaling ${C.formatMoney(unpaid.reduce((s, b) => s + getBillBaseMinor(b), 0), c)}` : 'All monthly bills & subscriptions paid ✓';
     const billsStrip = document.getElementById('pulse-bills-strip');
     billsStrip.innerHTML = unpaid.length ? unpaid.map((b) => {
@@ -1789,16 +1826,27 @@
       logTransaction({ label: `${b.kind === 'subscription' ? 'Sub' : 'Bill'}: ${b.name}`, amountMinor: getBillBaseMinor(b), category: b.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: b.account, type: 'expense', dateISO: C.todayISO() });
     }));
 
-    // Activity Feed
+    // Activity Feed (show 5 newest by default to keep mobile serene)
     const q = (document.getElementById('tx-search-input').value || '').toLowerCase().trim();
     const accFilter = document.getElementById('tx-account-filter').value;
     const filtered = scopeTx
-      .filter((t) => (!q || t.label.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)) && (accFilter === 'all' || t.account === accFilter))
+      .filter((t) => (!q || t.label.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)) && (accFilter === 'all' || t.account === accFilter) && (!activeCatFilter || t.category === activeCatFilter))
       .sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 
-    document.getElementById('tx-count-sub').textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} in ${range.label}`;
+    document.getElementById('tx-count-sub').innerHTML = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} in ${range.label}${activeCatFilter ? ` • <button id="clear-cat-filter-btn" type="button" class="text-accent fw-bold">${escapeHtml(activeCatFilter)} ×</button>` : ''}`;
+    const clrCatBtn = document.getElementById('clear-cat-filter-btn');
+    if (clrCatBtn) clrCatBtn.addEventListener('click', () => { activeCatFilter = ''; renderPulse(); });
     const listEl = document.getElementById('tx-list');
-    listEl.innerHTML = filtered.length ? renderTxRowsHtml(filtered) : `<div style="padding:32px 12px; text-align:center;" class="text-xs text-muted">No entries match this period/filter. Tap <strong>2-Tap Log</strong> to record one.</div>`;
+    const isFiltering = Boolean(q || accFilter !== 'all' || activeCatFilter);
+    const visibleTx = (isFiltering || showAllActivity) ? filtered : filtered.slice(0, 5);
+    const moreBtnHtml = (!isFiltering && filtered.length > 5)
+      ? `<div style="padding-top:10px; text-align:center;"><button id="toggle-all-tx-btn" type="button" class="btn-secondary" style="width:100%;">${showAllActivity ? 'Show Less' : `Show All ${filtered.length} Entries`}</button></div>`
+      : '';
+    listEl.innerHTML = visibleTx.length
+      ? renderTxRowsHtml(visibleTx) + moreBtnHtml
+      : `<div style="padding:32px 12px; text-align:center;" class="text-xs text-muted">No entries match this period/filter. Tap <strong>2-Tap Log</strong> to record one.</div>`;
+    const toggleTxBtn = document.getElementById('toggle-all-tx-btn');
+    if (toggleTxBtn) toggleTxBtn.addEventListener('click', () => { showAllActivity = !showAllActivity; renderPulse(); });
     bindTxRowActions(listEl);
   }
 
@@ -1879,7 +1927,7 @@
     const crossRate = Number(state.customRemitRate) || (rMeta.usdRate / cMeta.usdRate);
 
     document.getElementById('wallet-cards-grid').innerHTML = getActiveAccounts(true).map((acc) => {
-      let subLine = acc.accountNumber ? `Acct: ${escapeHtml(acc.accountNumber)}` : 'Tap card to inspect activity';
+      let subLine = acc.accountNumber ? `Acct: ${escapeHtml(acc.accountNumber)}` : '';
       let extraBar = '', actionBtn = '';
       if (acc.type === 'credit_card') {
         const util = acc.limitMinor > 0 ? Math.min(100, Math.round((acc.balanceMinor / acc.limitMinor) * 100)) : 0;
@@ -2215,6 +2263,7 @@
 
     document.getElementById('port-total-invested').textContent = C.formatMoney(totalInvestedMinor, c);
     document.getElementById('port-market-value').textContent = C.formatMoney(stocksMinor, c);
+    document.getElementById('port-brokerage-preview').textContent = C.formatMoney(state.accounts.brokerage.balanceMinor, c);
     const plEl = document.getElementById('port-total-pl');
     plEl.textContent = `${plUp ? '+' : ''}${C.formatMoney(totalPlMinor, c)} (${plUp ? '+' : ''}${totalPlPct}%)`;
     plEl.className = `sensitive tabular fw-extra ${plUp ? 'text-accent' : 'text-rose'}`;
@@ -2254,18 +2303,25 @@
         ? `<button type="button" data-move-up="${origIdx}" aria-label="Move up" class="move-hold-up icon-btn ${origIdx === 0 ? 'invisible' : ''}">${C.icon('arrowUp', 13)}</button>
            <button type="button" data-move-down="${origIdx}" aria-label="Move down" class="move-hold-down icon-btn ${origIdx === state.holdings.length - 1 ? 'invisible' : ''}">${C.icon('arrowDown', 13)}</button>`
         : '';
-      return `<div class="card-elevated flex-between" style="padding:12px 14px;">
-        <div style="min-width:0; flex:1;">
-          <div class="flex-row" style="gap:6px;"><span class="fw-bold" style="font-size:14px;">${escapeHtml(h.symbol)}</span><span class="tag-chip" style="font-size:10px; padding:2px 7px;">${escapeHtml(h.assetClass || 'STOCK')}</span></div>
-          <div class="text-xxs text-muted truncate">${escapeHtml(h.name || h.symbol)}${h.exchange ? ` • ${escapeHtml(h.exchange)}` : ''}</div>
-          <div class="text-xxs text-muted tabular" style="margin-top:3px;">${h.shares} units • Cost ${C.formatMoney(costMinor, c)} (${hCurr} ${Number(h.buyPrice).toFixed(2)}) → Now ${hCurr} ${Number(h.currentPrice).toFixed(2)}</div>
-          <div class="text-xxs tabular fw-bold ${up ? 'text-accent' : 'text-rose'}" style="margin-top:2px;">P&amp;L: ${up ? '+' : ''}${C.formatMoney(plMinor, c)} (${up ? '+' : ''}${plPct.toFixed(2)}%)</div>
+      return `<div class="hold-card">
+        <div class="flex-between" style="flex-wrap:nowrap;">
+          <div class="flex-row" style="gap:6px; min-width:0;">
+            <span class="fw-extra" style="font-size:15px;">${escapeHtml(h.symbol)}</span>
+            <span class="tag-chip" style="font-size:10px; padding:2px 7px;">${escapeHtml(h.assetClass || 'STOCK')}</span>
+          </div>
+          <span class="sensitive tabular fw-extra" style="font-size:15px; white-space:nowrap;">${C.formatMoney(valMinor, c)}</span>
         </div>
-        <div class="flex-row" style="flex-wrap:wrap;">
-          <span class="sensitive tabular fw-bold" style="font-size:13.5px; margin-inline-end:4px;">${C.formatMoney(valMinor, c)}</span>
-          ${moveBtns}
-          <button type="button" data-edit-hold="${h.id}" class="edit-hold-btn btn-secondary" style="min-height:32px; padding:4px 10px;">Update</button>
-          <button type="button" data-sell-hold="${h.id}" class="sell-hold-btn btn-danger-soft" style="min-height:32px;">Sell</button>
+        <div class="flex-between" style="gap:8px;">
+          <span class="text-xs text-muted truncate" style="flex:1; min-width:0;">${escapeHtml(h.name || h.symbol)} • ${h.shares} units</span>
+          <span class="sensitive tabular text-xs fw-bold ${up ? 'text-accent' : 'text-rose'}" style="white-space:nowrap;">${up ? '+' : ''}${C.formatMoney(plMinor, c)} (${up ? '+' : ''}${plPct.toFixed(2)}%)</span>
+        </div>
+        <div class="flex-between" style="margin-top:2px; padding-top:8px; border-top:1px solid var(--border-subtle);">
+          <span class="text-xxs text-muted tabular">Buy ${hCurr} ${Number(h.buyPrice).toFixed(2)} → Now ${hCurr} ${Number(h.currentPrice).toFixed(2)}</span>
+          <div class="flex-row" style="gap:6px;">
+            ${moveBtns}
+            <button type="button" data-edit-hold="${h.id}" class="edit-hold-btn btn-secondary" style="min-height:30px; padding:4px 10px;">Update</button>
+            <button type="button" data-sell-hold="${h.id}" class="sell-hold-btn btn-danger-soft" style="min-height:30px;">Sell</button>
+          </div>
         </div>
       </div>`;
     }).join('') : '<div class="text-xs text-muted" style="padding:20px 0; text-align:center;">No investments match this filter. Tap + Buy / Add above.</div>';
@@ -2379,7 +2435,8 @@
     const goldUp = goldPlMinor >= 0;
 
     document.getElementById('gold-total-invested').textContent = C.formatMoney(totalGoldCostMinor, c);
-    document.getElementById('gold-total-grams').textContent = `${totalGoldGrams.toFixed(1)}g across ${state.goldLots.length} item${state.goldLots.length === 1 ? '' : 's'}`;
+    document.getElementById('gold-total-grams').textContent = `• ${totalGoldGrams.toFixed(1)}g (${state.goldLots.length})`;
+    document.getElementById('gold-rate-summary').textContent = `${C.formatMoney(C.toMinor(per24, c), c)}/g`;
     document.getElementById('gold-market-value').textContent = C.formatMoney(totalGoldValueMinor, c);
     const goldPlEl = document.getElementById('gold-total-pl');
     goldPlEl.textContent = `${goldUp ? '+' : ''}${C.formatMoney(goldPlMinor, c)} (${goldUp ? '+' : ''}${goldPlPct}%)`;
@@ -2573,6 +2630,9 @@
     const lockActive = hasPin || hasBio;
     document.getElementById('lock-now-btn').classList.toggle('hidden', !lockActive);
     document.getElementById('remove-pin-btn').classList.toggle('hidden', !lockActive);
+    document.getElementById('auto-lock-row').classList.toggle('hidden', !lockActive);
+    document.getElementById('auto-lock-select').value = state.autoLockMode || 'hide';
+    document.getElementById('fx-live-status').textContent = state.liveFxUsd ? 'Live FX active' : 'Default offline rates';
     document.getElementById('setup-pin-btn').textContent = hasPin ? 'Change PIN' : 'Set 4–6 Digit PIN';
     document.getElementById('toggle-bio-btn').textContent = hasBio ? 'Disable Biometrics' : 'Enable FaceID / Fingerprint';
     document.getElementById('security-status-sub').textContent = hasPin && hasBio
@@ -2652,7 +2712,13 @@
       document.getElementById('nlp-account').value = state.accounts[p.account] ? p.account : 'salary';
       if (state.categories.some((k) => k.name === p.category)) document.getElementById('nlp-category').value = p.category;
     }
-    box.innerHTML = `<span class="tag-chip tag-accent">${p.type === 'income' ? 'Income' : 'Expense'}</span><span class="tag-chip">${escapeHtml(p.label)}</span><span class="tag-chip">${p.amountFloat > 0 ? C.formatMoney(C.toMinor(p.amountFloat, state.currency), state.currency) : 'Enter amount'}</span>`;
+    const baseMinor = p.amountFloat > 0
+      ? C.convertAssetToBaseMinor(p.amountFloat, p.origCurrency || state.currency, state.currency, buildEffectiveAssetRates())
+      : 0;
+    const fxChip = (p.amountFloat > 0 && p.origCurrency && p.origCurrency !== state.currency)
+      ? `<span class="tag-chip tag-gold">${escapeHtml(p.origCurrency)} ${p.amountFloat} → ${C.formatMoney(baseMinor, state.currency)}</span>`
+      : `<span class="tag-chip">${p.amountFloat > 0 ? C.formatMoney(baseMinor, state.currency) : 'Enter amount'}</span>`;
+    box.innerHTML = `<span class="tag-chip tag-accent">${p.type === 'income' ? 'Income' : 'Expense'}</span><span class="tag-chip">${escapeHtml(p.label)}</span>${fxChip}`;
   }
 
   function renderStateSim(simState) {
@@ -2687,16 +2753,21 @@
     document.getElementById('household-scope-btn').addEventListener('click', () => { state.householdJoint = !state.householdJoint; renderAll(); showToast(state.householdJoint ? 'Joint Household view' : 'Personal view', false); });
     document.getElementById('cycle-pill-header').addEventListener('click', () => { setActiveView('settings'); setSettingsTab('general'); renderAll(); });
     document.getElementById('customize-pills-btn').addEventListener('click', openAddShortcutSheet);
-    document.getElementById('edit-cats-shortcut').addEventListener('click', () => { setActiveView('settings'); setSettingsTab('general'); renderAll(); });
+    document.getElementById('edit-cats-shortcut').addEventListener('click', () => {
+      if (pulseMiddleTab === 'bills') { setActiveView('accounts'); setAccSub('bills'); }
+      else { setActiveView('settings'); setSettingsTab('general'); }
+      renderAll();
+    });
     document.getElementById('pulse-view-all-bills').addEventListener('click', () => { setActiveView('accounts'); setAccSub('bills'); renderAll(); });
     document.getElementById('open-dashboard-customizer').addEventListener('click', openDashboardCustomizerSheet);
 
-    // Period & Chart mode
-    document.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => { state.periodMode = b.dataset.period; renderPulse(); persistState(); }));
-    document.getElementById('period-prev-btn').addEventListener('click', () => { state.cycleOffset -= 1; renderPulse(); persistState(); });
-    document.getElementById('period-next-btn').addEventListener('click', () => { state.cycleOffset += 1; renderPulse(); persistState(); });
-    document.getElementById('custom-start-date').addEventListener('change', (e) => { state.customStart = e.target.value; renderPulse(); persistState(); });
-    document.getElementById('custom-end-date').addEventListener('change', (e) => { state.customEnd = e.target.value; renderPulse(); persistState(); });
+    // Period & Middle Focus Tabs
+    document.getElementById('period-mode-select').addEventListener('change', (e) => { state.periodMode = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
+    document.getElementById('period-prev-btn').addEventListener('click', () => { state.cycleOffset -= 1; showAllActivity = false; renderPulse(); persistState(); });
+    document.getElementById('period-next-btn').addEventListener('click', () => { state.cycleOffset += 1; showAllActivity = false; renderPulse(); persistState(); });
+    document.getElementById('custom-start-date').addEventListener('change', (e) => { state.customStart = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
+    document.getElementById('custom-end-date').addEventListener('change', (e) => { state.customEnd = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
+    document.querySelectorAll('[data-pulse-tab]').forEach((b) => b.addEventListener('click', () => { pulseMiddleTab = b.dataset.pulseTab; renderPulse(); }));
     document.getElementById('hero-nw-btn').addEventListener('click', openNetWorthSheet);
 
     const wealthCanvas = document.getElementById('wealth-donut-chart');
@@ -2790,7 +2861,10 @@
       e.preventDefault();
       const parsed = C.parseNaturalInput(nlpInput.value.trim(), state);
       if (!parsed.amountFloat || parsed.amountFloat <= 0) { showToast('Enter an amount (e.g. "Coffee 18")', false); nlpInput.focus(); return; }
-      const c = state.currency, totalMinor = C.toMinor(parsed.amountFloat, c);
+      const c = state.currency;
+      const origCurr = parsed.origCurrency || c;
+      const totalMinor = C.convertAssetToBaseMinor(parsed.amountFloat, origCurr, c, buildEffectiveAssetRates());
+      const fxNote = origCurr !== c ? `${origCurr} ${parsed.amountFloat}` : '';
       const account = document.getElementById('nlp-account').value, category = document.getElementById('nlp-category').value;
       const dateISO = document.getElementById('nlp-date').value || C.todayISO();
       const splitOpen = !document.getElementById('split-panel').classList.contains('hidden');
@@ -2805,10 +2879,10 @@
 
       if (splitOpen && split2Minor > 0 && split2Minor < totalMinor) {
         const cat2 = document.getElementById('split-cat-2').value;
-        logTransaction({ label: `${parsed.label} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: parsed.type, dateISO, splitNote: 'Split 1/2', receiptUrl });
+        logTransaction({ label: `${parsed.label} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: parsed.type, dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
         logTransaction({ label: `${parsed.label} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: parsed.type, dateISO, splitNote: 'Split 2/2', receiptUrl });
       } else {
-        logTransaction({ label: parsed.label, amountMinor: totalMinor, category, account, type: parsed.type, dateISO, receiptUrl });
+        logTransaction({ label: parsed.label, amountMinor: totalMinor, category, account, type: parsed.type, dateISO, splitNote: fxNote, receiptUrl });
       }
       nlpInput.value = ''; document.getElementById('nlp-preview-chips').innerHTML = '';
       document.getElementById('split-amt-2').value = ''; document.getElementById('split-panel').classList.add('hidden');
@@ -2823,8 +2897,16 @@
     document.getElementById('sms-log-btn').addEventListener('click', () => {
       const res = C.parseBankSms(document.getElementById('sms-textarea').value, state), out = document.getElementById('sms-parse-result');
       if (!res || res.error) { out.innerHTML = `<span class="text-rose fw-bold">${escapeHtml(res ? res.error : 'Paste an SMS first.')}</span>`; return; }
-      logTransaction({ label: res.label, amountMinor: C.toMinor(res.amountFloat, state.currency), category: res.category, account: res.account, type: res.type, dateISO: C.todayISO() });
+      const origCurr = res.origCurrency || state.currency;
+      const baseM = C.convertAssetToBaseMinor(res.amountFloat, origCurr, state.currency, buildEffectiveAssetRates());
+      logTransaction({ label: res.label, amountMinor: baseM, category: res.category, account: res.account, type: res.type, dateISO: C.todayISO(), splitNote: origCurr !== state.currency ? `${origCurr} ${res.amountFloat}` : '' });
       document.getElementById('sms-textarea').value = ''; out.innerHTML = ''; closeQuickAdd();
+    });
+
+    document.getElementById('reset-cycle-bills-btn').addEventListener('click', () => {
+      if (!state.bills.length) return;
+      state.bills.forEach((b) => { b.paid = false; b.lastLoggedYM = ''; });
+      renderAll(); showToast('Reset all bills & subscriptions to unpaid for new cycle', false);
     });
 
     // ICS export, Brokerage edit, Gold rate, Zakat controls
@@ -2886,6 +2968,20 @@
       if (r > 0) state.customRemitRate = r; if (g > 0) state.gold24PricePerGram = g; if (s > 0) state.silverPricePerGram = s;
       renderAll(); showToast('Updated custom FX & precious metal rates', false);
     });
+    document.getElementById('refresh-all-markets-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('refresh-all-markets-btn');
+      btn.disabled = true; btn.style.opacity = '0.6';
+      const rates = await C.fetchLiveFxRates().catch(() => null);
+      if (rates) {
+        state.liveFxUsd = rates;
+        const baseUsd = rates[state.currency], homeUsd = rates[state.remitCurrency];
+        if (baseUsd > 0 && homeUsd > 0) state.customRemitRate = Number((homeUsd / baseUsd).toFixed(4));
+      }
+      await Promise.all([refreshLiveMetals(true), state.holdings.length ? refreshAllLivePrices(true) : Promise.resolve()]);
+      btn.disabled = false; btn.style.opacity = '1';
+      renderAll();
+      showToast(rates ? 'Refreshed Live FX, Stocks & Gold rates!' : 'Offline — showing last saved market rates', false);
+    });
     document.getElementById('set-brand-name').addEventListener('input', (e) => { state.brandName = e.target.value || 'Mizan Wealth'; applyShellPreferences(); persistState(); });
     document.getElementById('set-accent-select').addEventListener('change', (e) => { state.accent = e.target.value; renderAll(); });
     document.getElementById('set-density-select').addEventListener('change', (e) => { state.density = e.target.value; renderAll(); });
@@ -2935,13 +3031,16 @@
       const targetLen = state.pinLength || 4;
       if (lockBuffer.length >= targetLen) return;
       lockBuffer += digit;
+      N.haptic('light');
       document.getElementById('lock-error-msg').textContent = '';
       renderLockDots(false);
       if (lockBuffer.length === targetLen) {
         const hashed = await C.hashPin(lockBuffer);
         if (hashed === state.pinHash) {
+          N.haptic('success');
           closeAppLock();
         } else {
+          N.haptic('error');
           renderLockDots(true);
           document.getElementById('lock-error-msg').textContent = 'Incorrect PIN. Please try again.';
           setTimeout(() => { lockBuffer = ''; renderLockDots(false); }, 380);
@@ -3014,6 +3113,27 @@
       state.biometricCredId = '';
       renderAll();
       showToast('App Lock disabled', false);
+    });
+    document.getElementById('auto-lock-select').addEventListener('change', (e) => {
+      state.autoLockMode = e.target.value;
+      persistState();
+      showToast('Updated auto-lock timing', false);
+    });
+
+    let idleLockTimer = null;
+    const resetIdleTimer = () => {
+      if (idleLockTimer) clearTimeout(idleLockTimer);
+      if (!(state.pinHash || state.biometricCredId)) return;
+      if (state.autoLockMode === '1m' || state.autoLockMode === '5m') {
+        const ms = state.autoLockMode === '1m' ? 60000 : 300000;
+        idleLockTimer = setTimeout(() => openAppLock(), ms);
+      }
+    };
+    ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, resetIdleTimer, { passive: true }));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state.autoLockMode === 'hide' && (state.pinHash || state.biometricCredId)) {
+        openAppLock();
+      }
     });
 
     document.querySelectorAll('[data-plat]').forEach((btn) => btn.addEventListener('click', () => {
@@ -3171,6 +3291,17 @@
       if (state.activeView === 'wealth') renderWealth();
     });
 
+    N.bindAndroidBack(() => {
+      if (!lockOverlay.classList.contains('hidden')) return true;
+      if (quickModal.classList.contains('open')) { closeQuickAdd(); return true; }
+      if (editModal.classList.contains('open')) { closeEditModal(); return true; }
+      if (designModal.classList.contains('open')) { designModal.classList.remove('open'); return true; }
+      const rModal = document.getElementById('receipt-modal');
+      if (rModal.classList.contains('open')) { rModal.classList.remove('open'); return true; }
+      if (state.activeView !== 'pulse') { setActiveView('pulse'); renderAll(); return true; }
+      return false;
+    });
+
     return { openAppLock };
   }
 
@@ -3192,8 +3323,13 @@
   setWealthSub(state.wealthSub || 'portfolio');
   setSettingsTab(state.setTab || 'general');
   renderAll();
+  N.hideSplash();
   if (state.pinHash || state.biometricCredId) appActions.openAppLock();
   if (autoSubLogged > 0) showToast(`Auto-logged ${autoSubLogged} monthly subscription${autoSubLogged === 1 ? '' : 's'}`, false);
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol) && !(N.isNativeApp && N.isNativeApp())) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 
   // Daily Catalog Refresh, Live FX, Live Metals & Live Investment Prices (non-blocking)
   C.refreshDailyCatalog(false).catch(() => {});

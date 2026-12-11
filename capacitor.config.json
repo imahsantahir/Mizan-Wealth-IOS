@@ -3,8 +3,42 @@
   "appName": "Mizan Wealth",
   "webDir": "www",
   "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "allowNavigation": [
+      "mizanwealth.ahsantahirg95.workers.dev",
+      "open.er-api.com",
+      "api.gold-api.com",
+      "cdn.jsdelivr.net",
+      "latest.currency-api.pages.dev",
+      "query1.finance.yahoo.com",
+      "api.coingecko.com",
+      "corsproxy.io"
+    ]
+  },
   "ios": {
-    "contentInset": "automatic",
-    "allowsLinkPreview": false
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "backgroundColor": "#08090C",
+      "showSpinner": false,
+      "androidSplashResourceName": "splash",
+      "iosSpinnerStyle": "small"
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK",
+      "backgroundColor": "#08090C"
+    }
   }
 }

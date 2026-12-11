@@ -88,19 +88,19 @@
         <!-- VIEW 1: PULSE OVERVIEW -->
         <section id="view-pulse" class="stack-lg">
           <div class="period-bar">
-            <div class="period-top-row">
-              <div class="flex-row">
-                <button id="period-prev-btn" type="button" aria-label="Previous salary cycle" class="icon-btn"></button>
-                <div id="period-label-pill" class="card-surface tabular" style="padding:7px 13px; border-radius:12px; font-size:12.5px; font-weight:700;"></div>
-                <button id="period-next-btn" type="button" aria-label="Next salary cycle" class="icon-btn"></button>
-              </div>
-              <button id="open-dashboard-customizer" type="button" class="btn-secondary"></button>
+            <div class="flex-row" style="gap:6px;">
+              <button id="period-prev-btn" type="button" aria-label="Previous salary cycle" class="icon-btn"></button>
+              <div id="period-label-pill" class="card-surface tabular" style="padding:6px 11px; border-radius:11px; font-size:12px; font-weight:700; white-space:nowrap;"></div>
+              <button id="period-next-btn" type="button" aria-label="Next salary cycle" class="icon-btn"></button>
             </div>
-            <div class="segmented period-segmented" role="tablist" aria-label="Timeframe">
-              <button data-period="cycle" type="button" class="seg-btn active">Salary Cycle</button>
-              <button data-period="year" type="button" class="seg-btn">Year</button>
-              <button data-period="all" type="button" class="seg-btn">All Time</button>
-              <button data-period="custom" type="button" class="seg-btn">Custom</button>
+            <div class="flex-row" style="gap:6px;">
+              <select id="period-mode-select" aria-label="Timeframe" class="period-select">
+                <option value="cycle">Salary Cycle</option>
+                <option value="year">Year</option>
+                <option value="all">All Time</option>
+                <option value="custom">Custom</option>
+              </select>
+              <button id="open-dashboard-customizer" type="button" aria-label="Customize dashboard" class="icon-btn"></button>
             </div>
           </div>
 
@@ -170,44 +170,36 @@
           <div id="pulse-widgets-container" class="stack-lg">
             <!-- Widget: 1-Tap Shortcuts -->
             <div data-widget-id="shortcuts">
-              <div class="flex-between" style="margin-bottom:8px;">
-                <span class="text-xxs fw-bold text-muted" id="lbl-shortcuts" style="text-transform:uppercase; letter-spacing:0.06em;">1-Tap Smart Shortcuts</span>
-                <button id="customize-pills-btn" type="button" class="text-xxs fw-bold text-accent">+ Customize Shortcuts</button>
+              <div class="flex-between" style="margin-bottom:6px;">
+                <span class="text-xxs fw-bold text-muted" id="lbl-shortcuts">1-Tap Shortcuts</span>
+                <button id="customize-pills-btn" type="button" class="text-xxs fw-bold text-accent">+ Add</button>
               </div>
               <div id="quick-pills-row" class="pills-scroll"></div>
             </div>
 
-            <!-- Widget: Month Summary & Category Budgets -->
-            <div data-widget-id="insights" class="grid-12">
-              <div class="card-surface">
-                <div class="flex-between" style="margin-bottom:14px;">
-                  <div>
-                    <h3 id="main-chart-title" class="h-card">Your Month at a Glance</h3>
-                    <p id="main-chart-sub" class="text-xs text-muted" style="margin:2px 0 0;">Simple snapshot of your spending &amp; savings</p>
-                  </div>
+            <!-- Widget: Unified Overview / Budgets / Bills Card -->
+            <div data-widget-id="insights" class="card-surface">
+              <div class="flex-between" style="margin-bottom:12px;">
+                <div class="segmented" style="padding:3px;">
+                  <button data-pulse-tab="summary" type="button" class="seg-btn active" style="padding:4px 10px; min-height:26px; font-size:11.5px;">Overview</button>
+                  <button data-pulse-tab="budgets" type="button" class="seg-btn" id="lbl-budgets" style="padding:4px 10px; min-height:26px; font-size:11.5px;">Budgets</button>
+                  <button data-pulse-tab="bills" type="button" class="seg-btn" id="pulse-tab-bills-btn" style="padding:4px 10px; min-height:26px; font-size:11.5px;">Bills</button>
                 </div>
-                <div id="pulse-intel-body" class="stack-md"></div>
+                <button id="edit-cats-shortcut" type="button" class="text-xxs fw-bold text-accent">Manage ›</button>
               </div>
-
-              <div class="card-surface">
-                <div class="flex-between" style="margin-bottom:12px;">
-                  <h3 class="h-card" id="lbl-budgets">Category Budgets</h3>
-                  <button id="edit-cats-shortcut" type="button" class="text-xxs fw-bold text-accent">Manage Categories</button>
-                </div>
+              <div id="pulse-panel-summary">
+                <div id="pulse-intel-body"></div>
+              </div>
+              <div id="pulse-panel-budgets" class="hidden">
                 <div id="budget-bars-list" class="stack-md"></div>
               </div>
-            </div>
-
-            <!-- Widget: Upcoming Bills Strip -->
-            <div data-widget-id="upcomingBills" class="card-surface">
-              <div class="flex-between" style="margin-bottom:10px;">
-                <div>
-                  <h3 class="h-card">Upcoming Bills</h3>
-                  <p id="pulse-bills-sub" class="text-xs text-muted" style="margin:2px 0 0;"></p>
+              <div id="pulse-panel-bills" class="hidden stack-sm">
+                <div class="flex-between">
+                  <span id="pulse-bills-sub" class="text-xs text-muted"></span>
+                  <button id="pulse-view-all-bills" type="button" class="text-xxs fw-bold text-accent">Manage Bills →</button>
                 </div>
-                <button id="pulse-view-all-bills" type="button" class="text-xxs fw-bold text-accent">Manage Bills →</button>
+                <div id="pulse-bills-strip" class="pills-scroll"></div>
               </div>
-              <div id="pulse-bills-strip" class="pills-scroll"></div>
             </div>
 
             <!-- Widget: Activity Stream -->
@@ -274,7 +266,8 @@
                   <h3 class="h-card">Recurring Bills &amp; Monthly Subscriptions</h3>
                   <p id="bills-total-sub" class="text-xs text-muted" style="margin:3px 0 0;"></p>
                 </div>
-                <div class="flex-row">
+                <div class="flex-row" style="flex-wrap:wrap;">
+                  <button id="reset-cycle-bills-btn" type="button" class="btn-secondary">New Cycle Reset</button>
                   <button id="export-ics-btn" type="button" class="btn-secondary"></button>
                   <button id="open-add-bill-btn" type="button" class="btn-primary"></button>
                 </div>
@@ -315,37 +308,46 @@
             <div class="segmented">
               <button id="sub-btn-portfolio" data-wealth-sub="portfolio" type="button" class="seg-btn active">Portfolio</button>
               <button id="sub-btn-gold" data-wealth-sub="gold" type="button" class="seg-btn">Gold Vault</button>
+              <button id="sub-btn-networth" data-wealth-sub="networth" type="button" class="seg-btn">Net Worth</button>
               <button id="sub-btn-zakat" data-wealth-sub="zakat" type="button" class="seg-btn">Zakat & Hawl</button>
             </div>
           </div>
 
           <div id="wealth-sub-portfolio" class="stack-lg">
-            <div class="grid-3">
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total Invested</div><div id="port-total-invested" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Current Market Value</div><div id="port-market-value" class="sensitive tabular text-sky fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total Profit / Loss</div><div id="port-total-pl" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
+            <div class="card-surface wealth-summary-card">
+              <div class="flex-between" style="align-items:flex-end;">
+                <div>
+                  <div class="text-xxs text-muted fw-bold">Current Market Value</div>
+                  <div id="port-market-value" class="sensitive tabular text-sky fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
+                </div>
+                <div style="text-align:end;">
+                  <div class="text-xxs text-muted fw-bold">Total Profit / Loss</div>
+                  <div id="port-total-pl" class="sensitive tabular fw-extra" style="font-size:15px; margin-top:2px;">QAR 0.00</div>
+                </div>
+              </div>
+              <div class="wealth-sub-row">
+                <div><div class="text-xxs text-muted">Total Invested Cost</div><div id="port-total-invested" class="sensitive tabular fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
+                <div><div class="text-xxs text-muted">Brokerage Cash</div><div id="port-brokerage-preview" class="sensitive tabular text-accent fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
+              </div>
             </div>
             <div class="grid-12 grid-12-even">
-              <div class="card-surface">
+              <div class="card-surface portfolio-alloc-card">
                 <h3 class="h-card">Asset Allocation</h3>
                 <p class="text-xs text-muted" style="margin:2px 0 12px;">Hover or tap slice for exact share</p>
-                <div class="chart-box" style="height:230px;">
+                <div class="chart-box" style="height:220px;">
                   <canvas id="wealth-donut-chart"></canvas>
                   <div id="wealth-chart-tooltip" class="chart-tooltip hidden"></div>
                 </div>
               </div>
-              <div class="card-surface stack-md">
+              <div class="card-surface stack-md portfolio-holdings-card">
                 <div class="flex-between">
                   <div>
-                    <h3 class="h-card">Holdings & Brokerage</h3>
+                    <h3 class="h-card">Holdings</h3>
                     <p id="holdings-sync-status" class="text-xs text-muted" style="margin:2px 0 0;">Live quotes update P&amp;L automatically</p>
                   </div>
                   <div class="flex-row" style="flex-wrap:wrap;">
-                    <div style="text-align:end;">
-                      <div class="text-xxs text-muted">Brokerage Cash</div>
-                      <div id="brokerage-cash-val" class="sensitive tabular text-accent fw-bold" style="font-size:14px;">QAR 0.00</div>
-                    </div>
-                    <button id="edit-brokerage-btn" type="button" aria-label="Edit Brokerage Cash" class="icon-btn"></button>
+                    <span id="brokerage-cash-val" class="hidden"></span>
+                    <button id="edit-brokerage-btn" type="button" aria-label="Edit Brokerage Cash" class="icon-btn" title="Edit Brokerage Cash"></button>
                     <button id="refresh-live-prices-btn" type="button" class="btn-secondary"></button>
                     <button id="open-buy-holding-btn" type="button" class="btn-primary"></button>
                   </div>
@@ -372,22 +374,34 @@
                 <div id="holdings-list" class="stack-md"></div>
               </div>
             </div>
+          </div>
+
+          <div id="wealth-sub-networth" class="hidden stack-md">
             <div class="card-surface stack-md">
-              <div class="flex-between">
-                <div>
-                  <h3 class="h-card">What Makes Up Your Net Worth</h3>
-                  <p class="text-xs text-muted" style="margin:2px 0 0;">Everything you own minus everything you owe — tap any item to edit</p>
-                </div>
+              <div>
+                <h3 class="h-card">What Makes Up Your Net Worth</h3>
+                <p class="text-xs text-muted" style="margin:2px 0 0;">Everything you own minus everything you owe — tap any item to edit</p>
               </div>
               <div id="wealth-nw-breakdown" class="stack-md"></div>
             </div>
           </div>
 
           <div id="wealth-sub-gold" class="hidden stack-md">
-            <div class="grid-3">
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total Gold Cost</div><div id="gold-total-invested" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div><div id="gold-total-grams" class="text-xxs text-muted" style="margin-top:2px;">0.0g total</div></div>
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Current Value Held</div><div id="gold-market-value" class="sensitive tabular text-gold fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Gold Profit / Loss</div><div id="gold-total-pl" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
+            <div class="card-surface wealth-summary-card">
+              <div class="flex-between" style="align-items:flex-end;">
+                <div>
+                  <div class="text-xxs text-muted fw-bold">Current Gold Value <span id="gold-total-grams" class="text-gold">• 0.0g</span></div>
+                  <div id="gold-market-value" class="sensitive tabular text-gold fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
+                </div>
+                <div style="text-align:end;">
+                  <div class="text-xxs text-muted fw-bold">Gold Profit / Loss</div>
+                  <div id="gold-total-pl" class="sensitive tabular fw-extra" style="font-size:15px; margin-top:2px;">QAR 0.00</div>
+                </div>
+              </div>
+              <div class="wealth-sub-row">
+                <div><div class="text-xxs text-muted">Total Gold Cost Paid</div><div id="gold-total-invested" class="sensitive tabular fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
+                <div><div class="text-xxs text-muted">24K Live Rate</div><div id="gold-rate-summary" class="tabular text-gold fw-bold" style="font-size:14px; margin-top:2px;">—</div></div>
+              </div>
             </div>
             <div class="card-surface stack-md">
               <div class="flex-between">
@@ -540,7 +554,13 @@
                 <div><label class="field-label">24K Gold (<span class="base-code-label">QAR</span> / gram)</label><input id="set-gold-rate" type="number" step="any" min="1" class="tabular" /></div>
                 <div><label class="field-label">Silver (<span class="base-code-label">QAR</span> / gram)</label><input id="set-silver-rate" type="number" step="any" min="0.01" class="tabular" /></div>
               </div>
-              <div><button id="save-rates-btn" type="button" class="btn-secondary">Apply Custom FX & Metal Rates</button></div>
+              <div class="flex-between">
+                <div class="flex-row" style="flex-wrap:wrap;">
+                  <button id="save-rates-btn" type="button" class="btn-secondary">Apply Custom FX &amp; Metal Rates</button>
+                  <button id="refresh-all-markets-btn" type="button" class="btn-primary">Refresh Live FX &amp; Markets</button>
+                </div>
+                <span id="fx-live-status" class="text-xxs text-muted"></span>
+              </div>
             </div>
 
             <div class="card-surface stack-md">
@@ -610,6 +630,15 @@
                 <button id="setup-pin-btn" type="button" class="btn-primary"></button>
                 <button id="toggle-bio-btn" type="button" class="btn-secondary"></button>
                 <button id="remove-pin-btn" type="button" class="btn-danger-soft hidden">Disable App Lock</button>
+              </div>
+              <div id="auto-lock-row" class="flex-between divider-top hidden" style="margin-top:4px; padding-top:12px;">
+                <div><div class="text-xs fw-bold">Auto-Lock Timing</div><div class="text-xxs text-muted">Protect automatically when leaving or idle</div></div>
+                <select id="auto-lock-select" aria-label="Auto-lock timing" style="width:auto; min-width:155px; padding:7px 10px; font-size:12px;">
+                  <option value="hide">When Leaving App</option>
+                  <option value="1m">After 1 Min Idle</option>
+                  <option value="5m">After 5 Min Idle</option>
+                  <option value="off">Manual Lock Only</option>
+                </select>
               </div>
             </div>
 
@@ -710,7 +739,7 @@
         </div>
 
         <form id="nlp-form" class="stack-md">
-          <input id="nlp-input" type="text" autocomplete="off" placeholder='Try "Coffee 18 QAR" or "Carrefour 245 cc"' />
+          <input id="nlp-input" type="text" autocomplete="off" placeholder='Try "Coffee 18 QAR", "Adobe 799 INR" or "Salary 14000"' />
           <div id="nlp-preview-chips" class="flex-row" style="flex-wrap:wrap; min-height:26px;"></div>
           <div class="pills-scroll">
             <span class="text-xxs text-muted" style="flex-shrink:0;">Quick:</span>
@@ -847,6 +876,7 @@
   <div id="toast-root" class="toast-root"></div>
 
   <script src="stocks-data.js"></script>
+  <script src="native-bridge.js"></script>
   <script src="core.js"></script>
   <script src="app.js"></script>
 </body>

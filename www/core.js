@@ -56,10 +56,9 @@
   ];
 
   const WIDGET_META = [
-    { id: 'shortcuts', title: '1-Tap Smart Shortcuts', desc: 'Instant-log pills for frequent purchases' },
-    { id: 'insights', title: 'Month Summary & Budgets', desc: 'Everyday spending snapshot & category budget bars' },
-    { id: 'upcomingBills', title: 'Due Soon Bills Strip', desc: 'Quick pay unpaid recurring bills directly from home' },
-    { id: 'activity', title: 'Activity Stream', desc: 'Searchable, filterable transaction feed with receipts' }
+    { id: 'shortcuts', title: '1-Tap Shortcuts', desc: 'Instant-log pills for frequent purchases' },
+    { id: 'insights', title: 'Overview, Budgets & Bills', desc: 'Month summary, category budgets & due bills' },
+    { id: 'activity', title: 'Recent Activity', desc: 'Searchable, filterable transaction feed' }
   ];
 
   const I18N = {
@@ -67,7 +66,7 @@
       dir: 'ltr', quickLog: 'Quick Log', navPulse: 'Pulse', navAccounts: 'Wallets & Plans',
       navWealth: 'Wealth & Zakat', navSettings: 'Settings', safeToSpend: 'Safe to Spend Today',
       netWorth: 'Total Net Worth', spent: 'Spent', saved: 'Saved', invested: 'Invested',
-      shortcuts: '1-Tap Smart Shortcuts', budgets: 'Category Budgets', activity: 'Activity in Period'
+      shortcuts: '1-Tap Shortcuts', budgets: 'Budgets', activity: 'Recent Activity'
     },
     ar: {
       dir: 'rtl', quickLog: 'تسجيل سريع', navPulse: 'النبض المالي', navAccounts: 'المحافظ والخطط',
@@ -186,11 +185,15 @@
   }
 
   // --- Natural Language & GCC Bank SMS Parsers (+ Merchant Memory) ---
+  const NLP_CURR_REGEX = /\b(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|CAD|AUD)\b/i;
+
   function parseNaturalInput(raw, state) {
     const clean = normalizeDigits(raw).trim();
     const lower = clean.toLowerCase();
     const numMatch = clean.match(/(\d+(?:\.\d{1,3})?)/);
     const amountFloat = numMatch ? parseFloat(numMatch[1]) : 0;
+    const currMatch = clean.match(NLP_CURR_REGEX);
+    const origCurrency = currMatch ? currMatch[1].toUpperCase() : state.currency;
 
     let type = /\b(salary|commission|bonus|income|freelance|dividend|refund|راتب|عمولة|مكافأة)\b/i.test(lower) ? 'income' : 'expense';
     let account = 'salary';
@@ -201,7 +204,7 @@
 
     let label = clean
       .replace(/(\d+(?:\.\d{1,3})?)/g, '')
-      .replace(/\b(qar|aed|sar|kwd|omr|bhd|usd|cc|credit|card|debit|savings|brokerage)\b/gi, '')
+      .replace(/\b(qar|aed|sar|kwd|omr|bhd|usd|eur|gbp|pkr|inr|egp|php|bdt|try|myr|cad|aud|cc|credit|card|debit|savings|brokerage)\b/gi, '')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -222,25 +225,28 @@
       else if (/(woqod|fuel|petrol|uber|karwa|metro|parking|careem|بنزين|مواصلات)/i.test(lower)) category = 'Transport';
       else if (/(rent|kahramaa|ooredoo|vodafone|wifi|electric|water|ايجار|كهرباء)/i.test(lower)) category = 'Rent & Housing';
       else if (/(school|kids|family|pharmacy|doctor|clinic|مدرسة|صيدلية)/i.test(lower)) category = 'Family & Kids';
-      else if (/(netflix|icloud|spotify|youtube|gym|subscription|اشتراك)/i.test(lower)) category = 'Subscriptions';
+      else if (/(netflix|icloud|spotify|youtube|adobe|xbox|gym|subscription|اشتراك)/i.test(lower)) category = 'Subscriptions';
     }
     if (!label) label = category === 'Income' ? 'Income Deposit' : category;
-    return { label, amountFloat, type, account, category };
+    return { label, amountFloat, origCurrency, type, account, category };
   }
 
   function parseBankSms(text, state) {
     const clean = normalizeDigits(text).trim();
     if (!clean) return null;
     if (/\b(otp|verification code|one-time password|رمز التحقق)\b/i.test(clean)) return { error: 'Filtered out: security OTP detected.' };
-    const amtMatch = clean.match(/(?:QAR|AED|SAR|KWD|OMR|BHD|USD|ر\.ق|د\.إ|ر\.س)\s*([0-9,]+(?:\.[0-9]{1,3})?)|([0-9,]+(?:\.[0-9]{1,3})?)\s*(?:QAR|AED|SAR|KWD|OMR|BHD|USD|ر\.ق|د\.إ|ر\.س)/i);
-    const rawAmt = amtMatch ? (amtMatch[1] || amtMatch[2]).replace(/,/g, '') : '';
+    const amtMatch = clean.match(/(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س)\s*([0-9,]+(?:\.[0-9]{1,3})?)|([0-9,]+(?:\.[0-9]{1,3})?)\s*(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س)/i);
+    const rawAmt = amtMatch ? (amtMatch[2] || amtMatch[3]).replace(/,/g, '') : '';
+    const rawCurr = amtMatch ? (amtMatch[1] || amtMatch[4] || '').toUpperCase() : state.currency;
+    const smsCurr = rawCurr === 'ر.ق' ? 'QAR' : (rawCurr === 'د.إ' ? 'AED' : (rawCurr === 'ر.س' ? 'SAR' : rawCurr));
     const amountFloat = rawAmt ? parseFloat(rawAmt) : 0;
     if (!amountFloat || Number.isNaN(amountFloat)) return { error: 'No valid transaction amount detected in SMS.' };
     const merchMatch = clean.match(/(?:at|merchant|لدى|في)\s+([A-Za-z0-9 &\-\u0600-\u06FF]{2,34})/i);
     const merchant = merchMatch ? merchMatch[1].replace(/\b(using|on|card|with|via|ببطاقة)\b.*$/i, '').trim() : 'Bank Card Purchase';
-    const parsed = parseNaturalInput(`${merchant} ${amountFloat}`, state);
+    const parsed = parseNaturalInput(`${merchant} ${amountFloat} ${smsCurr}`, state);
     if (/(credited|salary|deposited|received|إيداع|راتب)/i.test(clean)) parsed.type = 'income';
     parsed.account = /(credit|platinum|visa|mastercard|ائتمان)/i.test(clean) ? 'cc' : 'salary';
+    parsed.origCurrency = smsCurr;
     return parsed;
   }
 
