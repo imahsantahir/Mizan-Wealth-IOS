@@ -778,49 +778,70 @@
   }
 
   function isBiometricsSupported() {
-    return Boolean(window.MizanNativeBiometric || (window.PublicKeyCredential && window.isSecureContext));
+    return Boolean(
+      window.MizanNativeBiometric ||
+      window.Capacitor?.Plugins?.NativeBiometric ||
+      window.Capacitor?.Plugins?.BiometricAuth ||
+      (window.PublicKeyCredential && window.isSecureContext)
+    );
   }
 
   async function registerBiometricCredential(brandName = 'Mizan Wealth') {
     if (window.MizanNativeBiometric && typeof window.MizanNativeBiometric.enroll === 'function') {
       return window.MizanNativeBiometric.enroll();
     }
-    if (!window.PublicKeyCredential || !window.isSecureContext) {
-      throw new Error('Biometrics require HTTPS, localhost, or the iOS/Android app. Use PIN Lock for local file mode.');
+    const capBio = window.Capacitor?.Plugins?.NativeBiometric || window.Capacitor?.Plugins?.BiometricAuth;
+    if (capBio && typeof capBio.verifyIdentity === 'function') {
+      await capBio.verifyIdentity({ reason: `Enable FaceID / Biometric Lock for ${brandName}`, useFallback: true });
+      return 'native_cap_bio';
     }
-    const available = await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    if (!available) throw new Error('No FaceID / TouchID / Fingerprint sensor detected on this browser.');
-    const challenge = window.crypto.getRandomValues(new Uint8Array(32));
-    const userId = window.crypto.getRandomValues(new Uint8Array(16));
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge,
-        rp: { name: brandName || 'Mizan Wealth' },
-        user: { id: userId, name: 'owner@mizan.local', displayName: 'Mizan Owner' },
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-        timeout: 60000
+    if (!window.PublicKeyCredential || !window.isSecureContext) {
+      const err = new Error('FaceID / Fingerprint passkeys require HTTPS or Safari Home Screen mode. Please set a 4–6 Digit PIN below.');
+      err.code = 'BIOMETRIC_UNSUPPORTED';
+      throw err;
+    }
+    try {
+      const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+      const userId = window.crypto.getRandomValues(new Uint8Array(16));
+      const rp = { name: brandName || 'Mizan Wealth' };
+      if (window.location && window.location.hostname) rp.id = window.location.hostname;
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp,
+          user: { id: userId, name: 'owner@mizan.local', displayName: 'Mizan Owner' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },
+          timeout: 60000
+        }
+      });
+      if (!cred || !cred.rawId) throw new Error('FaceID / Biometric setup was cancelled.');
+      return btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+    } catch (e) {
+      if (e && (e.name === 'NotSupportedError' || e.name === 'SecurityError' || e.name === 'InvalidStateError')) {
+        const err = new Error('FaceID Passkey is restricted in this iOS app wrapper. Use 4–6 Digit PIN Lock instead.');
+        err.code = 'BIOMETRIC_UNSUPPORTED';
+        throw err;
       }
-    });
-    if (!cred || !cred.rawId) throw new Error('Biometric registration was cancelled.');
-    return btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+      throw e;
+    }
   }
 
   async function verifyBiometricCredential(credIdB64) {
     if (window.MizanNativeBiometric && typeof window.MizanNativeBiometric.verify === 'function') {
       return window.MizanNativeBiometric.verify();
     }
-    if (!window.PublicKeyCredential || !window.isSecureContext || !credIdB64) return false;
+    const capBio = window.Capacitor?.Plugins?.NativeBiometric || window.Capacitor?.Plugins?.BiometricAuth;
+    if (capBio && typeof capBio.verifyIdentity === 'function') {
+      await capBio.verifyIdentity({ reason: 'Unlock Mizan Wealth', useFallback: true });
+      return true;
+    }
+    if (!window.PublicKeyCredential || !window.isSecureContext || !credIdB64 || credIdB64 === 'native_cap_bio') return false;
     const rawBytes = Uint8Array.from(atob(credIdB64), (c) => c.charCodeAt(0));
     const challenge = window.crypto.getRandomValues(new Uint8Array(32));
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge,
-        allowCredentials: [{ type: 'public-key', id: rawBytes }],
-        userVerification: 'required',
-        timeout: 60000
-      }
-    });
+    const publicKey = { challenge, allowCredentials: [{ type: 'public-key', id: rawBytes }], userVerification: 'required', timeout: 60000 };
+    if (window.location && window.location.hostname) publicKey.rpId = window.location.hostname;
+    const assertion = await navigator.credentials.get({ publicKey });
     return Boolean(assertion);
   }
 

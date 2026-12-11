@@ -154,23 +154,245 @@
     };
   }
 
+  function convertLegacyMizanV6(raw) {
+    const v6 = (raw && raw.state && typeof raw.state === 'object') ? raw.state : raw;
+    if (!v6 || typeof v6 !== 'object') return null;
+    const isV6 = Boolean((raw && raw.app === 'Mizan Wealth' && raw.state) || Array.isArray(v6.expenses) || Array.isArray(v6.investments) || Array.isArray(v6.goldHoldings));
+    if (!isV6 || v6.accounts) return null;
+
+    const code = (v6.profile && v6.profile.baseCurrency && C.CURRENCIES[v6.profile.baseCurrency]) ? v6.profile.baseCurrency : 'QAR';
+    const remitCode = (v6.profile && v6.profile.remitCurrency && C.REMITTANCE_WALLETS[v6.profile.remitCurrency]) ? v6.profile.remitCurrency : 'PKR';
+    const next = buildInitialState(code, remitCode, true);
+    const PALETTE = ['#10B981', '#38BDF8', '#F59E0B', '#818CF8', '#F472B6', '#A78BFA', '#2DD4BF', '#FB923C'];
+
+    if (v6.salaryCycleConfig) {
+      next.paydayDay = Math.min(31, Math.max(1, Number(v6.salaryCycleConfig.day) || 25));
+      const wm = v6.salaryCycleConfig.weekendMode;
+      next.weekendRule = wm === 'sat_sun' ? 'Sat/Sun → Fri' : (wm === 'exact' ? 'Exact Date' : 'Fri/Sat → Thu');
+    }
+    if (v6.household) next.householdJoint = Boolean(v6.household.enabled);
+    if (v6.zakatConfig) {
+      next.madhhab = ['hanafi', 'shafii', 'maliki', 'hanbali'].includes(v6.zakatConfig.madhhab) ? v6.zakatConfig.madhhab : 'hanafi';
+      next.nisabBasis = v6.zakatConfig.nisabStandard === 'gold' ? 'gold' : (next.madhhab === 'hanafi' ? 'silver' : 'gold');
+      if (v6.zakatConfig.nisabReachedDate) next.hawlStartDate = v6.zakatConfig.nisabReachedDate;
+    }
+
+    // Categories + System Categories
+    if (Array.isArray(v6.categories) && v6.categories.length) {
+      const customCats = v6.categories.map((cat, idx) => {
+        const name = (cat.label || cat.id || 'Category').trim();
+        const bAmt = (v6.categoryBudgets && Number(v6.categoryBudgets[cat.id])) || 0;
+        return {
+          id: 'c_v6_' + idx, name, icon: cat.icon || '📦',
+          color: PALETTE[idx % PALETTE.length],
+          budgetMinor: C.toMinor(bAmt, code)
+        };
+      });
+      const sysCats = next.categories.filter((k) => k.isSystem);
+      next.categories = [...customCats, ...sysCats];
+    }
+
+    const mapAcc = (src) => {
+      const m = String(src || '').toLowerCase();
+      if (m === 'credit' || m === 'cc') return 'cc';
+      if (m === 'savings') return 'savings';
+      if (m === 'pakistan' || m === 'remit') return 'remit';
+      if (m === 'brokerage') return 'brokerage';
+      return 'salary';
+    };
+
+    const txs = [];
+    // Incomes
+    (v6.incomes || []).forEach((inc, idx) => {
+      const minor = C.toMinor(Number(inc.amount) || 0, code);
+      if (minor <= 0) return;
+      if (inc.type === 'salary') next.salaryAmountMinor = minor;
+      next.accounts.salary.balanceMinor += minor;
+      txs.push({
+        id: 'v6_inc_' + idx + '_' + Date.now(), label: inc.label || 'Income',
+        category: 'Income', account: 'salary', type: 'income',
+        amountMinor: minor, dateISO: inc.dateISO || C.todayISO(), owner: 'me'
+      });
+    });
+
+    // Expenses
+    (v6.expenses || []).forEach((ex, idx) => {
+      const minor = C.toMinor(Number(ex.amount) || 0, code);
+      const accId = mapAcc(ex.paymentMethod);
+      if (accId === 'cc') next.accounts.cc.balanceMinor += minor;
+      else if (next.accounts[accId]) next.accounts[accId].balanceMinor -= minor;
+      const fxNote = (ex.originalCurrency && ex.originalCurrency !== code && Number(ex.originalAmount) > 0)
+        ? `${ex.originalCurrency} ${ex.originalAmount}` : '';
+      txs.push({
+        id: 'v6_exp_' + idx + '_' + Date.now(), label: ex.label || ex.category || 'Expense',
+        category: ex.category || 'Home Expenses', account: accId, type: 'expense',
+        amountMinor: minor, dateISO: ex.dateISO || C.todayISO(), owner: 'me', splitNote: fxNote
+      });
+    });
+
+    // Savings Transfers
+    (v6.savingsTransfers || []).forEach((st, idx) => {
+      const minor = C.toMinor(Number(st.amount) || 0, code);
+      if (minor <= 0) return;
+      next.accounts.savings.balanceMinor += minor;
+      if (st.deductFromSalary) {
+        next.accounts.salary.balanceMinor -= minor;
+        txs.push({
+          id: 'v6_sav_' + idx + '_' + Date.now(), label: st.label || 'Monthly Savings',
+          category: 'Savings', account: 'savings', type: 'saving',
+          amountMinor: minor, dateISO: st.dateISO || C.todayISO(), owner: 'me'
+        });
+      }
+    });
+
+    // Home Remittance Transfers
+    (v6.pkTransfers || []).forEach((pt, idx) => {
+      const minor = C.toMinor(Number(pt.amountQAR) || 0, code);
+      if (minor <= 0) return;
+      next.accounts.remit.balanceMinor += minor;
+      if (pt.fromSalary || pt.fundingSource === 'salary') next.accounts.salary.balanceMinor -= minor;
+      else if (pt.fundingSource === 'savings') next.accounts.savings.balanceMinor -= minor;
+      txs.push({
+        id: 'v6_rem_' + idx + '_' + Date.now(), label: pt.label || 'Transfer to Home Wallet',
+        category: 'Savings', account: 'remit', type: 'transfer',
+        amountMinor: minor, dateISO: pt.dateISO || C.todayISO(), owner: 'me'
+      });
+    });
+
+    // Credit Card Payments
+    (v6.ccPayments || []).forEach((cp, idx) => {
+      const minor = C.toMinor(Number(cp.amount) || 0, code);
+      if (minor <= 0) return;
+      next.accounts.cc.balanceMinor = Math.max(0, next.accounts.cc.balanceMinor - minor);
+      next.accounts.salary.balanceMinor -= minor;
+      txs.push({
+        id: 'v6_ccp_' + idx + '_' + Date.now(), label: 'Credit Card Payment',
+        category: 'Credit card pending bill', account: 'salary', type: 'transfer',
+        amountMinor: minor, dateISO: cp.dateISO || C.todayISO(), owner: 'me'
+      });
+    });
+
+    // Gold Holdings
+    (v6.goldHoldings || []).forEach((g, idx) => {
+      const karat = parseInt(g.purity, 10) || Number(g.karat) || 24;
+      const grams = Number(g.grams) || 0;
+      if (grams <= 0) return;
+      if (Number(g.buyPricePerGram) > 0 && idx === 0) next.gold24PricePerGram = Number(g.buyPricePerGram);
+      const costVal = Number(g.totalPaid) || (grams * (Number(g.buyPricePerGram) || 0));
+      const invMinor = C.toMinor(costVal, code);
+      next.goldLots.push({
+        id: String(g.id || 'gd_v6_' + idx),
+        label: g.label || `${karat}K Gold`,
+        karat, grams,
+        usage: (g.usage === 'jewelry' || String(g.label || '').toLowerCase().includes('jewelry')) ? 'jewelry' : 'investment',
+        investedMinor: invMinor
+      });
+      const paidCurr = C.toMinor(Number(g.costPaid) || 0, code);
+      if (paidCurr > 0) {
+        if (g.deductFromSalary || g.fundingSource === 'salary') next.accounts.salary.balanceMinor -= paidCurr;
+        else if (g.fundingSource === 'savings') next.accounts.savings.balanceMinor -= paidCurr;
+      }
+    });
+
+    // Investments
+    (v6.investments || []).forEach((inv, idx) => {
+      const sym = String(inv.symbol || inv.yahooSymbol || '').toUpperCase().trim();
+      const ySym = String(inv.yahooSymbol || sym).toUpperCase().trim();
+      const cname = inv.companyName || sym;
+      const aClass = inv.assetClass || (ySym.includes('ETF') || sym.includes('ETF') ? 'ETF' : (cname.toLowerCase().includes('reit') ? 'SUKUK_REIT' : 'STOCK'));
+      next.holdings.push({
+        id: String(inv.id || 'h_v6_' + idx),
+        symbol: sym, yahoo: ySym, name: cname,
+        exchange: inv.market || 'Global', assetClass: aClass,
+        currency: (inv.currency || 'USD').toUpperCase(),
+        shares: Number(inv.shares) || 0,
+        buyPrice: Number(inv.buyPrice) || 0,
+        currentPrice: Number(inv.currentPrice) || Number(inv.buyPrice) || 0
+      });
+      if (Number(inv.costPaidFromSalaryQAR) > 0) next.accounts.salary.balanceMinor -= C.toMinor(inv.costPaidFromSalaryQAR, code);
+      if (Number(inv.costPaidFromSavingsQAR) > 0) next.accounts.savings.balanceMinor -= C.toMinor(inv.costPaidFromSavingsQAR, code);
+      if (Number(inv.costPaidFromPkQAR) > 0) next.accounts.remit.balanceMinor -= C.toMinor(inv.costPaidFromPkQAR, code);
+    });
+
+    // Loans Given & Received
+    (v6.loansGiven || []).forEach((l, idx) => {
+      const amtM = C.toMinor(Number(l.amount) || 0, code);
+      const repM = C.toMinor(Number(l.receivedAmount) || 0, code);
+      const srcAcc = (l.fundingSource && l.fundingSource !== 'existing' && l.fundingSource !== 'external') ? mapAcc(l.fundingSource) : 'external';
+      const dstAcc = (l.receivedDest && l.receivedDest !== 'existing' && l.receivedDest !== 'external') ? mapAcc(l.receivedDest) : 'external';
+      if (srcAcc !== 'external' && next.accounts[srcAcc]) next.accounts[srcAcc].balanceMinor -= amtM;
+      if (dstAcc !== 'external' && next.accounts[dstAcc] && repM > 0) next.accounts[dstAcc].balanceMinor += repM;
+      next.loans.push({
+        id: String(l.id || 'lg_v6_' + idx), dir: 'given',
+        person: l.borrower || l.person || 'Borrower',
+        account: srcAcc, amountMinor: amtM, repaidMinor: repM,
+        dueDate: l.dueDate || '', note: l.receivedDateISO ? `Repaid ${C.fmtShort(l.receivedDateISO)}` : ''
+      });
+    });
+    (v6.loansReceived || []).forEach((l, idx) => {
+      const amtM = C.toMinor(Number(l.amount) || 0, code);
+      const repM = C.toMinor(Number(l.repaidAmount) || 0, code);
+      next.loans.push({
+        id: String(l.id || 'lb_v6_' + idx), dir: 'borrowed',
+        person: l.lender || l.person || 'Lender',
+        account: 'external', amountMinor: amtM, repaidMinor: repM,
+        dueDate: l.dueDate || '', note: ''
+      });
+    });
+
+    // Recurring Bills, Goals, Zakat Payments
+    (v6.recurringBills || []).forEach((b, idx) => {
+      const curr = b.currency || code;
+      const orig = Number(b.origAmount ?? b.amount) || 0;
+      next.bills.push({
+        id: String(b.id || 'b_v6_' + idx), name: b.name || 'Bill',
+        kind: b.kind || 'bill', currency: curr, origAmount: orig,
+        amountMinor: C.convertAssetToBaseMinor(orig, curr, code),
+        day: Math.min(31, Math.max(1, Number(b.day) || 1)),
+        account: mapAcc(b.account), autoLog: Boolean(b.autoLog), paid: Boolean(b.paid), lastLoggedYM: b.lastLoggedYM || ''
+      });
+    });
+    (v6.savingsGoals || []).forEach((g, idx) => {
+      next.goals.push({
+        id: String(g.id || 'g_v6_' + idx), name: g.name || 'Goal',
+        account: mapAcc(g.account || 'savings'),
+        targetMinor: C.toMinor(Number(g.target) || 0, code),
+        currentMinor: C.toMinor(Number(g.current) || 0, code)
+      });
+    });
+    (v6.zakatPayments || []).forEach((zp, idx) => {
+      next.zakatPayments.push({
+        id: String(zp.id || 'zp_v6_' + idx), note: zp.note || 'Zakat',
+        amountMinor: C.toMinor(Number(zp.amount) || 0, code),
+        account: mapAcc(zp.account || 'salary'), date: zp.dateISO || C.todayISO()
+      });
+    });
+
+    txs.sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)));
+    next.transactions = txs;
+    return { migrated: next, summary: `${(v6.expenses || []).length} expenses, ${(v6.investments || []).length} holdings, ${(v6.goldHoldings || []).length} gold lot(s)` };
+  }
+
+  function normalizeStateObject(parsed) {
+    const defaults = buildInitialState(parsed.currency || 'QAR', parsed.remitCurrency || 'PKR', true);
+    return {
+      ...defaults,
+      ...parsed,
+      modules: { ...defaults.modules, ...(parsed.modules || {}) },
+      widgets: Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets : defaults.widgets,
+      merchantRules: parsed.merchantRules && typeof parsed.merchantRules === 'object' ? parsed.merchantRules : {},
+      accounts: parsed.accounts && Object.keys(parsed.accounts).length ? parsed.accounts : defaults.accounts,
+      categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
+      shortcuts: Array.isArray(parsed.shortcuts) ? parsed.shortcuts : defaults.shortcuts,
+      pendingReceiptDataUrl: null
+    };
+  }
+
   function loadPersistedState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return buildInitialState('QAR', 'PKR', false);
-      const parsed = JSON.parse(raw);
-      const defaults = buildInitialState(parsed.currency || 'QAR', parsed.remitCurrency || 'PKR', true);
-      return {
-        ...defaults,
-        ...parsed,
-        modules: { ...defaults.modules, ...(parsed.modules || {}) },
-        widgets: Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets : defaults.widgets,
-        merchantRules: parsed.merchantRules && typeof parsed.merchantRules === 'object' ? parsed.merchantRules : {},
-        accounts: parsed.accounts && Object.keys(parsed.accounts).length ? parsed.accounts : defaults.accounts,
-        categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
-        shortcuts: Array.isArray(parsed.shortcuts) ? parsed.shortcuts : defaults.shortcuts,
-        pendingReceiptDataUrl: null
-      };
+      return normalizeStateObject(JSON.parse(raw));
     } catch (_) {
       return buildInitialState('QAR', 'PKR', false);
     }
@@ -1198,6 +1420,8 @@
   function applyShellPreferences() {
     const html = document.documentElement;
     html.classList.toggle('dark', state.theme === 'dark');
+    const themeMeta = document.getElementById('meta-theme-color');
+    if (themeMeta) themeMeta.setAttribute('content', state.theme === 'dark' ? '#08090C' : '#F2F4F7');
     html.setAttribute('data-accent', state.accent || 'emerald');
     html.setAttribute('data-density', state.density || 'comfortable');
     document.body.classList.toggle('privacy-blur', Boolean(state.privacyBlur));
@@ -2743,7 +2967,7 @@
     document.getElementById('header-lock-btn').addEventListener('click', openAppLock);
     document.getElementById('lock-now-btn').addEventListener('click', openAppLock);
 
-    document.getElementById('setup-pin-btn').addEventListener('click', () => {
+    const openSetupPinSheet = () => {
       const hasExisting = Boolean(state.pinHash);
       openEditModal(hasExisting ? 'Change App PIN' : 'Set 4–6 Digit App PIN', `
         ${hasExisting ? '<div><label class="field-label">Current PIN</label><input name="curPin" type="password" inputmode="numeric" maxlength="6" class="tabular" required /></div>' : ''}
@@ -2761,7 +2985,9 @@
         state.pinLength = np.length;
         showToast(`App Lock ${np.length}-digit PIN saved!`, false);
       }, hasExisting ? 'Update PIN' : 'Enable PIN Lock');
-    });
+    };
+
+    document.getElementById('setup-pin-btn').addEventListener('click', openSetupPinSheet);
 
     document.getElementById('toggle-bio-btn').addEventListener('click', async () => {
       if (state.biometricCredId) {
@@ -2776,7 +3002,10 @@
         renderAll();
         showToast('Biometric unlock enabled (FaceID / TouchID / Fingerprint)', false);
       } catch (err) {
-        showToast(err.message || 'Biometrics unavailable in this browser context — use PIN Lock instead', false);
+        showToast(err.message || 'FaceID requires native wrapper or Safari Passkey — set a PIN instead', false);
+        if (err && err.code === 'BIOMETRIC_UNSUPPORTED' && !state.pinHash) {
+          setTimeout(() => openSetupPinSheet(), 500);
+        }
       }
     });
 
@@ -2793,14 +3022,49 @@
       persistState();
     }));
 
+    const restoreFromJsonText = async (rawText) => {
+      const cleaned = String(rawText || '').trim();
+      if (!cleaned) throw new Error('Backup file or text is empty.');
+      const parsed = JSON.parse(cleaned);
+      const restored = await C.restoreBackupFileObject(parsed, document.getElementById('backup-passphrase').value);
+      if (restored && restored.accounts) {
+        state = normalizeStateObject(restored);
+        renderAll();
+        showToast('Backup restored!', false);
+        return true;
+      }
+      const legacy = convertLegacyMizanV6(restored);
+      if (legacy && legacy.migrated) {
+        state = legacy.migrated;
+        renderAll();
+        if (state.holdings.length > 0) refreshAllLivePrices(true).catch(() => {});
+        refreshLiveMetals(true).catch(() => {});
+        showToast(`Imported Mizan Wealth backup (${legacy.summary})`, false);
+        return true;
+      }
+      throw new Error('Unrecognized backup structure.');
+    };
+
     const handleRestoreFile = async (file) => {
       if (!file) return;
       try {
-        const restored = await C.restoreBackupFileObject(JSON.parse(await file.text()), document.getElementById('backup-passphrase').value);
-        if (!restored || !restored.accounts) throw new Error('Unrecognized backup structure.');
-        state = restored; renderAll(); showToast('Backup restored!', false);
+        await restoreFromJsonText(await file.text());
       } catch (err) { showToast(err.message || 'Could not restore backup', false); }
     };
+
+    document.getElementById('open-paste-backup-btn').addEventListener('click', () => {
+      openEditModal('Paste Mizan Wealth Backup JSON', `
+        <div class="text-xs text-muted">Supports both current backups (.mizan / .json) and earlier Mizan Wealth v6 backups.</div>
+        <textarea id="paste-backup-json" name="rawJson" rows="7" placeholder='{"app":"Mizan Wealth","version":6,"state":{...}}' style="font-family:monospace; font-size:12px;" required></textarea>
+      `, async (fd) => {
+        try {
+          await restoreFromJsonText(fd.get('rawJson'));
+        } catch (err) {
+          showToast(err.message || 'Invalid JSON backup text', false);
+          return false;
+        }
+      }, 'Restore Backup Now');
+    });
 
     const triggerCloudBackup = async (provider) => {
       try {
