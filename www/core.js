@@ -1,0 +1,838 @@
+/* ============================================================================
+   MIZAN WEALTH v5.0 — CORE FINANCIAL ENGINE
+   Pure integer minor-unit math, clamped payday cycles, 4-Madhhab Zakat,
+   EN/AR/UR i18n, NLP/SMS + merchant memory, WebCrypto AES-GCM, SVG icons.
+   ============================================================================ */
+(function (global) {
+  'use strict';
+
+  const CURRENCIES = {
+    QAR: { code: 'QAR', country: 'Qatar', flag: '🇶🇦', decimals: 2, usdRate: 3.64 },
+    AED: { code: 'AED', country: 'UAE', flag: '🇦🇪', decimals: 2, usdRate: 3.6725 },
+    SAR: { code: 'SAR', country: 'Saudi Arabia', flag: '🇸🇦', decimals: 2, usdRate: 3.75 },
+    KWD: { code: 'KWD', country: 'Kuwait', flag: '🇰🇼', decimals: 3, usdRate: 0.307 },
+    OMR: { code: 'OMR', country: 'Oman', flag: '🇴🇲', decimals: 3, usdRate: 0.385 },
+    BHD: { code: 'BHD', country: 'Bahrain', flag: '🇧🇭', decimals: 3, usdRate: 0.376 }
+  };
+
+  const REMITTANCE_WALLETS = {
+    INR: { code: 'INR', country: 'India', flag: '🇮🇳', label: 'India Account', usdRate: 84.5 },
+    BDT: { code: 'BDT', country: 'Bangladesh', flag: '🇧🇩', label: 'Bangladesh Account', usdRate: 119.5 },
+    PKR: { code: 'PKR', country: 'Pakistan', flag: '🇵🇰', label: 'Pakistan Account', usdRate: 282.0 },
+    EGP: { code: 'EGP', country: 'Egypt', flag: '🇪🇬', label: 'Egypt Account', usdRate: 49.5 },
+    PHP: { code: 'PHP', country: 'Philippines', flag: '🇵🇭', label: 'Philippines Account', usdRate: 58.5 },
+    YER: { code: 'YER', country: 'Yemen', flag: '🇾🇪', label: 'Yemen Account', usdRate: 250.0 },
+    NPR: { code: 'NPR', country: 'Nepal', flag: '🇳🇵', label: 'Nepal Account', usdRate: 135.2 },
+    SDG: { code: 'SDG', country: 'Sudan', flag: '🇸🇩', label: 'Sudan Account', usdRate: 601.0 },
+    LKR: { code: 'LKR', country: 'Sri Lanka', flag: '🇱🇰', label: 'Sri Lanka Account', usdRate: 295.0 },
+    JOD: { code: 'JOD', country: 'Jordan', flag: '🇯🇴', label: 'Jordan Account', usdRate: 0.709 },
+    IDR: { code: 'IDR', country: 'Indonesia', flag: '🇮🇩', label: 'Indonesia Account', usdRate: 15800.0 },
+    MYR: { code: 'MYR', country: 'Malaysia', flag: '🇲🇾', label: 'Malaysia Account', usdRate: 4.42 },
+    TRY: { code: 'TRY', country: 'Turkey', flag: '🇹🇷', label: 'Turkey Account', usdRate: 34.5 },
+    ZAR: { code: 'ZAR', country: 'South Africa', flag: '🇿🇦', label: 'South Africa Account', usdRate: 18.1 },
+    GBP: { code: 'GBP', country: 'United Kingdom', flag: '🇬🇧', label: 'UK Account', usdRate: 0.79 },
+    EUR: { code: 'EUR', country: 'Europe', flag: '🇪🇺', label: 'Europe Account', usdRate: 0.92 },
+    CAD: { code: 'CAD', country: 'Canada', flag: '🇨🇦', label: 'Canada Account', usdRate: 1.39 },
+    AUD: { code: 'AUD', country: 'Australia', flag: '🇦🇺', label: 'Australia Account', usdRate: 1.53 },
+    USD: { code: 'USD', country: 'US / Global', flag: '🇺🇸', label: 'USD Savings Account', usdRate: 1.0 }
+  };
+
+  const ASSET_USD_RATES = {
+    USD: 1, QAR: 3.64, AED: 3.6725, SAR: 3.75, KWD: 0.307, OMR: 0.385, BHD: 0.376,
+    INR: 84.5, PKR: 282.0, BDT: 119.5, EGP: 49.5, PHP: 58.5, YER: 250.0, NPR: 135.2,
+    SDG: 601.0, LKR: 295.0, JOD: 0.709, IDR: 15800.0, MYR: 4.42, TRY: 34.5, ZAR: 18.1,
+    GBP: 0.79, EUR: 0.92, CAD: 1.39, AUD: 1.53
+  };
+
+  const MODULE_META = [
+    { key: 'homeWallet', title: 'Home Currency Wallet', desc: 'Track remittances & home-country savings across 19 nationalities.' },
+    { key: 'bills', title: 'Recurring Bills', desc: 'Monthly bills with auto-deduction and calendar (.ics) export.' },
+    { key: 'goals', title: 'Savings Goals', desc: 'Account-linked targets like Emergency Fund or Umrah.' },
+    { key: 'loans', title: 'Loans Given & Borrowed', desc: 'Track money lent or owed with account-linked repayments.' },
+    { key: 'investments', title: 'Investments & Brokerage', desc: 'Global ETFs, GCC/PSX stocks, Mutual Funds, Sukuk & Brokerage Cash.' },
+    { key: 'gold', title: 'Physical Gold Vault', desc: 'Track 24K/22K/21K/18K gold bars and jewelry by weight.' },
+    { key: 'zakat', title: 'Four-Madhhab Zakat Calculator', desc: 'Automated Nisab, Hawl (354 days), and account-linked Zakat payment log.' },
+    { key: 'household', title: 'Household / Partner Mode', desc: 'Switch between Personal and Joint Spouse spending views.' }
+  ];
+
+  const WIDGET_META = [
+    { id: 'shortcuts', title: '1-Tap Smart Shortcuts', desc: 'Instant-log pills for frequent purchases' },
+    { id: 'insights', title: 'Month Summary & Budgets', desc: 'Everyday spending snapshot & category budget bars' },
+    { id: 'upcomingBills', title: 'Due Soon Bills Strip', desc: 'Quick pay unpaid recurring bills directly from home' },
+    { id: 'activity', title: 'Activity Stream', desc: 'Searchable, filterable transaction feed with receipts' }
+  ];
+
+  const I18N = {
+    en: {
+      dir: 'ltr', quickLog: 'Quick Log', navPulse: 'Pulse', navAccounts: 'Wallets & Plans',
+      navWealth: 'Wealth & Zakat', navSettings: 'Settings', safeToSpend: 'Safe to Spend Today',
+      netWorth: 'Total Net Worth', spent: 'Spent', saved: 'Saved', invested: 'Invested',
+      shortcuts: '1-Tap Smart Shortcuts', budgets: 'Category Budgets', activity: 'Activity in Period'
+    },
+    ar: {
+      dir: 'rtl', quickLog: 'تسجيل سريع', navPulse: 'النبض المالي', navAccounts: 'المحافظ والخطط',
+      navWealth: 'الثروة والزكاة', navSettings: 'الإعدادات', safeToSpend: 'المتاح للصرف اليوم',
+      netWorth: 'صافي الثروة', spent: 'المصروف', saved: 'المدخر', invested: 'المستثمر',
+      shortcuts: 'اختصارات بضغطة واحدة', budgets: 'ميزانيات الفئات', activity: 'النشاط في الفترة'
+    },
+    ur: {
+      dir: 'rtl', quickLog: 'فوری اندراج', navPulse: 'جائزہ', navAccounts: 'والیٹس اور پلان',
+      navWealth: 'دولت اور زکوٰۃ', navSettings: 'سیٹنگز', safeToSpend: 'آج خرچ کی محفوظ حد',
+      netWorth: 'کل خالص اثاثے', spent: 'خرچ', saved: 'بچت', invested: 'سرمایہ کاری',
+      shortcuts: 'ون-ٹیپ شارٹ کٹس', budgets: 'کیٹیگری بجٹ', activity: 'مدت کی سرگرمی'
+    }
+  };
+
+  // --- Integer Minor-Unit Math ---
+  function getDecimals(code) { return (CURRENCIES[code] && CURRENCIES[code].decimals) || 2; }
+
+  function toMinor(humanFloat, code) {
+    const val = Number(humanFloat);
+    if (!Number.isFinite(val)) return 0;
+    return Math.round(val * Math.pow(10, getDecimals(code)));
+  }
+
+  function fromMinor(minor, code) {
+    const factor = Math.pow(10, getDecimals(code));
+    return Number((Math.round(Number(minor) || 0) / factor).toFixed(getDecimals(code)));
+  }
+
+  function scaleMinorFromQar(qarAmount, code) {
+    const c = CURRENCIES[code] || CURRENCIES.QAR;
+    return toMinor((Number(qarAmount) / CURRENCIES.QAR.usdRate) * c.usdRate, c.code);
+  }
+
+  function convertBaseMinor(minor, fromCode, toCode) {
+    if (fromCode === toCode) return Math.round(minor);
+    const f = CURRENCIES[fromCode] || CURRENCIES.QAR;
+    const t = CURRENCIES[toCode] || CURRENCIES.QAR;
+    return toMinor((fromMinor(minor, fromCode) / f.usdRate) * t.usdRate, toCode);
+  }
+
+  function convertAssetToBaseMinor(amountInAssetCurr, assetCurr, baseCurr, customRates = null) {
+    const rates = customRates || ASSET_USD_RATES;
+    const aRate = rates[assetCurr] || ASSET_USD_RATES[assetCurr] || 1;
+    const bRate = (CURRENCIES[baseCurr] && CURRENCIES[baseCurr].usdRate) || 3.64;
+    return toMinor((Number(amountInAssetCurr) / aRate) * bRate, baseCurr);
+  }
+
+  function formatMoney(minorUnits, code) {
+    const c = CURRENCIES[code] || CURRENCIES.QAR;
+    const num = Math.round(Number(minorUnits) || 0) / Math.pow(10, c.decimals);
+    const sign = num < 0 ? '-' : '';
+    const absStr = Math.abs(num).toLocaleString('en-US', {
+      minimumFractionDigits: c.decimals,
+      maximumFractionDigits: c.decimals
+    });
+    return `${sign}${c.code} ${absStr}`;
+  }
+
+  function normalizeDigits(str) {
+    const a = '٠١٢٣٤٥٦٧٨٩', p = '۰۱۲۳۴۵۶۷۸۹';
+    return String(str || '').replace(/[٠-٩۰-۹]/g, (ch) => {
+      const iA = a.indexOf(ch); if (iA >= 0) return String(iA);
+      const iP = p.indexOf(ch); return iP >= 0 ? String(iP) : ch;
+    });
+  }
+
+  // --- Clamped Date & Weekend-Shifted Payday Cycle Engine ---
+  function toISO(d) {
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function todayISO() { return toISO(new Date()); }
+  function parseISO(iso) {
+    const p = String(iso || todayISO()).split('-').map(Number);
+    return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+  }
+  function daysInMonth(year, monthIndex) { return new Date(year, monthIndex + 1, 0).getDate(); }
+  function applyWeekendShift(dateObj, weekendRule) {
+    const dow = dateObj.getDay();
+    const shifted = new Date(dateObj.getTime());
+    if (weekendRule === 'Fri/Sat → Thu') {
+      if (dow === 5) shifted.setDate(shifted.getDate() - 1);
+      else if (dow === 6) shifted.setDate(shifted.getDate() - 2);
+    } else if (weekendRule === 'Sat/Sun → Fri') {
+      if (dow === 6) shifted.setDate(shifted.getDate() - 1);
+      else if (dow === 0) shifted.setDate(shifted.getDate() - 2);
+    }
+    return shifted;
+  }
+  function getPaydayDate(year, monthIndex, payday, weekendRule) {
+    const clamped = Math.min(Math.max(1, Number(payday) || 25), daysInMonth(year, monthIndex));
+    return applyWeekendShift(new Date(year, monthIndex, clamped), weekendRule);
+  }
+  function fmtShort(iso) {
+    return parseISO(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+  function diffDaysInclusive(startISO, endISO) {
+    return Math.round((parseISO(endISO).getTime() - parseISO(startISO).getTime()) / 86400000) + 1;
+  }
+  function getCycleBounds(offset = 0, payday = 25, weekendRule = 'Fri/Sat → Thu', refISO = todayISO()) {
+    const ref = parseISO(refISO);
+    const refYear = ref.getFullYear(), refMonth = ref.getMonth();
+    const thisPayday = getPaydayDate(refYear, refMonth, payday, weekendRule);
+    const baseMonthOffset = ref >= thisPayday ? 0 : -1;
+    const startDate = getPaydayDate(refYear, refMonth + baseMonthOffset + offset, payday, weekendRule);
+    const nextPayday = getPaydayDate(refYear, refMonth + baseMonthOffset + offset + 1, payday, weekendRule);
+    const endDate = new Date(nextPayday.getTime() - 86400000);
+    const startISO = toISO(startDate), endISO = toISO(endDate);
+    return {
+      startISO,
+      endISO,
+      label: `${fmtShort(startISO)} – ${fmtShort(endISO)}, ${endDate.getFullYear()}`,
+      shortMonth: startDate.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
+    };
+  }
+
+  // --- Natural Language & GCC Bank SMS Parsers (+ Merchant Memory) ---
+  function parseNaturalInput(raw, state) {
+    const clean = normalizeDigits(raw).trim();
+    const lower = clean.toLowerCase();
+    const numMatch = clean.match(/(\d+(?:\.\d{1,3})?)/);
+    const amountFloat = numMatch ? parseFloat(numMatch[1]) : 0;
+
+    let type = /\b(salary|commission|bonus|income|freelance|dividend|refund|راتب|عمولة|مكافأة)\b/i.test(lower) ? 'income' : 'expense';
+    let account = 'salary';
+    if (/\b(cc|credit|card|visa|mastercard|بطاقة)\b/i.test(lower)) account = 'cc';
+    else if (/\b(savings|vault|توفير)\b/i.test(lower)) account = 'savings';
+    else if (state.modules.homeWallet && /\b(remit|home|pkr|inr|egp|php|bdt|تحويل)\b/i.test(lower)) account = 'remit';
+    else if (state.modules.investments && /\b(brokerage|broker|stocks)\b/i.test(lower)) account = 'brokerage';
+
+    let label = clean
+      .replace(/(\d+(?:\.\d{1,3})?)/g, '')
+      .replace(/\b(qar|aed|sar|kwd|omr|bhd|usd|cc|credit|card|debit|savings|brokerage)\b/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    let category = type === 'income' ? 'Income' : 'Dine Out';
+    // Check user's learned merchant memory first!
+    const memKey = label.toLowerCase();
+    if (type !== 'income' && state.merchantRules && memKey) {
+      const ruleHit = Object.keys(state.merchantRules).find((k) => memKey.includes(k));
+      if (ruleHit) {
+        const rule = state.merchantRules[ruleHit];
+        if (rule.category) category = rule.category;
+        if (rule.account && account === 'salary') account = rule.account;
+      }
+    }
+    if (type !== 'income' && category === 'Dine Out') {
+      if (/(coffee|cafe|starbucks|lunch|dinner|talabat|snoonu|burger|restaurant|tea|chai|karak|قهوة|مطعم)/i.test(lower)) category = 'Dine Out';
+      else if (/(carrefour|lulu|monoprix|grocery|supermarket|market|بقالة|سوبرماركت)/i.test(lower)) category = 'Grocery';
+      else if (/(woqod|fuel|petrol|uber|karwa|metro|parking|careem|بنزين|مواصلات)/i.test(lower)) category = 'Transport';
+      else if (/(rent|kahramaa|ooredoo|vodafone|wifi|electric|water|ايجار|كهرباء)/i.test(lower)) category = 'Rent & Housing';
+      else if (/(school|kids|family|pharmacy|doctor|clinic|مدرسة|صيدلية)/i.test(lower)) category = 'Family & Kids';
+      else if (/(netflix|icloud|spotify|youtube|gym|subscription|اشتراك)/i.test(lower)) category = 'Subscriptions';
+    }
+    if (!label) label = category === 'Income' ? 'Income Deposit' : category;
+    return { label, amountFloat, type, account, category };
+  }
+
+  function parseBankSms(text, state) {
+    const clean = normalizeDigits(text).trim();
+    if (!clean) return null;
+    if (/\b(otp|verification code|one-time password|رمز التحقق)\b/i.test(clean)) return { error: 'Filtered out: security OTP detected.' };
+    const amtMatch = clean.match(/(?:QAR|AED|SAR|KWD|OMR|BHD|USD|ر\.ق|د\.إ|ر\.س)\s*([0-9,]+(?:\.[0-9]{1,3})?)|([0-9,]+(?:\.[0-9]{1,3})?)\s*(?:QAR|AED|SAR|KWD|OMR|BHD|USD|ر\.ق|د\.إ|ر\.س)/i);
+    const rawAmt = amtMatch ? (amtMatch[1] || amtMatch[2]).replace(/,/g, '') : '';
+    const amountFloat = rawAmt ? parseFloat(rawAmt) : 0;
+    if (!amountFloat || Number.isNaN(amountFloat)) return { error: 'No valid transaction amount detected in SMS.' };
+    const merchMatch = clean.match(/(?:at|merchant|لدى|في)\s+([A-Za-z0-9 &\-\u0600-\u06FF]{2,34})/i);
+    const merchant = merchMatch ? merchMatch[1].replace(/\b(using|on|card|with|via|ببطاقة)\b.*$/i, '').trim() : 'Bank Card Purchase';
+    const parsed = parseNaturalInput(`${merchant} ${amountFloat}`, state);
+    if (/(credited|salary|deposited|received|إيداع|راتب)/i.test(clean)) parsed.type = 'income';
+    parsed.account = /(credit|platinum|visa|mastercard|ائتمان)/i.test(clean) ? 'cc' : 'salary';
+    return parsed;
+  }
+
+  // --- 4-Madhhab Zakat Engine ---
+  function computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor) {
+    const c = state.currency;
+    const madhhab = state.madhhab || 'hanafi';
+    const nisabBasis = state.nisabBasis || (madhhab === 'hanafi' ? 'silver' : 'gold');
+    const gold24MinorPerGram = toMinor(state.gold24PricePerGram || fromMinor(scaleMinorFromQar(437, c), c), c);
+    const silverMinorPerGram = toMinor(state.silverPricePerGram || fromMinor(scaleMinorFromQar(5.15, c), c), c);
+
+    const nisabMinor = nisabBasis === 'silver' ? Math.round(612.36 * silverMinorPerGram) : Math.round(85 * gold24MinorPerGram);
+    const cashAccounts = getActiveAccounts(true).filter((a) => a.type !== 'credit_card');
+    const cashMinor = cashAccounts.reduce((s, a) => s + Math.max(0, a.balanceMinor), 0);
+    const stocksMinor = state.modules.investments ? state.holdings.reduce((s, h) => s + getHoldingValueMinor(h, c), 0) : 0;
+
+    let goldInvestmentMinor = 0, goldJewelryMinor = 0;
+    if (state.modules.gold) {
+      state.goldLots.forEach((lot) => {
+        const val = getGoldLotValueMinor(lot, c);
+        if (lot.usage === 'jewelry') goldJewelryMinor += val;
+        else goldInvestmentMinor += val;
+      });
+    }
+    const taxableGoldMinor = madhhab === 'hanafi' ? (goldInvestmentMinor + goldJewelryMinor) : goldInvestmentMinor;
+
+    let loansGivenMinor = 0, loansBorrowedMinor = 0;
+    if (state.modules.loans) {
+      state.loans.forEach((l) => {
+        const rem = Math.max(0, l.amountMinor - l.repaidMinor);
+        if (l.dir === 'given') loansGivenMinor += rem;
+        else loansBorrowedMinor += rem;
+      });
+    }
+    const ccOwedMinor = state.accounts.cc ? Math.max(0, state.accounts.cc.balanceMinor) : 0;
+    const totalDebtsDeducted = ccOwedMinor + loansBorrowedMinor;
+
+    const grossZakatable = cashMinor + stocksMinor + taxableGoldMinor + loansGivenMinor;
+    const netZakatable = Math.max(0, grossZakatable - totalDebtsDeducted);
+    const aboveNisab = netZakatable >= nisabMinor;
+    const totalZakatDue = aboveNisab ? Math.round(netZakatable * 0.025) : 0;
+    const paidMinor = state.zakatPayments.reduce((s, p) => s + p.amountMinor, 0);
+    const remainingDue = Math.max(0, totalZakatDue - paidMinor);
+
+    const hawlStart = state.hawlStartDate || todayISO();
+    const elapsedDays = Math.max(0, diffDaysInclusive(hawlStart, todayISO()) - 1);
+    const hawlDaysRemaining = Math.max(0, 354 - elapsedDays);
+
+    const ruleNotes = {
+      hanafi: 'Hanafi rule: Silver Nisab (612.36g) protects the poor, all gold jewelry is zakatable, and credit cards & borrowed loans are deducted.',
+      shafii: "Shafi'i rule: Personal worn gold jewelry is exempt; bullion, cash, investments, and recoverable receivables above Nisab are zakatable at 2.5%.",
+      maliki: 'Maliki rule: Personal worn jewelry is exempt; liquid cash, investments, bullion, and debts owed to you are zakatable after Hawl completion.',
+      hanbali: 'Hanbali rule: Personal worn jewelry is exempt; cash, investments, bullion, and net receivables are assessed after deducting immediate liabilities.'
+    };
+
+    return {
+      madhhab, nisabBasis, nisabMinor, cashMinor, stocksMinor, goldInvestmentMinor,
+      goldJewelryMinor, taxableGoldMinor, loansGivenMinor, ccOwedMinor, loansBorrowedMinor,
+      totalDebtsDeducted, netZakatable, aboveNisab, totalZakatDue, paidMinor, remainingDue,
+      hawlStart, elapsedDays, hawlDaysRemaining, ruleNote: ruleNotes[madhhab] || ruleNotes.hanafi
+    };
+  }
+
+  // --- AES-256-GCM Backup Encryption ---
+  async function deriveAesKey(password, salt) {
+    const keyMat = await window.crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return window.crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' },
+      keyMat, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+    );
+  }
+  async function createBackupFileObject(stateObj, passphrase) {
+    if (passphrase && window.crypto && window.crypto.subtle) {
+      const salt = window.crypto.getRandomValues(new Uint8Array(16));
+      const iv = window.crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveAesKey(passphrase, salt);
+      const cipher = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(stateObj)));
+      return { mizanBackupVersion: 2, encrypted: true, algorithm: 'AES-256-GCM', salt: Array.from(salt), iv: Array.from(iv), ciphertext: Array.from(new Uint8Array(cipher)) };
+    }
+    return { mizanBackupVersion: 2, encrypted: false, exportedAt: new Date().toISOString(), payload: stateObj };
+  }
+  async function restoreBackupFileObject(parsed, passphrase) {
+    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid backup file.');
+    if (parsed.encrypted) {
+      if (!passphrase) throw new Error('Passphrase required to unlock encrypted backup.');
+      if (!window.crypto || !window.crypto.subtle) throw new Error('Encrypted restore requires HTTPS or localhost.');
+      const key = await deriveAesKey(passphrase, new Uint8Array(parsed.salt));
+      const plain = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(parsed.iv) }, key, new Uint8Array(parsed.ciphertext));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+    return parsed.payload || parsed;
+  }
+
+  // --- Offline SVG Icons ---
+  const SVG_PATHS = {
+    plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+    sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.86 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    sms: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    chevLeft: '<polyline points="15 18 9 12 15 6"/>',
+    chevRight: '<polyline points="9 18 15 12 9 6"/>',
+    chevDown: '<polyline points="6 9 12 15 18 9"/>',
+    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    banknote: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+    spreadsheet: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/>',
+    pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+    calendar: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+    split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>',
+    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    arrowUp: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
+    arrowDown: '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>',
+    hardDrive: '<line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+    swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
+    command: '<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    fingerprint: '<path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/>',
+    cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+    shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
+  };
+
+  function icon(name, size = 16) {
+    const p = SVG_PATHS[name] || SVG_PATHS.sparkles;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  }
+
+  const ALL_BILL_CURRENCIES = ['QAR', 'AED', 'SAR', 'KWD', 'OMR', 'BHD', 'USD', 'EUR', 'GBP', 'PKR', 'INR', 'EGP', 'PHP', 'BDT', 'CAD', 'AUD', 'TRY', 'MYR', 'JOD'];
+  const SUBSCRIPTION_PRESETS = [
+    { name: 'Netflix', icon: '🎬', currency: 'USD', amount: 15.99 },
+    { name: 'Adobe Creative Cloud', icon: '🎨', currency: 'USD', amount: 22.99 },
+    { name: 'Xbox Game Pass', icon: '🎮', currency: 'USD', amount: 14.99 },
+    { name: 'Apple iCloud+', icon: '☁️', currency: 'USD', amount: 2.99 },
+    { name: 'Spotify', icon: '🎵', currency: 'USD', amount: 5.99 },
+    { name: 'YouTube Premium', icon: '📺', currency: 'USD', amount: 7.99 },
+    { name: 'ChatGPT Plus', icon: '🤖', currency: 'USD', amount: 20.00 }
+  ];
+
+  const WORKER_URL = 'https://mizanwealth.ahsantahirg95.workers.dev';
+  const DAILY_CATALOG_KEY = 'mizan_daily_catalog_v1';
+  let psxMapCache = { ts: 0, map: {} };
+  let mufapCache = { ts: 0, funds: [] };
+
+  function normalizeCatalogItem(item) {
+    const s = String(item.symbol || item.s || '').toUpperCase().trim();
+    const y = String(item.yahoo || item.y || s).toUpperCase().trim();
+    const n = String(item.name || item.n || s).trim();
+    const e = String(item.exchange || item.e || 'Global').trim();
+    const c = String(item.currency || item.c || 'USD').toUpperCase().trim();
+    let t = item.assetType || item.t || '';
+    if (!t) {
+      const nl = n.toLowerCase();
+      if (nl.includes('etf')) t = 'ETF';
+      else if (nl.includes('fund') || y.startsWith('MF:') || y.startsWith('PKMF:')) t = 'FUND';
+      else if (nl.includes('sukuk') || nl.includes('reit')) t = 'SUKUK_REIT';
+      else t = 'STOCK';
+    }
+    return { s, y, n, e, c, t, ref: Number(item.refPrice || item.ref || 0) };
+  }
+
+  function getCatalog() {
+    const baseList = Array.isArray(global.MIZAN_POPULAR_STOCKS) ? global.MIZAN_POPULAR_STOCKS : [];
+    let extra = [];
+    try {
+      const cached = JSON.parse(localStorage.getItem(DAILY_CATALOG_KEY) || 'null');
+      if (cached && Array.isArray(cached.items)) extra = cached.items;
+    } catch (_) {}
+    const out = [];
+    const seen = new Set();
+    baseList.concat(extra).forEach((raw) => {
+      const item = normalizeCatalogItem(raw);
+      if (!item.s) return;
+      const key = `${item.y}|${item.s}`;
+      if (!seen.has(key)) { seen.add(key); out.push(item); }
+    });
+    return out;
+  }
+
+  async function fetchPsxTerminalMap() {
+    if (Date.now() - psxMapCache.ts < 60000 && Object.keys(psxMapCache.map).length > 0) return psxMapCache.map;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch('https://psxterminal.com/api/market-data?market=REG', { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const raw = await res.json();
+      const map = {};
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : (Array.isArray(raw?.stocks) ? raw.stocks : null));
+      if (list) {
+        list.forEach((row) => {
+          const sym = String(row.symbol || row.ticker || row.scrip || '').toUpperCase().trim();
+          const px = Number(row.price ?? row.last ?? row.current ?? row.close ?? row.ltp ?? 0);
+          if (sym && px > 0) map[sym] = px;
+        });
+      } else if (raw && typeof raw === 'object') {
+        const obj = (raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) ? raw.data : raw;
+        Object.keys(obj).forEach((k) => {
+          const v = obj[k];
+          const px = typeof v === 'number' ? v : Number(v && (v.price ?? v.last ?? v.current ?? v.close ?? v.ltp ?? 0));
+          if (px > 0) map[k.toUpperCase().trim()] = px;
+        });
+      }
+      if (Object.keys(map).length > 0) { psxMapCache = { ts: Date.now(), map }; return map; }
+    } catch (_) { clearTimeout(timer); }
+    return null;
+  }
+
+  function parseMufapHtmlClient(htmlStr) {
+    const out = [], seen = new Set();
+    const clean = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+    const parseNum = (s) => {
+      const t = clean(s).replace(/,/g, '').replace(/^(PKR|Rs\.?)/i, '').trim();
+      return /^[+-]?[0-9]+(?:\.[0-9]+)?$/.test(t) ? Number(t) : NaN;
+    };
+    const tables = htmlStr.match(/<table[^>]*>[\s\S]*?<\/table>/gi) || [];
+    tables.forEach((tbl) => {
+      const trs = tbl.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
+      trs.forEach((tr) => {
+        if (/<th\b/i.test(tr)) return;
+        const cols = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => clean(m[1]));
+        if (cols.length < 3) return;
+        const fundName = cols.find((v) => v && v.length >= 4 && Number.isNaN(parseNum(v)) && !/^(aaa|aa\+|aa|a\+|n\/a|-)$/i.test(v));
+        if (!fundName || /^(fund name|amc|sector|category|nav|total)$/i.test(fundName)) return;
+        let nav = 0;
+        for (let i = cols.length - 1; i >= 0; i--) {
+          const n = parseNum(cols[i]);
+          if (!Number.isNaN(n) && n > 0 && n < 500000) { nav = n; break; }
+        }
+        const norm = fundName.replace(/[^A-Za-z0-9]/g, '').slice(0, 28).toUpperCase();
+        if (!norm || seen.has(norm)) return;
+        seen.add(norm);
+        out.push({ symbol: `PKMF:${norm}`, yahoo: `PKMF:${norm}`, norm, rawName: fundName, nav: Number(nav.toFixed(4)), name: nav > 0 ? `${fundName} (PKR ${nav.toFixed(2)})` : fundName, exchange: 'MUFAP', currency: 'PKR', assetType: 'FUND' });
+      });
+    });
+    return out;
+  }
+
+  async function loadAllMufapFundsClient() {
+    if (Date.now() - mufapCache.ts < 900000 && mufapCache.funds.length > 0) return mufapCache.funds;
+    try {
+      const r = await fetch(`${WORKER_URL}/mufap`, { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d?.funds) && d.funds.length > 0) {
+          const mapped = d.funds.map((f) => ({
+            symbol: f.symbol, yahoo: f.symbol, norm: f.norm || f.symbol.replace(/^PKMF:/, ''),
+            rawName: f.name, nav: Number(f.nav || 0),
+            name: f.nav > 0 ? `${f.name} (PKR ${f.nav})` : f.name,
+            exchange: 'MUFAP (Pakistan MF)', currency: 'PKR', assetType: 'FUND'
+          }));
+          mufapCache = { ts: Date.now(), funds: mapped };
+          return mapped;
+        }
+      }
+    } catch (_) {}
+    const mufapUrl = 'https://www.mufap.com.pk/Industry/IndustryStatDaily?tab=1';
+    for (const pUrl of [`https://corsproxy.io/?url=${encodeURIComponent(mufapUrl)}`, `https://api.allorigins.win/raw?url=${encodeURIComponent(mufapUrl)}`]) {
+      try {
+        const r = await fetch(pUrl);
+        if (!r.ok) continue;
+        const parsed = parseMufapHtmlClient(await r.text());
+        if (parsed.length > 10) { mufapCache = { ts: Date.now(), funds: parsed }; return parsed; }
+      } catch (_) {}
+    }
+    return mufapCache.funds;
+  }
+
+  async function refreshDailyCatalog(force = false) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(DAILY_CATALOG_KEY) || 'null');
+      if (!force && cached && (Date.now() - Number(cached.ts || 0) < 86400000) && Array.isArray(cached.items) && cached.items.length > 0) {
+        return { updated: false, count: cached.items.length, ts: cached.ts };
+      }
+    } catch (_) {}
+
+    const items = [];
+    const [psxMap, mufapFunds] = await Promise.all([
+      fetchPsxTerminalMap().catch(() => null),
+      loadAllMufapFundsClient().catch(() => [])
+    ]);
+
+    if (psxMap) {
+      Object.keys(psxMap).forEach((sym) => {
+        items.push({ symbol: sym, yahoo: `${sym}.KA`, name: `${sym} (PSX Live)`, exchange: 'PSX-KSE', currency: 'PKR', assetType: sym.includes('ETF') ? 'ETF' : 'STOCK', refPrice: psxMap[sym] });
+      });
+    }
+    if (Array.isArray(mufapFunds) && mufapFunds.length > 0) {
+      mufapFunds.forEach((f) => items.push(f));
+    }
+
+    if (items.length > 0) {
+      const ts = Date.now();
+      try { localStorage.setItem(DAILY_CATALOG_KEY, JSON.stringify({ ts, items: items.slice(0, 900) })); } catch (_) {}
+      return { updated: true, count: items.length, ts };
+    }
+    return { updated: false, count: 0, ts: 0 };
+  }
+
+  async function fetchLiveStockQuote(yahooOrSym) {
+    if (!yahooOrSym) return null;
+    const upper = String(yahooOrSym).toUpperCase().trim();
+
+    if (upper.startsWith('PKMF:')) {
+      try {
+        const res = await fetch(`${WORKER_URL}?symbol=${encodeURIComponent(upper)}&_t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const d = await res.json();
+          if (d && Number(d.price) > 0) return { price: Number(d.price), currency: 'PKR', name: d.name || upper, exchange: 'MUFAP' };
+        }
+      } catch (_) {}
+      const allMufap = await loadAllMufapFundsClient();
+      const target = upper.slice(5).replace(/[^A-Za-z0-9]/g, '');
+      const match = allMufap.find((f) => f.norm === target) || allMufap.find((f) => f.norm.startsWith(target) || target.startsWith(f.norm));
+      if (match && match.nav > 0) return { price: match.nav, currency: 'PKR', name: match.rawName, exchange: 'MUFAP' };
+      return null;
+    }
+
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5500);
+      const res = await fetch(`${WORKER_URL}?symbol=${encodeURIComponent(upper)}&_t=${Date.now()}`, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (res.ok) {
+        const d = await res.json();
+        if (d && Number(d.price) > 0) {
+          return { price: Number(d.price), currency: (d.currency || (upper.endsWith('.KA') ? 'PKR' : 'USD')).toUpperCase(), name: d.name || upper, exchange: d.exchange || '' };
+        }
+      }
+    } catch (_) {}
+
+    if (upper.startsWith('MF:')) {
+      try {
+        const res = await fetch(`https://api.mfapi.in/mf/${encodeURIComponent(upper.slice(3))}`);
+        if (res.ok) {
+          const d = await res.json();
+          const nav = Number(d?.data?.[0]?.nav || 0);
+          if (nav > 0) return { price: nav, currency: 'INR', name: d?.meta?.scheme_name || upper, exchange: 'AMFI (India MF)' };
+        }
+      } catch (_) {}
+    }
+
+    if (['XAU', 'XAG', 'XPT', 'XPD', 'HG', 'BTC', 'ETH', 'BTC-USD', 'ETH-USD'].includes(upper)) {
+      try {
+        const res = await fetch(`https://api.gold-api.com/price/${encodeURIComponent(upper.replace(/-USD$/, ''))}`);
+        if (res.ok) {
+          const d = await res.json();
+          const px = Number(d?.price || 0);
+          if (px > 0) return { price: Number(px.toFixed(px < 10 ? 4 : 2)), currency: 'USD', name: d?.name || upper };
+        }
+      } catch (_) {}
+    }
+
+    if (upper.endsWith('.KA')) {
+      const cleanSym = upper.replace(/\.KA$/, '');
+      const psxMap = await fetchPsxTerminalMap();
+      if (psxMap && psxMap[cleanSym] > 0) return { price: Number(psxMap[cleanSym]), currency: 'PKR', name: cleanSym, exchange: 'PSX' };
+    }
+
+    const y1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(upper)}?interval=1d&range=1d`;
+    for (const ep of [`https://corsproxy.io/?url=${encodeURIComponent(y1)}`, `https://api.allorigins.win/raw?url=${encodeURIComponent(y1)}`, y1]) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      try {
+        const res = await fetch(ep, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const meta = data?.chart?.result?.[0]?.meta;
+        if (meta && meta.regularMarketPrice > 0) {
+          return { price: Number(meta.regularMarketPrice), currency: (meta.currency || 'USD').toUpperCase(), name: meta.longName || meta.shortName || upper, exchange: meta.exchangeName || '' };
+        }
+      } catch (_) { clearTimeout(timer); }
+    }
+    return null;
+  }
+
+  async function searchInvestmentCatalogRemote(query, assetClass = 'ALL') {
+    const q = (query || '').trim();
+    const qLow = q.toLowerCase();
+    if (q.length < 2) return [];
+    const tasks = [];
+    tasks.push(
+      fetch(`${WORKER_URL}/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(assetClass)}`)
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((d) => Array.isArray(d?.results) ? d.results.map(normalizeCatalogItem) : [])
+        .catch(() => [])
+    );
+    if (q.length >= 3 && (assetClass === 'ALL' || assetClass === 'FUND')) {
+      tasks.push(
+        loadAllMufapFundsClient()
+          .then((list) => list.filter((f) => f.name.toLowerCase().includes(qLow) || f.symbol.toLowerCase().includes(qLow)).slice(0, 10).map(normalizeCatalogItem))
+          .catch(() => [])
+      );
+      tasks.push(
+        fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`)
+          .then((r) => (r.ok ? r.json() : []))
+          .then((list) => Array.isArray(list) ? list.slice(0, 6).map((mf) => normalizeCatalogItem({ symbol: `MF:${mf.schemeCode}`, yahoo: `MF:${mf.schemeCode}`, name: mf.schemeName, exchange: 'AMFI (India MF)', currency: 'INR', assetType: 'FUND' })) : [])
+          .catch(() => [])
+      );
+    }
+    if (assetClass === 'ALL' || assetClass === 'CRYPTO') {
+      tasks.push(
+        fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`)
+          .then((r) => (r.ok ? r.json() : {}))
+          .then((d) => Array.isArray(d?.coins) ? d.coins.slice(0, 5).map((c) => {
+            const sym = `${String(c.symbol || '').toUpperCase()}-USD`;
+            return normalizeCatalogItem({ symbol: sym, yahoo: sym, name: `${c.name} (${String(c.symbol || '').toUpperCase()})`, exchange: 'Crypto', currency: 'USD', assetType: 'CRYPTO' });
+          }) : [])
+          .catch(() => [])
+      );
+    }
+    const ySearch = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=15&newsCount=0&enableFuzzyQuery=true`;
+    tasks.push(
+      fetch(`https://corsproxy.io/?url=${encodeURIComponent(ySearch)}`)
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((d) => Array.isArray(d?.quotes) ? d.quotes.map((item) => {
+          const sym = String(item.symbol || '').toUpperCase();
+          const qt = String(item.quoteType || '').toUpperCase();
+          const aType = qt === 'CRYPTOCURRENCY' ? 'CRYPTO' : (qt === 'FUTURE' ? 'COMMODITY' : (qt === 'ETF' ? 'ETF' : (qt === 'MUTUALFUND' ? 'FUND' : 'STOCK')));
+          return normalizeCatalogItem({ symbol: sym, yahoo: sym, name: item.longname || item.shortname || sym, exchange: item.exchDisp || item.exchange || 'Global', currency: (item.currency || 'USD').toUpperCase(), assetType: aType });
+        }).filter((x) => x.s && (assetClass === 'ALL' || x.t === assetClass)) : [])
+        .catch(() => [])
+    );
+    const settled = await Promise.all(tasks);
+    return settled.flat();
+  }
+
+  async function fetchLiveFxRates() {
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.result === 'success' && data.rates) return data.rates;
+    } catch (_) {}
+    return null;
+  }
+
+  async function fetchJsonWithTimeout(url, ms = 4500) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    try {
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      return res.ok ? await res.json() : null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function fetchLivePreciousMetals(baseCode = 'QAR', fxRatesUsd = null) {
+    const baseUsd = (fxRatesUsd && fxRatesUsd[baseCode]) || (CURRENCIES[baseCode] && CURRENCIES[baseCode].usdRate) || 3.64;
+    const dec = getDecimals(baseCode);
+    const OZ_GRAMS = 31.1034768;
+    const lowCode = baseCode.toLowerCase();
+    let goldUsdOz = 0, silverUsdOz = 0, goldPerGramDirect = 0, silverPerGramDirect = 0, source = 'Live Spot';
+
+    // 1. Live Spot (api.gold-api.com)
+    const [gSpot, sSpot] = await Promise.all([
+      fetchJsonWithTimeout('https://api.gold-api.com/price/XAU', 4200),
+      fetchJsonWithTimeout('https://api.gold-api.com/price/XAG', 4200)
+    ]);
+    if (gSpot && Number(gSpot.price) > 0) goldUsdOz = Number(gSpot.price);
+    if (sSpot && Number(sSpot.price) > 0) silverUsdOz = Number(sSpot.price);
+
+    // 2. Reliable CORS-free CDN currency-api (supports XAU/XAG directly in QAR, AED, SAR, KWD, OMR, BHD, USD)
+    if (!(goldUsdOz > 0) || !(silverUsdOz > 0)) {
+      const xauJson = await fetchJsonWithTimeout('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json', 4500)
+        || await fetchJsonWithTimeout('https://latest.currency-api.pages.dev/v1/currencies/xau.json', 4500);
+      if (xauJson && xauJson.xau) {
+        if (!(goldUsdOz > 0) && Number(xauJson.xau.usd) > 0) {
+          goldUsdOz = Number(xauJson.xau.usd);
+          source = 'Market Rate';
+        }
+        if (Number(xauJson.xau[lowCode]) > 0 && !goldPerGramDirect && source === 'Market Rate') {
+          goldPerGramDirect = Number(xauJson.xau[lowCode]) / OZ_GRAMS;
+        }
+      }
+      const xagJson = await fetchJsonWithTimeout('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xag.json', 4500)
+        || await fetchJsonWithTimeout('https://latest.currency-api.pages.dev/v1/currencies/xag.json', 4500);
+      if (xagJson && xagJson.xag) {
+        if (!(silverUsdOz > 0) && Number(xagJson.xag.usd) > 0) silverUsdOz = Number(xagJson.xag.usd);
+        if (Number(xagJson.xag[lowCode]) > 0 && !silverPerGramDirect) {
+          silverPerGramDirect = Number(xagJson.xag[lowCode]) / OZ_GRAMS;
+        }
+      }
+    }
+
+    // 3. Futures Fallback (Yahoo GC=F / SI=F)
+    if (!(goldUsdOz > 0)) {
+      const q = await fetchLiveStockQuote('GC=F').catch(() => null);
+      if (q && q.price > 0) { goldUsdOz = q.price; source = 'Futures Spot'; }
+    }
+    if (!(silverUsdOz > 0)) {
+      const q = await fetchLiveStockQuote('SI=F').catch(() => null);
+      if (q && q.price > 0) silverUsdOz = q.price;
+    }
+
+    if (!(goldUsdOz > 0) && !(goldPerGramDirect > 0) && !(silverUsdOz > 0)) return null;
+    const goldPerG = goldPerGramDirect > 0 ? goldPerGramDirect : (goldUsdOz > 0 ? (goldUsdOz / OZ_GRAMS) * baseUsd : 0);
+    const silverPerG = silverPerGramDirect > 0 ? silverPerGramDirect : (silverUsdOz > 0 ? (silverUsdOz / OZ_GRAMS) * baseUsd : 0);
+    return {
+      gold24PerGram: Number(goldPerG.toFixed(dec)),
+      silverPerGram: Number(silverPerG.toFixed(dec)),
+      goldUsdOz,
+      silverUsdOz,
+      source
+    };
+  }
+
+  // --- PIN Hashing & WebAuthn / Native Biometrics ---
+  async function hashPin(pin) {
+    const raw = `mizan_pin_salt_v5:${String(pin || '')}`;
+    if (window.crypto && window.crypto.subtle) {
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return 'fnv_' + (h >>> 0).toString(16);
+  }
+
+  function isBiometricsSupported() {
+    return Boolean(window.MizanNativeBiometric || (window.PublicKeyCredential && window.isSecureContext));
+  }
+
+  async function registerBiometricCredential(brandName = 'Mizan Wealth') {
+    if (window.MizanNativeBiometric && typeof window.MizanNativeBiometric.enroll === 'function') {
+      return window.MizanNativeBiometric.enroll();
+    }
+    if (!window.PublicKeyCredential || !window.isSecureContext) {
+      throw new Error('Biometrics require HTTPS, localhost, or the iOS/Android app. Use PIN Lock for local file mode.');
+    }
+    const available = await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    if (!available) throw new Error('No FaceID / TouchID / Fingerprint sensor detected on this browser.');
+    const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+    const userId = window.crypto.getRandomValues(new Uint8Array(16));
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: brandName || 'Mizan Wealth' },
+        user: { id: userId, name: 'owner@mizan.local', displayName: 'Mizan Owner' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+        timeout: 60000
+      }
+    });
+    if (!cred || !cred.rawId) throw new Error('Biometric registration was cancelled.');
+    return btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+  }
+
+  async function verifyBiometricCredential(credIdB64) {
+    if (window.MizanNativeBiometric && typeof window.MizanNativeBiometric.verify === 'function') {
+      return window.MizanNativeBiometric.verify();
+    }
+    if (!window.PublicKeyCredential || !window.isSecureContext || !credIdB64) return false;
+    const rawBytes = Uint8Array.from(atob(credIdB64), (c) => c.charCodeAt(0));
+    const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge,
+        allowCredentials: [{ type: 'public-key', id: rawBytes }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+    return Boolean(assertion);
+  }
+
+  global.MizanCore = {
+    CURRENCIES, REMITTANCE_WALLETS, ASSET_USD_RATES, ALL_BILL_CURRENCIES, SUBSCRIPTION_PRESETS,
+    MODULE_META, WIDGET_META, I18N,
+    getCatalog, refreshDailyCatalog, fetchLiveStockQuote, searchInvestmentCatalogRemote,
+    fetchLiveFxRates, fetchLivePreciousMetals,
+    hashPin, isBiometricsSupported, registerBiometricCredential, verifyBiometricCredential,
+    getDecimals, toMinor, fromMinor, scaleMinorFromQar, convertBaseMinor, convertAssetToBaseMinor,
+    formatMoney, normalizeDigits, toISO, todayISO, parseISO, fmtShort, diffDaysInclusive,
+    getCycleBounds, parseNaturalInput, parseBankSms, computeZakat,
+    createBackupFileObject, restoreBackupFileObject, icon
+  };
+})(window);
