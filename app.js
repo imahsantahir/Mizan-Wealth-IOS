@@ -4871,6 +4871,40 @@
     }, 16);
   }
 
+
+  // --- NATIVE-STYLE SWIPE TO GO BACK (Drill-Down Screens) ---
+  (function initSwipeBack() {
+    let sx = 0, sy = 0, st = 0, skip = false;
+    document.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) { skip = true; return; }
+      const t = e.touches[0];
+      sx = t.clientX; sy = t.clientY; st = Date.now();
+      const el = e.target;
+      skip = Boolean(el && el.closest && el.closest('.pills-scroll, .kp-cat-strip, .segmented, input, textarea, select, [data-no-swipe]'));
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (skip || !e.changedTouches || !e.changedTouches.length) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      const dt = Date.now() - st;
+      if (dt > 650 || Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.7) return;
+      const isBackSwipe = (dx < -72) || (dx > 68 && sx < 70);
+      if (!isBackSwipe) return;
+
+      // Navigate back cleanly from any active drill-down screen
+      if (state.activeView === 'settings' && activeSettingsPage) {
+        openSettingsPage(null); N.haptic('light'); return;
+      }
+      if (state.activeView === 'wealth' && state.wealthSub !== 'zakat' && activeAssetPage) {
+        openAssetPage(null); N.haptic('light'); return;
+      }
+      if (state.activeView === 'pulse' && pulseMiddleTab) {
+        openPulsePage(null); N.haptic('light'); return;
+      }
+    }, { passive: true });
+  })();
+
   const appActions = bindEvents();
   bindOnboardingAndReport();
   const autoSubLogged = processMonthlySubscriptions();

@@ -89,19 +89,19 @@
         <section id="view-pulse" class="stack-lg">
           <div id="pulse-home" class="stack-lg">
           <div class="period-bar">
-            <div class="flex-row" style="gap:6px;">
-              <button id="period-prev-btn" type="button" aria-label="Previous salary cycle" class="icon-btn"></button>
-              <div id="period-label-pill" class="card-surface tabular" style="padding:6px 11px; border-radius:11px; font-size:12px; font-weight:700; white-space:nowrap;"></div>
-              <button id="period-next-btn" type="button" aria-label="Next salary cycle" class="icon-btn"></button>
+            <div class="period-capsule">
+              <button id="period-prev-btn" type="button" aria-label="Previous period" class="period-nav-btn"></button>
+              <span id="period-label-pill" class="period-label-txt tabular"></span>
+              <button id="period-next-btn" type="button" aria-label="Next period" class="period-nav-btn"></button>
             </div>
-            <div class="flex-row" style="gap:6px;">
+            <div class="period-right">
               <select id="period-mode-select" aria-label="Timeframe" class="period-select">
-                <option value="cycle">Salary Cycle</option>
+                <option value="cycle">Cycle</option>
                 <option value="year">Year</option>
                 <option value="all">All Time</option>
                 <option value="custom">Custom</option>
               </select>
-              <button id="open-dashboard-customizer" type="button" aria-label="Customize dashboard" class="icon-btn"></button>
+              <button id="open-dashboard-customizer" type="button" aria-label="Customize dashboard" class="period-tune-btn"></button>
             </div>
           </div>
 
