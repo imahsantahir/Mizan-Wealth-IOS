@@ -421,12 +421,13 @@
 
     txs.sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)));
     next.transactions = txs;
+    next.v6MigratedRev = 2;
     return { migrated: next, summary: `${(v6.expenses || []).length} expenses, ${(v6.investments || []).length} holdings, ${(v6.goldHoldings || []).length} gold lot(s)` };
   }
 
   function normalizeStateObject(parsed) {
     const defaults = buildInitialState(parsed.currency || 'QAR', parsed.remitCurrency || 'PKR', true);
-    return {
+    const out = {
       ...defaults,
       ...parsed,
       modules: { ...defaults.modules, ...(parsed.modules || {}) },
@@ -437,6 +438,39 @@
       shortcuts: Array.isArray(parsed.shortcuts) ? parsed.shortcuts : defaults.shortcuts,
       pendingReceiptDataUrl: null
     };
+    const hasV6Tx = Array.isArray(out.transactions) && out.transactions.some((t) => String(t.id || '').startsWith('v6_'));
+    if (hasV6Tx && (Number(out.v6MigratedRev) || 0) < 2) {
+      out.transactions.forEach((t) => {
+        const tid = String(t.id || '');
+        if (tid.startsWith('v6_ccp_') && !t.fromAccount) {
+          t.fromAccount = 'salary'; t.toAccount = 'cc'; t.account = 'cc'; t.type = 'transfer';
+        } else if (tid.startsWith('v6_sav_') && !t.fromAccount) {
+          t.fromAccount = 'salary'; t.toAccount = 'savings'; t.account = 'savings'; t.type = 'saving';
+        }
+      });
+      if (out.accounts.cc && out.accounts.cc.balanceMinor === 0) {
+        const ccEvents = out.transactions
+          .filter((t) => t.account === 'cc' || t.toAccount === 'cc')
+          .slice()
+          .sort((a, b) => String(a.dateISO || '').localeCompare(String(b.dateISO || '')) || (a.type === 'expense' ? -1 : 1));
+        let ccBal = 0;
+        ccEvents.forEach((t) => {
+          if (t.toAccount === 'cc') ccBal = Math.max(0, ccBal - (Number(t.amountMinor) || 0));
+          else if (t.account === 'cc' && t.type === 'expense') ccBal += (Number(t.amountMinor) || 0);
+        });
+        out.accounts.cc.balanceMinor = ccBal;
+      }
+      if (out.accounts.savings && out.accounts.savings.balanceMinor < 0 && Array.isArray(out.loans)) {
+        out.loans.forEach((l) => {
+          if (l.dir === 'given' && l.account === 'savings' && out.accounts.savings.balanceMinor < 0) {
+            out.accounts.savings.balanceMinor += (Number(l.amountMinor) || 0);
+            l.account = 'external';
+          }
+        });
+      }
+      out.v6MigratedRev = 2;
+    }
+    return out;
   }
 
   function loadPersistedState() {
