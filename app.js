@@ -206,6 +206,10 @@
     };
 
     const txs = [];
+    const latestExistingSavingsId = (v6.savingsTransfers || [])
+      .filter((st) => !st.deductFromSalary)
+      .reduce((mx, st) => Math.max(mx, Number(st.id) || 0), 0);
+
     // Incomes
     (v6.incomes || []).forEach((inc, idx) => {
       const minor = C.toMinor(Number(inc.amount) || 0, code);
@@ -219,22 +223,7 @@
       });
     });
 
-    // Expenses
-    (v6.expenses || []).forEach((ex, idx) => {
-      const minor = C.toMinor(Number(ex.amount) || 0, code);
-      const accId = mapAcc(ex.paymentMethod);
-      if (accId === 'cc') next.accounts.cc.balanceMinor += minor;
-      else if (next.accounts[accId]) next.accounts[accId].balanceMinor -= minor;
-      const fxNote = (ex.originalCurrency && ex.originalCurrency !== code && Number(ex.originalAmount) > 0)
-        ? `${ex.originalCurrency} ${ex.originalAmount}` : '';
-      txs.push({
-        id: 'v6_exp_' + idx + '_' + Date.now(), label: ex.label || ex.category || 'Expense',
-        category: ex.category || 'Home Expenses', account: accId, type: 'expense',
-        amountMinor: minor, dateISO: ex.dateISO || C.todayISO(), owner: 'me', splitNote: fxNote
-      });
-    });
-
-    // Savings Transfers
+    // Savings Transfers (Link Salary -> Cash Savings, and log Existing Savings as Opening entries)
     (v6.savingsTransfers || []).forEach((st, idx) => {
       const minor = C.toMinor(Number(st.amount) || 0, code);
       if (minor <= 0) return;
@@ -244,6 +233,13 @@
         txs.push({
           id: 'v6_sav_' + idx + '_' + Date.now(), label: st.label || 'Monthly Savings',
           category: 'Savings', account: 'savings', type: 'saving',
+          fromAccount: 'salary', toAccount: 'savings',
+          amountMinor: minor, dateISO: st.dateISO || C.todayISO(), owner: 'me'
+        });
+      } else {
+        txs.push({
+          id: 'v6_savop_' + idx + '_' + Date.now(), label: st.label || 'Existing Savings',
+          category: 'Savings', account: 'savings', type: 'opening',
           amountMinor: minor, dateISO: st.dateISO || C.todayISO(), owner: 'me'
         });
       }
@@ -254,26 +250,59 @@
       const minor = C.toMinor(Number(pt.amountQAR) || 0, code);
       if (minor <= 0) return;
       next.accounts.remit.balanceMinor += minor;
-      if (pt.fromSalary || pt.fundingSource === 'salary') next.accounts.salary.balanceMinor -= minor;
-      else if (pt.fundingSource === 'savings') next.accounts.savings.balanceMinor -= minor;
+      const srcAcc = (pt.fromSalary || pt.fundingSource === 'salary')
+        ? 'salary'
+        : (pt.fundingSource === 'savings' ? 'savings' : 'external');
+      if (srcAcc !== 'external' && next.accounts[srcAcc]) next.accounts[srcAcc].balanceMinor -= minor;
       txs.push({
-        id: 'v6_rem_' + idx + '_' + Date.now(), label: pt.label || 'Transfer to Home Wallet',
-        category: 'Savings', account: 'remit', type: 'transfer',
+        id: 'v6_rem_' + idx + '_' + Date.now(),
+        label: pt.label || (srcAcc === 'external' ? 'Existing Home Wallet Balance' : 'Transfer to Home Wallet'),
+        category: 'Savings', account: 'remit',
+        type: srcAcc === 'external' ? 'opening' : 'transfer',
+        fromAccount: srcAcc === 'external' ? null : srcAcc,
+        toAccount: srcAcc === 'external' ? null : 'remit',
         amountMinor: minor, dateISO: pt.dateISO || C.todayISO(), owner: 'me'
       });
     });
 
-    // Credit Card Payments
+    // Expenses + Credit Card Payments processed chronologically so Nov 25 payments clear prior/pending CC bills,
+    // while Nov 26+ CC charges accurately remain owed on Credit Card
+    const ledgerEvents = [];
+    (v6.expenses || []).forEach((ex, idx) => {
+      ledgerEvents.push({ kind: 'exp', dateISO: ex.dateISO || C.todayISO(), sortOrder: 0, idx, item: ex });
+    });
     (v6.ccPayments || []).forEach((cp, idx) => {
-      const minor = C.toMinor(Number(cp.amount) || 0, code);
-      if (minor <= 0) return;
-      next.accounts.cc.balanceMinor = Math.max(0, next.accounts.cc.balanceMinor - minor);
-      next.accounts.salary.balanceMinor -= minor;
-      txs.push({
-        id: 'v6_ccp_' + idx + '_' + Date.now(), label: 'Credit Card Payment',
-        category: 'Credit card pending bill', account: 'salary', type: 'transfer',
-        amountMinor: minor, dateISO: cp.dateISO || C.todayISO(), owner: 'me'
-      });
+      ledgerEvents.push({ kind: 'ccp', dateISO: cp.dateISO || C.todayISO(), sortOrder: 1, idx, item: cp });
+    });
+    ledgerEvents.sort((a, b) => a.dateISO.localeCompare(b.dateISO) || (a.sortOrder - b.sortOrder) || (a.idx - b.idx));
+
+    ledgerEvents.forEach((ev) => {
+      if (ev.kind === 'exp') {
+        const ex = ev.item;
+        const minor = C.toMinor(Number(ex.amount) || 0, code);
+        const accId = mapAcc(ex.paymentMethod);
+        if (accId === 'cc') next.accounts.cc.balanceMinor += minor;
+        else if (next.accounts[accId]) next.accounts[accId].balanceMinor -= minor;
+        const fxNote = (ex.originalCurrency && ex.originalCurrency !== code && Number(ex.originalAmount) > 0)
+          ? `${ex.originalCurrency} ${ex.originalAmount}` : '';
+        txs.push({
+          id: 'v6_exp_' + ev.idx + '_' + Date.now(), label: ex.label || ex.category || 'Expense',
+          category: ex.category || 'Home Expenses', account: accId, type: 'expense',
+          amountMinor: minor, dateISO: ev.dateISO, owner: 'me', splitNote: fxNote
+        });
+      } else {
+        const cp = ev.item;
+        const minor = C.toMinor(Number(cp.amount) || 0, code);
+        if (minor <= 0) return;
+        next.accounts.cc.balanceMinor = Math.max(0, next.accounts.cc.balanceMinor - minor);
+        next.accounts.salary.balanceMinor -= minor;
+        txs.push({
+          id: 'v6_ccp_' + ev.idx + '_' + Date.now(), label: 'Credit Card Payment',
+          category: 'Credit card pending bill', account: 'cc', type: 'transfer',
+          fromAccount: 'salary', toAccount: 'cc',
+          amountMinor: minor, dateISO: ev.dateISO, owner: 'me'
+        });
+      }
     });
 
     // Gold Holdings
@@ -322,13 +351,31 @@
     (v6.loansGiven || []).forEach((l, idx) => {
       const amtM = C.toMinor(Number(l.amount) || 0, code);
       const repM = C.toMinor(Number(l.receivedAmount) || 0, code);
-      const srcAcc = (l.fundingSource && l.fundingSource !== 'existing' && l.fundingSource !== 'external') ? mapAcc(l.fundingSource) : 'external';
+      const rawSrc = (l.fundingSource && l.fundingSource !== 'existing' && l.fundingSource !== 'external') ? mapAcc(l.fundingSource) : 'external';
       const dstAcc = (l.receivedDest && l.receivedDest !== 'existing' && l.receivedDest !== 'external') ? mapAcc(l.receivedDest) : 'external';
-      if (srcAcc !== 'external' && next.accounts[srcAcc]) next.accounts[srcAcc].balanceMinor -= amtM;
-      if (dstAcc !== 'external' && next.accounts[dstAcc] && repM > 0) next.accounts[dstAcc].balanceMinor += repM;
+      const isPriorHistorical = (l.includeInNetWorth === false) && (latestExistingSavingsId > 0) && ((Number(l.id) || 0) < latestExistingSavingsId);
+      const srcAcc = isPriorHistorical ? 'external' : rawSrc;
+      const person = l.borrower || l.person || 'Borrower';
+      if (srcAcc !== 'external' && next.accounts[srcAcc] && amtM > 0) {
+        next.accounts[srcAcc].balanceMinor -= amtM;
+        txs.push({
+          id: 'v6_lg_' + idx + '_' + Date.now(), label: `Loan Given: ${person}`,
+          category: 'Savings', account: srcAcc, type: 'transfer',
+          fromAccount: srcAcc, toAccount: 'external',
+          amountMinor: amtM, dateISO: l.dateISO || C.todayISO(), owner: 'me'
+        });
+      }
+      if (dstAcc !== 'external' && next.accounts[dstAcc] && repM > 0) {
+        next.accounts[dstAcc].balanceMinor += repM;
+        txs.push({
+          id: 'v6_lrep_' + idx + '_' + Date.now(), label: `Loan Repaid: ${person}`,
+          category: 'Savings', account: dstAcc, type: 'opening',
+          amountMinor: repM, dateISO: l.receivedDateISO || l.dateISO || C.todayISO(), owner: 'me'
+        });
+      }
       next.loans.push({
         id: String(l.id || 'lg_v6_' + idx), dir: 'given',
-        person: l.borrower || l.person || 'Borrower',
+        person,
         account: srcAcc, amountMinor: amtM, repaidMinor: repM,
         dueDate: l.dueDate || '', note: l.receivedDateISO ? `Repaid ${C.fmtShort(l.receivedDateISO)}` : ''
       });
@@ -548,9 +595,9 @@
     state.accounts[accId].balanceMinor += Math.round(deltaMinor);
   }
   function applyTxToAccount(tx, sign = 1) {
-    if (tx.fromAccount && tx.toAccount) {
-      adjustAccountBalance(tx.fromAccount, -sign * tx.amountMinor);
-      const toAcc = state.accounts[tx.toAccount];
+    if (tx.fromAccount || tx.toAccount) {
+      if (tx.fromAccount && tx.fromAccount !== 'external') adjustAccountBalance(tx.fromAccount, -sign * tx.amountMinor);
+      const toAcc = tx.toAccount && tx.toAccount !== 'external' ? state.accounts[tx.toAccount] : null;
       if (toAcc) {
         if (toAcc.type === 'credit_card') toAcc.balanceMinor = Math.max(0, toAcc.balanceMinor - sign * tx.amountMinor);
         else toAcc.balanceMinor += sign * tx.amountMinor;
@@ -559,11 +606,41 @@
     }
     const acc = state.accounts[tx.account];
     if (!acc) return;
-    if (tx.type === 'income') acc.balanceMinor += sign * tx.amountMinor;
-    else if (tx.type === 'expense') {
+    if (tx.type === 'income' || tx.type === 'opening' || tx.type === 'saving') acc.balanceMinor += sign * tx.amountMinor;
+    else if (tx.type === 'expense' || tx.type === 'investment') {
       if (acc.type === 'credit_card') acc.balanceMinor += sign * tx.amountMinor;
       else acc.balanceMinor -= sign * tx.amountMinor;
     }
+  }
+  function recalcAccountFromLogs(accId) {
+    const acc = state.accounts[accId];
+    if (!acc) return 0;
+    const ordered = state.transactions
+      .slice()
+      .sort((a, b) => {
+        const dc = String(a.dateISO || '').localeCompare(String(b.dateISO || ''));
+        if (dc !== 0) return dc;
+        const prio = (t) => (t.type === 'opening' || t.type === 'income') ? 0 : (t.type === 'expense' || t.type === 'investment' ? 1 : 2);
+        return prio(a) - prio(b);
+      });
+    let bal = 0;
+    ordered.forEach((tx) => {
+      if (tx.fromAccount || tx.toAccount) {
+        if (tx.fromAccount === accId) bal -= tx.amountMinor;
+        if (tx.toAccount === accId) {
+          if (acc.type === 'credit_card') bal = Math.max(0, bal - tx.amountMinor);
+          else bal += tx.amountMinor;
+        }
+        return;
+      }
+      if (tx.account !== accId) return;
+      if (tx.type === 'income' || tx.type === 'opening' || tx.type === 'saving') bal += tx.amountMinor;
+      else if (tx.type === 'expense' || tx.type === 'investment') {
+        if (acc.type === 'credit_card') bal += tx.amountMinor;
+        else bal -= tx.amountMinor;
+      }
+    });
+    return bal;
   }
 
   function showToast(message, showUndo = false) {
@@ -646,18 +723,50 @@
     showToast(`Converted everything to ${newCode}`, false);
   }
 
-  // --- Universal Spring Sheet Helper ---
+  // --- Universal Spring Sheet Helper + iOS Scroll-Lock & Keyboard Viewport Fit ---
   const editModal = document.getElementById('edit-modal');
   const editTitle = document.getElementById('edit-modal-title');
   const editForm = document.getElementById('universal-edit-form');
+  let savedModalScrollY = 0;
+
+  function syncModalBodyLock() {
+    const anyOpen = Boolean(document.querySelector('.sheet-backdrop.open'));
+    const alreadyLocked = document.body.classList.contains('sheet-open');
+    if (anyOpen && !alreadyLocked) {
+      savedModalScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      document.body.style.top = `-${savedModalScrollY}px`;
+      document.body.classList.add('sheet-open');
+    } else if (!anyOpen && alreadyLocked) {
+      document.body.classList.remove('sheet-open');
+      const restoreY = savedModalScrollY;
+      document.body.style.top = '';
+      window.scrollTo(0, restoreY);
+    }
+  }
+
+  function updateVisualViewportVar() {
+    const vv = window.visualViewport;
+    const h = vv ? vv.height : window.innerHeight;
+    if (h > 180) document.documentElement.style.setProperty('--vv-height', `${Math.round(h)}px`);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateVisualViewportVar);
+    window.visualViewport.addEventListener('scroll', () => {
+      updateVisualViewportVar();
+      if (document.body.classList.contains('sheet-open') && window.scrollY !== 0) window.scrollTo(0, 0);
+    });
+  }
+  updateVisualViewportVar();
 
   function openEditModal(title, fieldsHtml, onSave, submitLabel = 'Save Changes', hideSubmit = false) {
     editTitle.textContent = title;
     editForm.innerHTML = `${fieldsHtml}${hideSubmit ? '' : `<div style="padding-top:6px;"><button type="submit" class="btn-primary" style="width:100%;">${escapeHtml(submitLabel)}</button></div>`}`;
     activeEditSave = onSave;
+    editForm.scrollTop = 0;
     editModal.classList.add('open');
+    syncModalBodyLock();
   }
-  function closeEditModal() { editModal.classList.remove('open'); activeEditSave = null; }
+  function closeEditModal() { editModal.classList.remove('open'); activeEditSave = null; syncModalBodyLock(); }
   document.getElementById('close-edit-modal').addEventListener('click', closeEditModal);
   editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
   editForm.addEventListener('submit', async (e) => {
@@ -979,6 +1088,16 @@
       if (!person || amountMinor <= 0) return;
       state.loans.push({ id: 'l_' + Date.now(), dir, account, person, amountMinor, repaidMinor: 0, dueDate: fd.get('due') || '', note: (fd.get('note') || '').trim() });
       adjustAccountBalance(account, dir === 'given' ? -amountMinor : amountMinor);
+      if (account !== 'external' && state.accounts[account]) {
+        logTransaction({
+          label: `${dir === 'given' ? 'Loan Given' : 'Loan Received'}: ${person}`,
+          amountMinor, category: 'Savings', account,
+          type: dir === 'given' ? 'transfer' : 'opening',
+          fromAccount: dir === 'given' ? account : 'external',
+          toAccount: dir === 'given' ? 'external' : account,
+          dateISO: C.todayISO(), skipAccountAdjust: true
+        });
+      }
       showToast(`Recorded loan with ${person}`, false);
     }, 'Record Loan & Adjust Account');
   }
@@ -1863,7 +1982,7 @@
     const q = (document.getElementById('tx-search-input').value || '').toLowerCase().trim();
     const accFilter = document.getElementById('tx-account-filter').value;
     const filtered = scopeTx
-      .filter((t) => (!q || t.label.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)) && (accFilter === 'all' || t.account === accFilter) && (!activeCatFilter || t.category === activeCatFilter))
+      .filter((t) => (!q || t.label.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)) && (accFilter === 'all' || t.account === accFilter || t.fromAccount === accFilter || t.toAccount === accFilter) && (!activeCatFilter || t.category === activeCatFilter))
       .sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 
     document.getElementById('tx-count-sub').innerHTML = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} in ${range.label}${activeCatFilter ? ` • <button id="clear-cat-filter-btn" type="button" class="text-accent fw-bold">${escapeHtml(activeCatFilter)} ×</button>` : ''}`;
@@ -1888,8 +2007,12 @@
     return list.map((t) => {
       const meta = getCatMeta(t.category);
       const isInc = t.type === 'income';
-      const amtClass = t.type === 'saving' ? 'text-accent' : (t.type === 'investment' ? 'text-sky' : (isInc ? 'text-accent' : ''));
-      const signChar = isInc ? '+' : (t.type === 'expense' ? '-' : '');
+      const isOpen = t.type === 'opening';
+      const amtClass = (t.type === 'saving' || isInc || isOpen) ? 'text-accent' : (t.type === 'investment' ? 'text-sky' : '');
+      const signChar = (isInc || isOpen) ? '+' : (t.type === 'expense' ? '-' : '');
+      const accTrail = (t.fromAccount && t.toAccount && t.fromAccount !== 'external' && t.toAccount !== 'external')
+        ? `${accountLabel(t.fromAccount)} → ${accountLabel(t.toAccount)}`
+        : accountLabel(t.account);
       return `<div class="tx-row">
         <div class="tx-avatar">${escapeHtml(meta.icon)}</div>
         <div class="tx-body">
@@ -1899,8 +2022,9 @@
           </div>
           <div class="tx-bottom">
             <div class="tx-meta">
-              <span>${escapeHtml(t.category)} • ${escapeHtml(accountLabel(t.account))} • ${C.fmtShort(t.dateISO)}</span>
+              <span>${escapeHtml(t.category)} • ${escapeHtml(accTrail)} • ${C.fmtShort(t.dateISO)}</span>
               ${t.splitNote ? `<span class="tag-chip tag-accent" style="font-size:10px; padding:1px 7px;">${escapeHtml(t.splitNote)}</span>` : ''}
+              ${isOpen ? `<span class="tag-chip" style="font-size:10px; padding:1px 7px;">Opening / Repayment</span>` : ''}
               ${t.owner === 'spouse' ? `<span class="tag-chip tag-purple" style="font-size:10px; padding:1px 7px;">Partner</span>` : ''}
             </div>
             <div class="tx-actions">
@@ -1921,16 +2045,25 @@
       const tx = state.transactions.find((x) => x.id === btn.dataset.editTx);
       if (!tx) return;
       const catOpts = state.categories.map((k) => `<option value="${escapeHtml(k.name)}" ${k.name === tx.category ? 'selected' : ''}>${escapeHtml(k.icon)} ${escapeHtml(k.name)}</option>`).join('');
+      const hasTransferEnds = Boolean(tx.fromAccount || tx.toAccount);
       openEditModal('Edit Entry', `
         <div><label class="field-label">Description</label><input name="label" value="${escapeHtml(tx.label)}" required /></div>
         <div class="grid-2">
           <div><label class="field-label">Amount (${c})</label><input name="amount" type="number" step="any" min="0.001" value="${C.fromMinor(tx.amountMinor, c)}" class="tabular" required /></div>
           <div><label class="field-label">Date</label><input name="dateISO" type="date" value="${tx.dateISO}" required /></div>
         </div>
-        <div class="grid-2">
+        ${hasTransferEnds ? `
+          <div class="grid-2">
+            <div><label class="field-label">From Account</label><select name="fromAccount">${accOptionsHtml(tx.fromAccount || 'external', false, true, true)}</select></div>
+            <div><label class="field-label">To Account</label><select name="toAccount">${accOptionsHtml(tx.toAccount || 'external', false, true, true)}</select></div>
+          </div>
           <div><label class="field-label">Category</label><select name="category">${catOpts}</select></div>
-          <div><label class="field-label">Account</label><select name="account">${accOptionsHtml(tx.account)}</select></div>
-        </div>
+        ` : `
+          <div class="grid-2">
+            <div><label class="field-label">Category</label><select name="category">${catOpts}</select></div>
+            <div><label class="field-label">Account</label><select name="account">${accOptionsHtml(tx.account)}</select></div>
+          </div>
+        `}
       `, (fd) => {
         const newAmt = parseFloat(fd.get('amount'));
         if (!Number.isFinite(newAmt) || newAmt <= 0) { showToast('Amount must be greater than 0', false); return false; }
@@ -1939,8 +2072,13 @@
         tx.amountMinor = C.toMinor(newAmt, c);
         tx.dateISO = fd.get('dateISO') || tx.dateISO;
         tx.category = fd.get('category');
-        tx.account = fd.get('account');
-        if (tx.fromAccount && tx.toAccount) tx.toAccount = tx.account;
+        if (hasTransferEnds) {
+          tx.fromAccount = fd.get('fromAccount') || 'external';
+          tx.toAccount = fd.get('toAccount') || 'external';
+          tx.account = tx.toAccount !== 'external' ? tx.toAccount : tx.fromAccount;
+        } else {
+          tx.account = fd.get('account');
+        }
         applyTxToAccount(tx, 1);
         showToast(`Updated "${tx.label}"`, false);
       });
@@ -1951,6 +2089,7 @@
         document.getElementById('receipt-modal-title').textContent = `Receipt • ${tx.label}`;
         document.getElementById('receipt-modal-img').src = tx.receiptUrl;
         document.getElementById('receipt-modal').classList.add('open');
+        syncModalBodyLock();
       }
     }));
   }
@@ -2017,6 +2156,7 @@
     document.querySelectorAll('.edit-acc-btn').forEach((btn) => btn.addEventListener('click', () => {
       const acc = state.accounts[btn.dataset.editAcc];
       if (!acc) return;
+      const logMinor = recalcAccountFromLogs(acc.id);
       openEditModal(`Customize ${acc.name}`, `
         <div><label class="field-label">Account Name</label><input name="name" value="${escapeHtml(acc.name)}" required /></div>
         <div class="grid-2">
@@ -2030,7 +2170,13 @@
           </select></div>
           <div><label class="field-label">Account Number (Optional)</label><input name="accountNumber" value="${escapeHtml(acc.accountNumber || '')}" placeholder="Last 4 digits" /></div>
         </div>
-        <div><label class="field-label">${acc.type === 'credit_card' ? 'Current Bill Owed' : 'Balance'} (${c})</label><input name="balance" type="number" step="any" value="${C.fromMinor(acc.balanceMinor, c)}" class="tabular" required /></div>
+        <div>
+          <div class="flex-between" style="margin-bottom:4px;">
+            <label class="field-label" style="margin:0;">${acc.type === 'credit_card' ? 'Current Bill Owed' : 'Balance'} (${c})</label>
+            <button type="button" id="acc-sync-logs-btn" class="text-xxs fw-bold text-accent">Sync from Logs (${C.formatMoney(logMinor, c)})</button>
+          </div>
+          <input id="edit-acc-bal-in" name="balance" type="number" step="any" value="${C.fromMinor(acc.balanceMinor, c)}" class="tabular" required />
+        </div>
         ${acc.type === 'credit_card' ? `<div><label class="field-label">Credit Limit (${c})</label><input name="limit" type="number" step="any" min="1" value="${C.fromMinor(acc.limitMinor || 0, c)}" class="tabular" required /></div>` : ''}
       `, (fd) => {
         acc.name = (fd.get('name') || '').trim() || acc.name;
@@ -2039,6 +2185,12 @@
         acc.balanceMinor = C.toMinor(parseFloat(fd.get('balance')) || 0, c);
         if (acc.type === 'credit_card') acc.limitMinor = C.toMinor(parseFloat(fd.get('limit')) || 1000, c);
         showToast(`Updated ${acc.name}`, false);
+      });
+      const syncBtn = document.getElementById('acc-sync-logs-btn');
+      if (syncBtn) syncBtn.addEventListener('click', () => {
+        const inp = document.getElementById('edit-acc-bal-in');
+        if (inp) inp.value = C.fromMinor(logMinor, c);
+        showToast(`Synced to logs: ${C.formatMoney(logMinor, c)}`, false);
       });
     }));
 
@@ -2191,6 +2343,16 @@
         const minor = Math.min(rem, C.toMinor(parseFloat(fd.get('repayAmt')) || 0, c)), acc = fd.get('repayAcc');
         if (minor <= 0) return;
         l.repaidMinor += minor; adjustAccountBalance(acc, isGiven ? minor : -minor);
+        if (acc !== 'external' && state.accounts[acc]) {
+          logTransaction({
+            label: `${isGiven ? 'Loan Repaid' : 'Loan Payment'}: ${l.person}`,
+            amountMinor: minor, category: 'Savings', account: acc,
+            type: isGiven ? 'opening' : 'transfer',
+            fromAccount: isGiven ? 'external' : acc,
+            toAccount: isGiven ? acc : 'external',
+            dateISO: C.todayISO(), skipAccountAdjust: true
+          });
+        }
         showToast(`Recorded ${C.formatMoney(minor, c)} repayment`, false);
       }, 'Record Repayment');
     }));
@@ -2701,15 +2863,21 @@
 
   function openQuickAdd(mode = 'nlp') {
     document.getElementById('nlp-date').value = C.todayISO();
+    const sheetBody = quickModal.querySelector('.sheet-body');
+    if (sheetBody) sheetBody.scrollTop = 0;
     quickModal.classList.add('open');
+    syncModalBodyLock();
     switchEntryMode(mode);
-    setTimeout(() => {
-      if (mode === 'nlp') nlpInput.focus();
-      else if (mode === 'sms') document.getElementById('sms-textarea').focus();
-      else document.getElementById('cmd-search-input').focus();
-    }, 60);
+    const isTouchPhone = (N.isNativeApp && N.isNativeApp()) || window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+    if (!isTouchPhone) {
+      setTimeout(() => {
+        if (mode === 'nlp') nlpInput.focus();
+        else if (mode === 'sms') document.getElementById('sms-textarea').focus();
+        else document.getElementById('cmd-search-input').focus();
+      }, 60);
+    }
   }
-  function closeQuickAdd() { quickModal.classList.remove('open'); }
+  function closeQuickAdd() { quickModal.classList.remove('open'); syncModalBodyLock(); }
   function switchEntryMode(mode) {
     document.getElementById('nlp-form').classList.toggle('hidden', mode !== 'nlp');
     document.getElementById('sms-panel').classList.toggle('hidden', mode !== 'sms');
@@ -2885,6 +3053,7 @@
         closeQuickAdd(); closeEditModal();
         document.getElementById('design-modal').classList.remove('open');
         document.getElementById('receipt-modal').classList.remove('open');
+        syncModalBodyLock();
       }
     });
 
@@ -3314,17 +3483,21 @@
 
     // Design System & Receipt Modal
     const designModal = document.getElementById('design-modal');
-    const openDesign = () => { renderStateSim('idle'); designModal.classList.add('open'); };
+    const openDesign = () => { renderStateSim('idle'); designModal.classList.add('open'); syncModalBodyLock(); };
     document.getElementById('sidebar-design-btn').addEventListener('click', openDesign);
     document.getElementById('header-design-btn').addEventListener('click', openDesign);
-    document.getElementById('close-design-modal').addEventListener('click', () => designModal.classList.remove('open'));
-    designModal.addEventListener('click', (e) => { if (e.target === designModal) designModal.classList.remove('open'); });
+    document.getElementById('close-design-modal').addEventListener('click', () => { designModal.classList.remove('open'); syncModalBodyLock(); });
+    designModal.addEventListener('click', (e) => { if (e.target === designModal) { designModal.classList.remove('open'); syncModalBodyLock(); } });
     document.querySelectorAll('[data-accent-pick]').forEach((b) => b.addEventListener('click', () => { state.accent = b.dataset.accentPick; renderAll(); showToast(`Accent: ${state.accent}`, false); }));
     document.querySelectorAll('.sim-state-btn').forEach((b) => b.addEventListener('click', () => renderStateSim(b.dataset.simState)));
-    document.getElementById('close-receipt-modal').addEventListener('click', () => document.getElementById('receipt-modal').classList.remove('open'));
-    document.getElementById('receipt-modal').addEventListener('click', (e) => { if (e.target.id === 'receipt-modal') e.target.classList.remove('open'); });
+    document.getElementById('close-receipt-modal').addEventListener('click', () => { document.getElementById('receipt-modal').classList.remove('open'); syncModalBodyLock(); });
+    document.getElementById('receipt-modal').addEventListener('click', (e) => { if (e.target.id === 'receipt-modal') { e.target.classList.remove('open'); syncModalBodyLock(); } });
 
+    let lastViewportWidth = window.innerWidth;
     window.addEventListener('resize', () => {
+      updateVisualViewportVar();
+      if (window.innerWidth === lastViewportWidth) return;
+      lastViewportWidth = window.innerWidth;
       if (state.activeView === 'pulse') renderPulse();
       if (state.activeView === 'wealth') renderWealth();
     });
@@ -3333,9 +3506,9 @@
       if (!lockOverlay.classList.contains('hidden')) return true;
       if (quickModal.classList.contains('open')) { closeQuickAdd(); return true; }
       if (editModal.classList.contains('open')) { closeEditModal(); return true; }
-      if (designModal.classList.contains('open')) { designModal.classList.remove('open'); return true; }
+      if (designModal.classList.contains('open')) { designModal.classList.remove('open'); syncModalBodyLock(); return true; }
       const rModal = document.getElementById('receipt-modal');
-      if (rModal.classList.contains('open')) { rModal.classList.remove('open'); return true; }
+      if (rModal.classList.contains('open')) { rModal.classList.remove('open'); syncModalBodyLock(); return true; }
       if (state.activeView !== 'pulse') { setActiveView('pulse'); renderAll(); return true; }
       return false;
     });
