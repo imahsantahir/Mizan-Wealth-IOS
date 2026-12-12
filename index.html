@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr" class="dark" data-accent="emerald" data-density="comfortable">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -51,10 +51,6 @@
       </nav>
 
       <div class="sidebar-foot">
-        <button id="sidebar-design-btn" type="button" class="btn-secondary" style="width:100%; justify-content:space-between;">
-          <span class="flex-row" id="sidebar-design-label">Design System</span>
-          <span id="sidebar-design-chevron"></span>
-        </button>
         <div class="flex-row">
           <button id="theme-toggle-desktop" type="button" class="btn-secondary" style="flex:1;"></button>
           <button id="privacy-toggle-desktop" type="button" class="btn-secondary" style="flex:1;"></button>
@@ -80,8 +76,6 @@
         </div>
 
         <div class="flex-row">
-          <button id="header-cmd-btn" type="button" class="btn-secondary desktop-only-btn" title="Quick Entry & Commands (⌘K)"></button>
-          <button id="header-design-btn" type="button" class="btn-secondary desktop-only-btn" aria-label="Design System"></button>
           <button id="header-lock-btn" type="button" aria-label="Lock app" class="icon-btn hidden"></button>
           <button id="privacy-toggle-mobile" type="button" aria-label="Toggle privacy blur" class="icon-btn mobile-only-btn"></button>
           <button id="theme-toggle-mobile" type="button" aria-label="Toggle theme" class="icon-btn mobile-only-btn"></button>
@@ -93,6 +87,7 @@
 
         <!-- VIEW 1: PULSE OVERVIEW -->
         <section id="view-pulse" class="stack-lg">
+          <div id="pulse-home" class="stack-lg">
           <div class="period-bar">
             <div class="flex-row" style="gap:6px;">
               <button id="period-prev-btn" type="button" aria-label="Previous salary cycle" class="icon-btn"></button>
@@ -183,29 +178,35 @@
               <div id="quick-pills-row" class="pills-scroll"></div>
             </div>
 
-            <!-- Widget: Unified Overview / Budgets / Bills Card -->
-            <div data-widget-id="insights" class="card-surface">
-              <div class="flex-between" style="margin-bottom:12px;">
-                <div class="segmented" style="padding:3px;">
-                  <button data-pulse-tab="summary" type="button" class="seg-btn active" style="padding:4px 10px; min-height:26px; font-size:11.5px;">Overview</button>
-                  <button data-pulse-tab="budgets" type="button" class="seg-btn" id="lbl-budgets" style="padding:4px 10px; min-height:26px; font-size:11.5px;">Budgets</button>
-                  <button data-pulse-tab="bills" type="button" class="seg-btn" id="pulse-tab-bills-btn" style="padding:4px 10px; min-height:26px; font-size:11.5px;">Bills</button>
-                </div>
-                <button id="edit-cats-shortcut" type="button" class="text-xxs fw-bold text-accent">Manage ›</button>
-              </div>
-              <div id="pulse-panel-summary">
-                <div id="pulse-intel-body"></div>
-              </div>
-              <div id="pulse-panel-budgets" class="hidden">
-                <div id="budget-bars-list" class="stack-md"></div>
-              </div>
-              <div id="pulse-panel-bills" class="hidden stack-sm">
-                <div class="flex-between">
-                  <span id="pulse-bills-sub" class="text-xs text-muted"></span>
-                  <button id="pulse-view-all-bills" type="button" class="text-xxs fw-bold text-accent">Manage Bills →</button>
-                </div>
-                <div id="pulse-bills-strip" class="pills-scroll"></div>
-              </div>
+            <!-- Widget: Clean Grouped Insights & Plans Menu (Drills Down with < Pulse) -->
+            <div data-widget-id="insights" class="settings-menu-card">
+              <button id="pulse-row-summary" type="button" class="settings-row" data-pulse-page="summary">
+                <span class="settings-row-icon sri-violet" data-sicon="trendingUp"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Insights &amp; Analytics</div>
+                  <div id="pulse-row-sub-summary" class="settings-row-sub">Monthly summary, spending donut &amp; 6-cycle trend</div>
+                </span>
+                <span id="pulse-row-val-summary" class="sensitive tabular text-xs fw-bold" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="pulse-row-budgets" type="button" class="settings-row" data-pulse-page="budgets">
+                <span class="settings-row-icon sri-emerald" data-sicon="pie"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title" id="lbl-budgets">Monthly Budgets</div>
+                  <div id="pulse-row-sub-budgets" class="settings-row-sub">Category spending caps &amp; progress</div>
+                </span>
+                <span id="pulse-row-val-budgets" class="text-xs fw-bold text-accent" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="pulse-tab-bills-btn" type="button" class="settings-row" data-pulse-page="bills">
+                <span class="settings-row-icon sri-sky" data-sicon="calendar"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Upcoming Bills</div>
+                  <div id="pulse-row-sub-bills" class="settings-row-sub">Bills due this salary cycle</div>
+                </span>
+                <span id="pulse-row-val-bills" class="sensitive tabular text-xs fw-bold" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
             </div>
 
             <!-- Widget: Activity Stream -->
@@ -224,32 +225,71 @@
               <div id="tx-list"></div>
             </div>
           </div>
+          </div>
+
+          <!-- PULSE DRILL-DOWN SUB-PAGE -->
+          <div id="pulse-drilldown" class="hidden stack-md">
+            <div class="drilldown-head">
+              <button id="pulse-drilldown-back" type="button" class="drilldown-back-btn">
+                <span id="pulse-back-icon"></span>
+                <span>Pulse</span>
+              </button>
+              <h2 id="pulse-drilldown-title" class="drilldown-title">Insights &amp; Analytics</h2>
+              <div style="flex:1;"></div>
+              <button id="edit-cats-shortcut" type="button" class="text-xs fw-bold text-accent" style="white-space:nowrap;"></button>
+            </div>
+
+            <div id="pulse-panel-summary" class="hidden stack-md">
+              <div id="pulse-intel-body"></div>
+              <div id="pulse-panel-analytics" class="stack-md">
+                <div class="analytics-grid">
+                  <div class="card-surface stack-sm" style="padding:16px;">
+                    <div class="flex-between">
+                      <span class="text-xs fw-bold">Spending by Category</span>
+                      <span id="donut-hover-pill" class="text-xxs text-accent fw-bold">Tap slice to inspect</span>
+                    </div>
+                    <div id="pulse-donut-chart" class="analytics-donut-wrap"></div>
+                  </div>
+                  <div class="card-surface stack-sm" style="padding:16px;">
+                    <div class="flex-between">
+                      <span class="text-xs fw-bold">6-Cycle Cash Flow</span>
+                      <span id="cashflow-hover-pill" class="text-xxs text-muted">Income • Spent • Saved</span>
+                    </div>
+                    <div id="pulse-cashflow-chart" class="analytics-bar-wrap"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="pulse-panel-budgets" class="hidden card-surface">
+              <div id="budget-bars-list" class="stack-md"></div>
+            </div>
+
+            <div id="pulse-panel-bills" class="hidden card-surface stack-sm">
+              <div class="flex-between">
+                <span id="pulse-bills-sub" class="text-xs text-muted"></span>
+                <button id="pulse-view-all-bills" type="button" class="text-xxs fw-bold text-accent">Manage All Bills →</button>
+              </div>
+              <div id="pulse-bills-strip" class="pills-scroll"></div>
+            </div>
+          </div>
         </section>
 
-        <!-- VIEW 2: WALLETS & PLANS (Zero Form Clutter — Action Sheets!) -->
+        <!-- VIEW 2: WALLETS (Ultra-Clean Apple Wallet View — Planning lives in Settings) -->
         <section id="view-accounts" class="hidden stack-lg">
-          <div class="flex-between">
+          <div class="flex-between" style="align-items:flex-end;">
             <div>
-              <h2 class="h-title">Wallets & Plans</h2>
-              <p class="text-xs text-muted" style="margin:3px 0 0;">Tap any wallet card to filter, transfer, pay, or customize.</p>
+              <h2 class="h-title">Wallets</h2>
+              <p class="text-xs text-muted" style="margin:3px 0 0;">Tap any wallet card to inspect activity, transfer, or add remittance wallets.</p>
             </div>
-            <div class="segmented">
-              <button data-acc-sub="wallets" type="button" class="seg-btn active">Wallets</button>
-              <button id="sub-btn-bills" data-acc-sub="bills" type="button" class="seg-btn">Bills &amp; Subs</button>
-              <button id="sub-btn-goals" data-acc-sub="goals" type="button" class="seg-btn">Goals</button>
-              <button id="sub-btn-loans" data-acc-sub="loans" type="button" class="seg-btn">Loans</button>
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <button id="open-transfer-sheet-btn" type="button" class="btn-primary"></button>
+              <button id="add-custom-account-btn" type="button" class="btn-secondary"></button>
             </div>
           </div>
 
           <div id="acc-sub-wallets" class="stack-lg">
-            <div class="flex-between">
-              <div class="flex-row" style="flex-wrap:wrap;">
-                <button id="open-transfer-sheet-btn" type="button" class="btn-primary"></button>
-                <button id="add-custom-account-btn" type="button" class="btn-secondary"></button>
-              </div>
-              <span id="selected-wallet-hint" class="text-xs text-muted">Click a card to inspect its activity</span>
-            </div>
-
+            <span id="selected-wallet-hint" class="hidden"></span>
             <div id="wallet-cards-grid" class="grid-2"></div>
 
             <!-- Selected Wallet Quick Inspector -->
@@ -264,174 +304,222 @@
               <div id="wallet-inspector-tx"></div>
             </div>
           </div>
-
-          <div id="acc-sub-bills" class="hidden stack-md">
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <div>
-                  <h3 class="h-card">Recurring Bills &amp; Monthly Subscriptions</h3>
-                  <p id="bills-total-sub" class="text-xs text-muted" style="margin:3px 0 0;"></p>
-                </div>
-                <div class="flex-row" style="flex-wrap:wrap;">
-                  <button id="reset-cycle-bills-btn" type="button" class="btn-secondary">New Cycle Reset</button>
-                  <button id="export-ics-btn" type="button" class="btn-secondary"></button>
-                  <button id="open-add-bill-btn" type="button" class="btn-primary"></button>
-                </div>
-              </div>
-              <div id="bills-list"></div>
-            </div>
-          </div>
-
-          <div id="acc-sub-goals" class="hidden stack-md">
-            <div class="flex-between">
-              <span class="text-xs text-muted">Account-linked targets synced with your cash balances.</span>
-              <button id="open-add-goal-btn" type="button" class="btn-primary"></button>
-            </div>
-            <div id="goals-grid" class="grid-2"></div>
-          </div>
-
-          <div id="acc-sub-loans" class="hidden stack-md">
-            <div class="flex-between">
-              <span class="text-xs text-muted">Every loan & repayment automatically updates your chosen account.</span>
-              <button id="open-add-loan-btn" type="button" class="btn-primary"></button>
-            </div>
-            <div class="grid-3">
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total Owed to Me (Given)</div><div id="loans-total-given" class="sensitive tabular text-accent fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total I Owe (Borrowed)</div><div id="loans-total-borrowed" class="sensitive tabular text-rose fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
-              <div class="card-surface"><div class="text-xxs text-muted fw-bold">Net Loan Position</div><div id="loans-net-pos" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
-            </div>
-            <div id="loans-list" class="grid-2"></div>
-          </div>
         </section>
 
         <!-- VIEW 3: WEALTH & ZAKAT (Clean Action Sheets) -->
         <section id="view-wealth" class="hidden stack-lg">
-          <div class="flex-between">
+          <div class="page-header">
             <div>
-              <h2 class="h-title">Wealth & Zakat</h2>
-              <p class="text-xs text-muted" style="margin:3px 0 0;">Equities, Gold Vault, and 4-Madhhab Zakat synced to your accounts.</p>
+              <h2 class="h-title">Wealth &amp; Zakat</h2>
+              <p class="text-xs text-muted" style="margin:3px 0 0;">Net worth, investments, Gold Vault, other assets, and 4-Madhhab Zakat.</p>
             </div>
             <div class="segmented">
-              <button id="sub-btn-portfolio" data-wealth-sub="portfolio" type="button" class="seg-btn active">Portfolio</button>
-              <button id="sub-btn-gold" data-wealth-sub="gold" type="button" class="seg-btn">Gold Vault</button>
-              <button id="sub-btn-networth" data-wealth-sub="networth" type="button" class="seg-btn">Net Worth</button>
-              <button id="sub-btn-zakat" data-wealth-sub="zakat" type="button" class="seg-btn">Zakat & Hawl</button>
+              <button id="sub-btn-assets" data-wealth-sub="assets" type="button" class="seg-btn active">Assets</button>
+              <button id="sub-btn-zakat" data-wealth-sub="zakat" type="button" class="seg-btn">Zakat &amp; Hawl</button>
             </div>
           </div>
 
-          <div id="wealth-sub-portfolio" class="stack-lg">
-            <div class="card-surface wealth-summary-card">
-              <div class="flex-between" style="align-items:flex-end;">
-                <div>
-                  <div class="text-xxs text-muted fw-bold">Current Market Value</div>
-                  <div id="port-market-value" class="sensitive tabular text-sky fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
-                </div>
-                <div style="text-align:end;">
-                  <div class="text-xxs text-muted fw-bold">Total Profit / Loss</div>
-                  <div id="port-total-pl" class="sensitive tabular fw-extra" style="font-size:15px; margin-top:2px;">QAR 0.00</div>
-                </div>
-              </div>
-              <div class="wealth-sub-row">
-                <div><div class="text-xxs text-muted">Total Invested Cost</div><div id="port-total-invested" class="sensitive tabular fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
-                <div><div class="text-xxs text-muted">Brokerage Cash</div><div id="port-brokerage-preview" class="sensitive tabular text-accent fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
-              </div>
-            </div>
-            <div class="grid-12 grid-12-even">
-              <div class="card-surface portfolio-alloc-card">
-                <h3 class="h-card">Asset Allocation</h3>
-                <p class="text-xs text-muted" style="margin:2px 0 12px;">Hover or tap slice for exact share</p>
-                <div class="chart-box" style="height:220px;">
-                  <canvas id="wealth-donut-chart"></canvas>
-                  <div id="wealth-chart-tooltip" class="chart-tooltip hidden"></div>
-                </div>
-              </div>
-              <div class="card-surface stack-md portfolio-holdings-card">
-                <div class="flex-between">
-                  <div>
-                    <h3 class="h-card">Holdings</h3>
-                    <p id="holdings-sync-status" class="text-xs text-muted" style="margin:2px 0 0;">Live quotes update P&amp;L automatically</p>
-                  </div>
-                  <div class="flex-row" style="flex-wrap:wrap;">
-                    <span id="brokerage-cash-val" class="hidden"></span>
-                    <button id="edit-brokerage-btn" type="button" aria-label="Edit Brokerage Cash" class="icon-btn" title="Edit Brokerage Cash"></button>
-                    <button id="refresh-live-prices-btn" type="button" class="btn-secondary"></button>
-                    <button id="open-buy-holding-btn" type="button" class="btn-primary"></button>
-                  </div>
-                </div>
-                <div class="flex-between" style="gap:8px;">
-                  <select id="holdings-filter-select" aria-label="Filter holdings" style="width:auto; min-width:130px; padding:6px 10px; font-size:12px;">
-                    <option value="ALL">All Assets</option>
-                    <option value="STOCK">Stocks</option>
-                    <option value="ETF">ETFs</option>
-                    <option value="FUND">Mutual Funds</option>
-                    <option value="CRYPTO">Crypto</option>
-                    <option value="SUKUK_REIT">Sukuk &amp; REITs</option>
-                    <option value="COMMODITY">Commodities</option>
-                  </select>
-                  <select id="holdings-sort-select" aria-label="Sort holdings" style="width:auto; min-width:155px; padding:6px 10px; font-size:12px;">
-                    <option value="value_desc">Sort: Market Value ↓</option>
-                    <option value="value_asc">Sort: Market Value ↑</option>
-                    <option value="pl_pct_desc">Sort: Profit % ↓</option>
-                    <option value="pl_amt_desc">Sort: Profit Amount ↓</option>
-                    <option value="name_asc">Sort: Symbol A–Z</option>
-                    <option value="manual">Sort: Custom Order</option>
-                  </select>
-                </div>
-                <div id="holdings-list" class="stack-md"></div>
-              </div>
-            </div>
-          </div>
-
-          <div id="wealth-sub-networth" class="hidden stack-md">
-            <div class="card-surface stack-md">
-              <div>
-                <h3 class="h-card">What Makes Up Your Net Worth</h3>
-                <p class="text-xs text-muted" style="margin:2px 0 0;">Everything you own minus everything you owe — tap any item to edit</p>
-              </div>
-              <div id="wealth-nw-breakdown" class="stack-md"></div>
-            </div>
-          </div>
-
-          <div id="wealth-sub-gold" class="hidden stack-md">
-            <div class="card-surface wealth-summary-card">
-              <div class="flex-between" style="align-items:flex-end;">
-                <div>
-                  <div class="text-xxs text-muted fw-bold">Current Gold Value <span id="gold-total-grams" class="text-gold">• 0.0g</span></div>
-                  <div id="gold-market-value" class="sensitive tabular text-gold fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
-                </div>
-                <div style="text-align:end;">
-                  <div class="text-xxs text-muted fw-bold">Gold Profit / Loss</div>
-                  <div id="gold-total-pl" class="sensitive tabular fw-extra" style="font-size:15px; margin-top:2px;">QAR 0.00</div>
-                </div>
-              </div>
-              <div class="wealth-sub-row">
-                <div><div class="text-xxs text-muted">Total Gold Cost Paid</div><div id="gold-total-invested" class="sensitive tabular fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
-                <div><div class="text-xxs text-muted">24K Live Rate</div><div id="gold-rate-summary" class="tabular text-gold fw-bold" style="font-size:14px; margin-top:2px;">—</div></div>
-              </div>
-            </div>
-            <div class="card-surface stack-md">
+          <!-- ASSETS HOME HUB (Ultra-Clean Overview + Grouped Drill-Down Menu) -->
+          <div id="wealth-assets-home" class="stack-md">
+            <div class="card-surface stack-sm" id="wealth-nw-chart-card">
               <div class="flex-between">
                 <div>
-                  <div class="text-xs fw-bold">Live Gold Market Rates (<span class="base-code-label">QAR</span> / gram)</div>
-                  <div id="gold-rate-status" class="text-xxs text-muted">Auto-updates from global XAU spot price or set manually</div>
+                  <div class="text-xxs text-muted fw-bold">TOTAL NET WORTH</div>
+                  <div id="wealth-hero-nw-val" class="sensitive tabular text-accent fw-extra" style="font-size:24px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
                 </div>
-                <div class="flex-row" style="flex-wrap:wrap;">
-                  <input id="gold-rate-input" type="number" step="any" min="1" class="tabular fw-bold" style="width:110px;" />
-                  <button id="save-gold-rate-btn" type="button" class="btn-secondary">Set</button>
-                  <button id="refresh-live-gold-btn" type="button" class="btn-secondary"></button>
-                  <button id="open-add-gold-btn" type="button" class="btn-primary" style="background:var(--gold); color:#09090B;"></button>
-                </div>
+                <span id="nw-curve-delta" class="tag-chip tag-accent text-xxs fw-bold"></span>
               </div>
-              <div class="grid-4" id="gold-karat-strip">
-                <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">24K Pure</div><div id="gold-24k-live" class="tabular fw-extra text-gold" style="font-size:15px;">—</div></div>
-                <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">22K Jewelry</div><div id="gold-22k-live" class="tabular fw-extra" style="font-size:15px;">—</div></div>
-                <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">21K Jewelry</div><div id="gold-21k-live" class="tabular fw-extra" style="font-size:15px;">—</div></div>
-                <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">18K Jewelry</div><div id="gold-18k-live" class="tabular fw-extra" style="font-size:15px;">—</div></div>
-              </div>
+              <div id="wealth-nw-curve" style="width:100%; min-height:145px;"></div>
             </div>
-            <div id="gold-lots-grid" class="grid-2"></div>
+
+            <div class="settings-group-label">Asset Categories</div>
+            <div class="settings-menu-card">
+              <button id="wealth-row-networth" type="button" class="settings-row" data-asset-page="networth">
+                <span class="settings-row-icon sri-emerald" data-sicon="pie"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Net Worth Breakdown</div>
+                  <div id="wealth-sub-lbl-networth" class="settings-row-sub">Everything you own minus what you owe</div>
+                </span>
+                <span id="wealth-val-networth" class="sensitive tabular text-xs fw-bold" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="wealth-row-portfolio" type="button" class="settings-row" data-asset-page="portfolio">
+                <span class="settings-row-icon sri-sky" data-sicon="trendingUp"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Investments &amp; Portfolio</div>
+                  <div id="wealth-sub-lbl-portfolio" class="settings-row-sub">Stocks, ETFs, Sukuk &amp; Mutual Funds</div>
+                </span>
+                <span id="wealth-val-portfolio" class="sensitive tabular text-xs fw-bold" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="wealth-row-gold" type="button" class="settings-row" data-asset-page="gold">
+                <span class="settings-row-icon sri-amber" data-sicon="sparkles"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Gold Vault</div>
+                  <div id="wealth-sub-lbl-gold" class="settings-row-sub">Physical 24K / 22K / 21K / 18K gold</div>
+                </span>
+                <span id="wealth-val-gold" class="sensitive tabular text-xs fw-bold" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="wealth-row-other" type="button" class="settings-row" data-asset-page="other">
+                <span class="settings-row-icon sri-violet" data-sicon="hardDrive"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Other Assets</div>
+                  <div id="wealth-sub-lbl-other" class="settings-row-sub">Property, vehicles, fixed deposits &amp; equity</div>
+                </span>
+                <span id="wealth-val-other" class="sensitive tabular text-xs fw-bold" style="margin-inline-end:4px;"></span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+            </div>
           </div>
 
+          <!-- ASSETS DRILL-DOWN CONTAINER -->
+          <div id="wealth-assets-drilldown" class="hidden stack-md">
+            <div class="drilldown-head">
+              <button id="wealth-drilldown-back" type="button" class="drilldown-back-btn">
+                <span id="wealth-back-icon"></span>
+                <span>Assets</span>
+              </button>
+              <h2 id="wealth-drilldown-title" class="drilldown-title">Asset Details</h2>
+            </div>
+
+            <!-- DRILL-DOWN 1: NET WORTH BREAKDOWN -->
+            <div id="wealth-sub-networth" data-apane="networth" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div>
+                  <h3 class="h-card">What Makes Up Your Net Worth</h3>
+                  <p class="text-xs text-muted" style="margin:2px 0 0;">Everything you own minus everything you owe — tap any item to edit</p>
+                </div>
+                <div id="wealth-nw-breakdown" class="stack-md"></div>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN 2: INVESTMENTS & PORTFOLIO -->
+            <div id="wealth-sub-portfolio" data-apane="portfolio" class="hidden stack-md">
+              <div class="card-surface wealth-summary-card">
+                <div class="flex-between" style="align-items:flex-end;">
+                  <div>
+                    <div class="text-xxs text-muted fw-bold">Current Market Value</div>
+                    <div id="port-market-value" class="sensitive tabular text-sky fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
+                  </div>
+                  <div style="text-align:end;">
+                    <div class="text-xxs text-muted fw-bold">Total Profit / Loss</div>
+                    <div id="port-total-pl" class="sensitive tabular fw-extra" style="font-size:15px; margin-top:2px;">QAR 0.00</div>
+                  </div>
+                </div>
+                <div class="wealth-sub-row">
+                  <div><div class="text-xxs text-muted">Total Invested Cost</div><div id="port-total-invested" class="sensitive tabular fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
+                  <div><div class="text-xxs text-muted">Brokerage Cash</div><div id="port-brokerage-preview" class="sensitive tabular text-accent fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
+                </div>
+              </div>
+              <div class="grid-12 grid-12-even">
+                <div class="card-surface portfolio-alloc-card">
+                  <h3 class="h-card">Asset Allocation</h3>
+                  <p class="text-xs text-muted" style="margin:2px 0 12px;">Hover or tap slice for exact share</p>
+                  <div class="chart-box" style="height:220px;">
+                    <canvas id="wealth-donut-chart"></canvas>
+                    <div id="wealth-chart-tooltip" class="chart-tooltip hidden"></div>
+                  </div>
+                </div>
+                <div class="card-surface stack-md portfolio-holdings-card">
+                  <div class="flex-between">
+                    <div>
+                      <h3 class="h-card">Holdings</h3>
+                      <p id="holdings-sync-status" class="text-xs text-muted" style="margin:2px 0 0;">Live quotes update P&amp;L automatically</p>
+                    </div>
+                    <div class="flex-row" style="flex-wrap:wrap;">
+                      <span id="brokerage-cash-val" class="hidden"></span>
+                      <button id="edit-brokerage-btn" type="button" aria-label="Edit Brokerage Cash" class="icon-btn" title="Edit Brokerage Cash"></button>
+                      <button id="refresh-live-prices-btn" type="button" class="btn-secondary"></button>
+                      <button id="open-buy-holding-btn" type="button" class="btn-primary"></button>
+                    </div>
+                  </div>
+                  <div class="flex-between" style="gap:8px;">
+                    <select id="holdings-filter-select" aria-label="Filter holdings" style="width:auto; min-width:130px; padding:6px 10px; font-size:12px;">
+                      <option value="ALL">All Assets</option>
+                      <option value="STOCK">Stocks</option>
+                      <option value="ETF">ETFs</option>
+                      <option value="FUND">Mutual Funds</option>
+                      <option value="CRYPTO">Crypto</option>
+                      <option value="SUKUK_REIT">Sukuk &amp; REITs</option>
+                      <option value="COMMODITY">Commodities</option>
+                    </select>
+                    <select id="holdings-sort-select" aria-label="Sort holdings" style="width:auto; min-width:155px; padding:6px 10px; font-size:12px;">
+                      <option value="value_desc">Sort: Market Value ↓</option>
+                      <option value="value_asc">Sort: Market Value ↑</option>
+                      <option value="pl_pct_desc">Sort: Profit % ↓</option>
+                      <option value="pl_amt_desc">Sort: Profit Amount ↓</option>
+                      <option value="name_asc">Sort: Symbol A–Z</option>
+                      <option value="manual">Sort: Custom Order</option>
+                    </select>
+                  </div>
+                  <div id="holdings-list" class="stack-md"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN 3: GOLD VAULT -->
+            <div id="wealth-sub-gold" data-apane="gold" class="hidden stack-md">
+              <div class="card-surface wealth-summary-card">
+                <div class="flex-between" style="align-items:flex-end;">
+                  <div>
+                    <div class="text-xxs text-muted fw-bold">Current Gold Value <span id="gold-total-grams" class="text-gold">• 0.0g</span></div>
+                    <div id="gold-market-value" class="sensitive tabular text-gold fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
+                  </div>
+                  <div style="text-align:end;">
+                    <div class="text-xxs text-muted fw-bold">Gold Profit / Loss</div>
+                    <div id="gold-total-pl" class="sensitive tabular fw-extra" style="font-size:15px; margin-top:2px;">QAR 0.00</div>
+                  </div>
+                </div>
+                <div class="wealth-sub-row">
+                  <div><div class="text-xxs text-muted">Total Gold Cost Paid</div><div id="gold-total-invested" class="sensitive tabular fw-bold" style="font-size:14px; margin-top:2px;">QAR 0.00</div></div>
+                  <div><div class="text-xxs text-muted">24K Live Rate</div><div id="gold-rate-summary" class="tabular text-gold fw-bold" style="font-size:14px; margin-top:2px;">—</div></div>
+                </div>
+              </div>
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <div>
+                    <div class="text-xs fw-bold">Live Gold Market Rates (<span class="base-code-label">QAR</span> / gram)</div>
+                    <div id="gold-rate-status" class="text-xxs text-muted">Auto-updates from global XAU spot price or set manually</div>
+                  </div>
+                  <div class="flex-row" style="flex-wrap:wrap;">
+                    <input id="gold-rate-input" type="number" step="any" min="1" class="tabular fw-bold" style="width:110px;" />
+                    <button id="save-gold-rate-btn" type="button" class="btn-secondary">Set</button>
+                    <button id="refresh-live-gold-btn" type="button" class="btn-secondary"></button>
+                    <button id="open-add-gold-btn" type="button" class="btn-primary" style="background:var(--gold); color:#09090B;"></button>
+                  </div>
+                </div>
+                <div class="grid-4" id="gold-karat-strip">
+                  <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">24K Pure</div><div id="gold-24k-live" class="tabular fw-extra text-gold" style="font-size:15px;">—</div></div>
+                  <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">22K Jewelry</div><div id="gold-22k-live" class="tabular fw-extra" style="font-size:15px;">—</div></div>
+                  <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">21K Jewelry</div><div id="gold-21k-live" class="tabular fw-extra" style="font-size:15px;">—</div></div>
+                  <div class="card-elevated" style="padding:10px 12px;"><div class="text-xxs text-muted">18K Jewelry</div><div id="gold-18k-live" class="tabular fw-extra" style="font-size:15px;">—</div></div>
+                </div>
+              </div>
+              <div id="gold-lots-grid" class="grid-2"></div>
+            </div>
+
+            <!-- DRILL-DOWN 4: OTHER ASSETS -->
+            <div id="wealth-sub-other" data-apane="other" class="hidden stack-md">
+              <div class="card-surface wealth-summary-card">
+                <div class="flex-between" style="align-items:flex-end; gap:12px; flex-wrap:wrap;">
+                  <div>
+                    <div class="text-xxs text-muted fw-bold">Total Other Assets Value</div>
+                    <div id="other-assets-total" class="sensitive tabular text-accent fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:2px;">QAR 0.00</div>
+                    <div id="other-assets-sub" class="text-xs text-muted" style="margin-top:3px;">Real estate, vehicles, fixed deposits &amp; private equity</div>
+                  </div>
+                  <button id="open-add-other-asset-btn" type="button" class="btn-primary">+ Add Asset</button>
+                </div>
+              </div>
+              <div id="other-assets-zakat-banner" class="hidden card-elevated flex-between" style="padding:12px 14px; border:1px solid rgba(229,184,92,0.45); background:rgba(229,184,92,0.08); gap:10px; flex-wrap:wrap;">
+                <div id="other-assets-zakat-text" class="text-xs fw-bold" style="color:#E5B85C;"></div>
+                <span class="text-xxs text-muted">Tap "Update Value" below to refresh before Zakat</span>
+              </div>
+              <div id="other-assets-grid" class="grid-2"></div>
+            </div>
+          </div>
+
+          <!-- ZAKAT & HAWL (ANSWER FIRST -> NUDGE -> CONTROLS -> BREAKDOWN -> HISTORY) -->
           <div id="wealth-sub-zakat" class="hidden stack-md">
             <div class="card-surface stack-md">
               <div class="flex-between">
@@ -444,6 +532,14 @@
                   <button id="open-pay-zakat-btn" type="button" class="btn-primary"></button>
                 </div>
               </div>
+
+              <div class="grid-3">
+                <div class="card-elevated" style="padding:14px;"><div class="text-xxs text-muted">Net Zakatable Assets</div><div id="zakat-eligible-val" class="sensitive tabular fw-extra" style="font-size:17px; margin-top:4px;">QAR 0.00</div></div>
+                <div class="card-elevated" style="padding:14px;"><div class="text-xxs text-muted">Nisab Threshold</div><div id="zakat-nisab-val" class="sensitive tabular fw-extra" style="font-size:17px; margin-top:4px;">QAR 0.00</div></div>
+                <div class="card-elevated" style="padding:14px; background:var(--accent-soft); border-color:var(--accent);"><div class="text-xxs text-accent fw-bold">Remaining Zakat Due (2.5%)</div><div id="zakat-due-val" class="sensitive tabular text-accent fw-extra" style="font-size:19px; margin-top:4px;">QAR 0.00</div></div>
+              </div>
+
+              <div id="zakat-assets-nudge" class="hidden card-elevated flex-between" style="padding:10px 12px; border:1px solid rgba(229,184,92,0.45); background:rgba(229,184,92,0.08); gap:8px; flex-wrap:wrap;"><span id="zakat-assets-nudge-text" class="text-xs fw-bold" style="color:#E5B85C;"></span><button id="zakat-jump-other-btn" type="button" class="btn-secondary" style="padding:5px 10px; font-size:11.5px;">Review Assets →</button></div>
 
               <div class="grid-4">
                 <button data-madhhab="hanafi" type="button" class="btn-secondary">Hanafi</button>
@@ -458,7 +554,7 @@
                     <div class="text-xxs text-muted">Nisab Threshold Basis</div>
                     <div id="zakat-nisab-desc" class="text-xs fw-bold" style="margin-top:2px;">Silver (612.36g)</div>
                   </div>
-                  <div class="segmented" style="padding:2px;">
+                  <div class="segmented-pill">
                     <button id="nisab-silver-btn" type="button" class="seg-btn active" style="padding:4px 10px; min-height:26px; font-size:11px;">Silver</button>
                     <button id="nisab-gold-btn" type="button" class="seg-btn" style="padding:4px 10px; min-height:26px; font-size:11px;">Gold</button>
                   </div>
@@ -471,11 +567,15 @@
                   <input id="hawl-start-input" type="date" style="width:auto; padding:6px 10px; font-size:13px;" />
                 </div>
               </div>
-
-              <div class="grid-3">
-                <div class="card-elevated" style="padding:14px;"><div class="text-xxs text-muted">Net Zakatable Assets</div><div id="zakat-eligible-val" class="sensitive tabular fw-extra" style="font-size:17px; margin-top:4px;">QAR 0.00</div></div>
-                <div class="card-elevated" style="padding:14px;"><div class="text-xxs text-muted">Nisab Threshold</div><div id="zakat-nisab-val" class="sensitive tabular fw-extra" style="font-size:17px; margin-top:4px;">QAR 0.00</div></div>
-                <div class="card-elevated" style="padding:14px; background:var(--accent-soft); border-color:var(--accent);"><div class="text-xxs text-accent fw-bold">Remaining Zakat Due (2.5%)</div><div id="zakat-due-val" class="sensitive tabular text-accent fw-extra" style="font-size:19px; margin-top:4px;">QAR 0.00</div></div>
+              <div class="card-elevated flex-between" style="padding:12px 14px;">
+                <div>
+                  <div class="text-xxs text-muted">Stocks &amp; ETFs Zakat Method</div>
+                  <div id="zakat-stock-method-desc" class="text-xs fw-bold" style="margin-top:2px;">Active Trading (100% of value)</div>
+                </div>
+                <div class="segmented-pill">
+                  <button id="zakat-stock-full-btn" type="button" class="seg-btn active" style="padding:4px 10px; min-height:28px; font-size:11px;">100% Trading</button>
+                  <button id="zakat-stock-lt-btn" type="button" class="seg-btn" style="padding:4px 10px; min-height:28px; font-size:11px;">25% Long-Term</button>
+                </div>
               </div>
 
               <p id="zakat-rule-note" class="text-xs text-muted" style="margin:0;"></p>
@@ -493,223 +593,468 @@
           </div>
         </section>
 
-        <!-- VIEW 4: SETTINGS & FULL CUSTOMIZATION -->
+        <!-- VIEW 4: SETTINGS HUB (iOS-Style Grouped Menu + Drill-Down Sub-Pages) -->
         <section id="view-settings" class="hidden stack-lg">
-          <div class="flex-between">
+
+          <!-- SETTINGS MAIN MENU LIST -->
+          <div id="settings-menu-home" class="stack-md">
             <div>
-              <h2 class="h-title">Settings & Customization</h2>
-              <p class="text-xs text-muted" style="margin:3px 0 0;">Tailor your salary cycle, currencies, shortcuts, categories, modules, and look.</p>
+              <h2 class="h-title">Settings</h2>
+              <p class="text-xs text-muted" style="margin:3px 0 0;">Planning tools, salary &amp; remittance wallets, appearance, security, and backups.</p>
             </div>
-            <div class="segmented">
-              <button data-set-tab="general" type="button" class="seg-btn active">Salary & Currency</button>
-              <button data-set-tab="customize" type="button" class="seg-btn">Customize App</button>
-              <button data-set-tab="backup" type="button" class="seg-btn">Backup & Data</button>
+
+            <!-- GROUP 1: PLANNING -->
+            <div class="settings-group-label">Planning</div>
+            <div class="settings-menu-card">
+              <button id="menu-row-bills" type="button" class="settings-row" data-settings-page="bills">
+                <span class="settings-row-icon sri-sky" data-sicon="calendar"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Bills &amp; Subscriptions</div>
+                  <div id="menu-sub-bills" class="settings-row-sub">Upcoming recurring bills &amp; calendar export</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="menu-row-goals" type="button" class="settings-row" data-settings-page="goals">
+                <span class="settings-row-icon sri-emerald" data-sicon="target"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Savings Goals</div>
+                  <div id="menu-sub-goals" class="settings-row-sub">Account-linked savings targets</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="menu-row-loans" type="button" class="settings-row" data-settings-page="loans">
+                <span class="settings-row-icon sri-rose" data-sicon="swap"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Debts &amp; Loans</div>
+                  <div id="menu-sub-loans" class="settings-row-sub">Money owed to you &amp; borrowed</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="categories">
+                <span class="settings-row-icon sri-amber" data-sicon="pie"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Categories &amp; Budgets</div>
+                  <div id="menu-sub-categories" class="settings-row-sub">Monthly spending caps, icons &amp; order</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="shortcuts">
+                <span class="settings-row-icon sri-violet" data-sicon="sparkles"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">1-Tap Shortcuts</div>
+                  <div id="menu-sub-shortcuts" class="settings-row-sub">Instant-log favourite buttons on Pulse</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+            </div>
+
+            <!-- GROUP 2: SALARY & CURRENCY -->
+            <div class="settings-group-label">Salary &amp; Currency</div>
+            <div class="settings-menu-card">
+              <button type="button" class="settings-row" data-settings-page="salary">
+                <span class="settings-row-icon sri-emerald" data-sicon="calendar"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Salary &amp; Payday Cycle</div>
+                  <div id="menu-sub-salary" class="settings-row-sub">Monthly payday &amp; GCC weekend shift rule</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="currency">
+                <span class="settings-row-icon sri-sky" data-sicon="globe"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Currencies, Language &amp; Remittance</div>
+                  <div id="menu-sub-currency" class="settings-row-sub">GCC base currency, 32 home wallets &amp; live FX</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="settings-onboarding-btn" type="button" class="settings-row">
+                <span class="settings-row-icon sri-amber" data-sicon="sparkles"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Welcome Setup Wizard</div>
+                  <div class="settings-row-sub">Re-run the 3-step GCC quick setup anytime</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+            </div>
+
+            <!-- GROUP 3: APPEARANCE & PRIVACY -->
+            <div class="settings-group-label">Appearance &amp; Privacy</div>
+            <div class="settings-menu-card">
+              <button id="menu-toggle-privacy" type="button" class="settings-row">
+                <span class="settings-row-icon sri-slate" data-sicon="eyeOff"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Hide Amounts</div>
+                  <div class="settings-row-sub">Blur balances on screen for privacy</div>
+                </span>
+                <span id="switch-privacy" class="ios-switch"></span>
+              </button>
+              <button id="menu-toggle-theme" type="button" class="settings-row">
+                <span class="settings-row-icon sri-violet" data-sicon="palette"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Dark Mode</div>
+                  <div id="menu-sub-theme" class="settings-row-sub">Switch between dark and light themes</div>
+                </span>
+                <span id="switch-theme" class="ios-switch on"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="appearance">
+                <span class="settings-row-icon sri-emerald" data-sicon="sliders"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Brand, Accent &amp; Layout</div>
+                  <div class="settings-row-sub">Workspace name, accent color &amp; density</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="modules">
+                <span class="settings-row-icon sri-sky" data-sicon="sliders"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Show or Hide Modules</div>
+                  <div class="settings-row-sub">Turn off optional features to keep Mizan minimal</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+            </div>
+
+            <!-- GROUP 4: SECURITY, BACKUP & REPORTS -->
+            <div class="settings-group-label">Security, Backup &amp; Reports</div>
+            <div class="settings-menu-card">
+              <button type="button" class="settings-row" data-settings-page="lock">
+                <span class="settings-row-icon sri-emerald" data-sicon="lock"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">App Lock (PIN &amp; Biometrics)</div>
+                  <div id="menu-sub-lock" class="settings-row-sub">Protect with PIN, FaceID or TouchID</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="backup">
+                <span class="settings-row-icon sri-sky" data-sicon="cloud"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Backup Vault</div>
+                  <div class="settings-row-sub">iCloud, Google Drive &amp; AES-256 offline files</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button id="settings-pdf-btn" type="button" class="settings-row">
+                <span class="settings-row-icon sri-amber" data-sicon="download"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Download PDF Financial Report</div>
+                  <div class="settings-row-sub">Monthly wealth, spending &amp; Zakat statement</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="csv">
+                <span class="settings-row-icon sri-violet" data-sicon="spreadsheet"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Bank Statement CSV Import</div>
+                  <div class="settings-row-sub">Paste or import bank transactions cleanly</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
+              <button type="button" class="settings-row" data-settings-page="data">
+                <span class="settings-row-icon sri-rose" data-sicon="hardDrive"></span>
+                <span class="settings-row-body">
+                  <div class="settings-row-title">Workspace Data &amp; Reset</div>
+                  <div class="settings-row-sub">Start fresh or reload sample GCC data</div>
+                </span>
+                <span class="settings-row-chev" data-sicon="chevRight"></span>
+              </button>
             </div>
           </div>
 
-          <div id="set-tab-general" class="stack-lg">
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <div>
-                  <h3 class="h-card">Monthly Salary & Payday Cycle</h3>
-                  <p class="text-xs text-muted" style="margin:2px 0 0;">Auto-clamps short months & shifts weekend paydays early.</p>
-                </div>
-                <button id="open-log-salary-settings" type="button" class="btn-primary">+ Log Salary on Date</button>
-              </div>
-              <form id="salary-settings-form" class="grid-4">
-                <div><label class="field-label">Default Salary (<span class="base-code-label">QAR</span>)</label><input id="set-salary-amount" type="number" step="any" min="0" class="tabular fw-bold" required /></div>
-                <div><label class="field-label">Deposit Account</label><select id="set-salary-account"></select></div>
-                <div><label class="field-label">Payday Day (1–31)</label><input id="set-payday-day" type="number" min="1" max="31" class="tabular" required /></div>
-                <div><label class="field-label">Weekend Shift Rule</label><select id="set-weekend-rule"><option value="Fri/Sat → Thu">Fri/Sat → Pay Early Thu</option><option value="Sat/Sun → Fri">Sat/Sun → Pay Early Fri</option><option value="Exact Date">Keep Exact Date</option></select></div>
-                <div style="grid-column:1 / -1;"><button type="submit" class="btn-secondary">Save Default Payday Settings</button></div>
-              </form>
+          <!-- SETTINGS DRILL-DOWN SUB-PAGE CONTAINER -->
+          <div id="settings-drilldown-wrap" class="hidden stack-md">
+            <div class="drilldown-head">
+              <button id="settings-drilldown-back" type="button" class="drilldown-back-btn">
+                <span id="settings-back-icon"></span>
+                <span>Settings</span>
+              </button>
+              <h2 id="settings-drilldown-title" class="drilldown-title">Details</h2>
             </div>
 
-            <div class="card-surface stack-md">
-              <div>
-                <h3 class="h-card">Currency, Language & Custom Exchange Rates</h3>
-                <p class="text-xs text-muted" style="margin:2px 0 0;">Switching base currency converts all balances & history cleanly.</p>
-              </div>
-              <div class="grid-3">
-                <div>
-                  <label class="field-label">GCC Base Currency</label>
-                  <select id="set-gcc-currency">
-                    <option value="QAR">🇶🇦 Qatar (QAR — 2 dec)</option>
-                    <option value="AED">🇦🇪 UAE (AED — 2 dec)</option>
-                    <option value="SAR">🇸🇦 Saudi Arabia (SAR — 2 dec)</option>
-                    <option value="KWD">🇰🇼 Kuwait (KWD — 3 dec)</option>
-                    <option value="OMR">🇴🇲 Oman (OMR — 3 dec)</option>
-                    <option value="BHD">🇧🇭 Bahrain (BHD — 3 dec)</option>
-                  </select>
-                </div>
-                <div id="settings-home-curr-wrap">
-                  <label class="field-label">Home Wallet Nationality</label>
-                  <select id="remit-select-settings"></select>
-                </div>
-                <div>
-                  <label class="field-label">App Language</label>
-                  <select id="lang-select">
-                    <option value="en">English (LTR)</option>
-                    <option value="ar">العربية (RTL)</option>
-                    <option value="ur">اردو (RTL)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="grid-3 divider-top">
-                <div><label class="field-label">Home Rate: 1 <span class="base-code-label">QAR</span> = <span id="fx-home-code-lbl">PKR</span></label><input id="set-custom-remit-rate" type="number" step="any" min="0.001" class="tabular" /></div>
-                <div><label class="field-label">24K Gold (<span class="base-code-label">QAR</span> / gram)</label><input id="set-gold-rate" type="number" step="any" min="1" class="tabular" /></div>
-                <div><label class="field-label">Silver (<span class="base-code-label">QAR</span> / gram)</label><input id="set-silver-rate" type="number" step="any" min="0.01" class="tabular" /></div>
-              </div>
-              <div class="flex-between">
-                <div class="flex-row" style="flex-wrap:wrap;">
-                  <button id="save-rates-btn" type="button" class="btn-secondary">Apply Custom FX &amp; Metal Rates</button>
-                  <button id="refresh-all-markets-btn" type="button" class="btn-primary">Refresh Live FX &amp; Markets</button>
-                </div>
-                <span id="fx-live-status" class="text-xxs text-muted"></span>
-              </div>
-            </div>
-
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <h3 class="h-card">Categories & Monthly Budgets</h3>
-                <button id="open-add-cat-btn" type="button" class="btn-primary"></button>
-              </div>
-              <div id="settings-cats-list" class="grid-2"></div>
-            </div>
-          </div>
-
-          <div id="set-tab-customize" class="hidden stack-lg">
-            <div class="card-surface stack-md">
-              <h3 class="h-card">Brand, Theme & Layout Density</h3>
-              <div class="grid-3">
-                <div><label class="field-label">Workspace Title</label><input id="set-brand-name" type="text" placeholder="Mizan Wealth" /></div>
-                <div>
-                  <label class="field-label">Accent Theme</label>
-                  <select id="set-accent-select">
-                    <option value="emerald">Emerald (Signature)</option>
-                    <option value="ocean">Ocean Blue</option>
-                    <option value="gold">Desert Gold</option>
-                    <option value="violet">Royal Violet</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="field-label">Layout Density</label>
-                  <select id="set-density-select">
-                    <option value="comfortable">Comfortable</option>
-                    <option value="compact">Compact</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <div>
-                  <h3 class="h-card">1-Tap Smart Shortcuts</h3>
-                  <p class="text-xs text-muted" style="margin:2px 0 0;">Customize your instant-log pills on the Pulse home screen.</p>
-                </div>
-                <button id="open-add-pill-btn" type="button" class="btn-primary"></button>
-              </div>
-              <div id="settings-pills-list" class="grid-2"></div>
-            </div>
-
-            <div class="card-surface stack-md">
-              <div>
-                <h3 class="h-card">Show or Hide Optional Features</h3>
-                <p class="text-xs text-muted" style="margin:2px 0 0;">Turn off any module you don't use to keep Mizan minimal.</p>
-              </div>
-              <div id="feature-toggles-list"></div>
-            </div>
-          </div>
-
-          <div id="set-tab-backup" class="hidden stack-lg">
-            <!-- App Lock: PIN & Biometrics -->
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <div>
-                  <h3 class="h-card flex-row"><span id="security-shield-icon"></span> App Lock: PIN &amp; Biometrics (iOS, Android &amp; Web)</h3>
-                  <p id="security-status-sub" class="text-xs text-muted" style="margin:2px 0 0;">Protect your finances with a 4–6 digit PIN and FaceID / TouchID / Fingerprint.</p>
-                </div>
-                <button id="lock-now-btn" type="button" class="btn-secondary hidden">Lock Now</button>
-              </div>
-              <div class="grid-3">
-                <button id="setup-pin-btn" type="button" class="btn-primary"></button>
-                <button id="toggle-bio-btn" type="button" class="btn-secondary"></button>
-                <button id="remove-pin-btn" type="button" class="btn-danger-soft hidden">Disable App Lock</button>
-              </div>
-              <div id="auto-lock-row" class="flex-between divider-top hidden" style="margin-top:4px; padding-top:12px;">
-                <div><div class="text-xs fw-bold">Auto-Lock Timing</div><div class="text-xxs text-muted">Protect automatically when leaving or idle</div></div>
-                <select id="auto-lock-select" aria-label="Auto-lock timing" style="width:auto; min-width:155px; padding:7px 10px; font-size:12px;">
-                  <option value="hide">When Leaving App</option>
-                  <option value="1m">After 1 Min Idle</option>
-                  <option value="5m">After 5 Min Idle</option>
-                  <option value="off">Manual Lock Only</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Cloud & Offline Backups -->
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <h3 class="h-card flex-row"><span id="backup-drive-icon"></span> Backup Vault</h3>
-                <div id="backup-plat-tabs" class="segmented" style="padding:3px;">
-                  <button data-plat="all" type="button" class="seg-btn active" style="padding:4px 9px; min-height:26px; font-size:11px;">All</button>
-                  <button data-plat="web" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">Web</button>
-                  <button data-plat="ios" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">iOS</button>
-                  <button data-plat="android" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">Android</button>
-                </div>
-              </div>
-              <input id="backup-passphrase" type="password" placeholder="Optional passphrase for AES-256 encryption across all backups" />
-              <div id="backup-card-ios" class="card-elevated stack-sm" style="padding:14px;">
+            <!-- DRILL-DOWN: BILLS & SUBS -->
+            <div id="acc-sub-bills" data-spane="bills" class="hidden stack-md">
+              <div class="card-surface stack-md">
                 <div class="flex-between">
-                  <div><div class="text-xs fw-bold flex-row"><span id="icloud-icon"></span> iCloud Backup (iPhone &amp; iPad)</div><div id="icloud-sync-sub" class="text-xxs text-muted">Auto-saves silently to app iCloud backup folder (zero popups)</div></div>
-                  <span class="tag-chip tag-accent" style="font-size:10px;">iOS</span>
+                  <div>
+                    <h3 class="h-card">Recurring Bills &amp; Monthly Subscriptions</h3>
+                    <p id="bills-total-sub" class="text-xs text-muted" style="margin:3px 0 0;"></p>
+                  </div>
+                  <div class="flex-row" style="flex-wrap:wrap;">
+                    <button id="reset-cycle-bills-btn" type="button" class="btn-secondary">New Cycle Reset</button>
+                    <button id="export-ics-btn" type="button" class="btn-secondary"></button>
+                    <button id="open-add-bill-btn" type="button" class="btn-primary"></button>
+                  </div>
                 </div>
-                <div class="grid-2">
-                  <button id="icloud-backup-btn" type="button" class="btn-primary">Back Up to iCloud</button>
-                  <label class="btn-secondary" style="cursor:pointer;">Restore iCloud Backup<input id="icloud-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
-                </div>
+                <div id="bills-list"></div>
               </div>
-              <div id="backup-card-android" class="card-elevated stack-sm" style="padding:14px;">
-                <div class="flex-between">
-                  <div><div class="text-xs fw-bold flex-row"><span id="gdrive-icon"></span> Google Drive Backup (Android)</div><div id="gdrive-sync-sub" class="text-xxs text-muted">Save or restore encrypted .mizan file in Google Drive</div></div>
-                  <span class="tag-chip tag-gold" style="font-size:10px;">Android</span>
-                </div>
-                <div class="grid-2">
-                  <button id="gdrive-backup-btn" type="button" class="btn-primary">Back Up to Google</button>
-                  <label class="btn-secondary" style="cursor:pointer;">Restore Google Backup<input id="gdrive-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
-                </div>
+            </div>
+
+            <!-- DRILL-DOWN: SAVINGS GOALS -->
+            <div id="acc-sub-goals" data-spane="goals" class="hidden stack-md">
+              <div class="flex-between">
+                <span class="text-xs text-muted">Account-linked targets synced with your cash balances.</span>
+                <button id="open-add-goal-btn" type="button" class="btn-primary"></button>
               </div>
-              <div class="card-elevated stack-sm" style="padding:14px;">
+              <div id="goals-grid" class="grid-2"></div>
+            </div>
+
+            <!-- DRILL-DOWN: DEBTS & LOANS -->
+            <div id="acc-sub-loans" data-spane="loans" class="hidden stack-md">
+              <div class="grid-3">
+                <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total Owed to Me (Given)</div><div id="loans-total-given" class="sensitive tabular text-accent fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
+                <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total I Owe (Borrowed)</div><div id="loans-total-borrowed" class="sensitive tabular text-rose fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
+                <div class="card-surface"><div class="text-xxs text-muted fw-bold">Net Loan Position</div><div id="loans-net-pos" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
+              </div>
+              <div class="flex-between">
+                <span class="text-xs text-muted">Every loan &amp; repayment automatically updates your chosen account.</span>
+                <button id="open-add-loan-btn" type="button" class="btn-primary"></button>
+              </div>
+              <div id="loans-list" class="grid-2"></div>
+            </div>
+
+            <!-- DRILL-DOWN: CATEGORIES & BUDGETS -->
+            <div data-spane="categories" class="hidden stack-md">
+              <div class="card-surface stack-md">
                 <div class="flex-between">
-                  <div><div class="text-xs fw-bold">Offline Encrypted File (.mizan / .json)</div><div class="text-xxs text-muted">Portable backup file or paste JSON directly</div></div>
-                  <span class="tag-chip" style="font-size:10px;">Manual File</span>
+                  <h3 class="h-card">Categories &amp; Monthly Budgets</h3>
+                  <button id="open-add-cat-btn" type="button" class="btn-primary"></button>
+                </div>
+                <div id="settings-cats-list" class="grid-2"></div>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: 1-TAP SHORTCUTS -->
+            <div data-spane="shortcuts" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <div>
+                    <h3 class="h-card">1-Tap Smart Shortcuts</h3>
+                    <p class="text-xs text-muted" style="margin:2px 0 0;">Customize your instant-log pills on the Pulse home screen.</p>
+                  </div>
+                  <button id="open-add-pill-btn" type="button" class="btn-primary"></button>
+                </div>
+                <div id="settings-pills-list" class="grid-2"></div>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: SALARY & PAYDAY CYCLE -->
+            <div data-spane="salary" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <div>
+                    <h3 class="h-card">Monthly Salary &amp; Payday Cycle</h3>
+                    <p class="text-xs text-muted" style="margin:2px 0 0;">Auto-clamps short months &amp; shifts weekend paydays early.</p>
+                  </div>
+                  <button id="open-log-salary-settings" type="button" class="btn-primary">+ Log Salary on Date</button>
+                </div>
+                <form id="salary-settings-form" class="grid-4">
+                  <div><label class="field-label">Default Salary (<span class="base-code-label">QAR</span>)</label><input id="set-salary-amount" type="number" step="any" min="0" class="tabular fw-bold" required /></div>
+                  <div><label class="field-label">Deposit Account</label><select id="set-salary-account"></select></div>
+                  <div><label class="field-label">Payday Day (1–31)</label><input id="set-payday-day" type="number" min="1" max="31" class="tabular" required /></div>
+                  <div><label class="field-label">Weekend Shift Rule</label><select id="set-weekend-rule"><option value="Fri/Sat → Thu">Fri/Sat → Pay Early Thu</option><option value="Sat/Sun → Fri">Sat/Sun → Pay Early Fri</option><option value="Exact Date">Keep Exact Date</option></select></div>
+                  <div style="grid-column:1 / -1;"><button type="submit" class="btn-secondary">Save Default Payday Settings</button></div>
+                </form>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: CURRENCIES, LANGUAGE & REMITTANCE -->
+            <div data-spane="currency" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div>
+                  <h3 class="h-card">Currency, Language &amp; Remittance Wallets</h3>
+                  <p class="text-xs text-muted" style="margin:2px 0 0;">Choose from 6 GCC base currencies and 32 remittance countries. Need more than one remittance wallet? Add extra foreign wallets anytime from Wallets → + Add Account.</p>
                 </div>
                 <div class="grid-3">
-                  <button id="download-offline-backup" type="button" class="btn-secondary">Download File</button>
-                  <label class="btn-secondary" style="cursor:pointer;">Upload File<input id="restore-offline-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
-                  <button id="open-paste-backup-btn" type="button" class="btn-secondary">Paste JSON</button>
+                  <div>
+                    <label class="field-label">GCC Base Currency</label>
+                    <select id="set-gcc-currency">
+                      <option value="QAR">🇶🇦 Qatar (QAR — 2 dec)</option>
+                      <option value="AED">🇦🇪 UAE (AED — 2 dec)</option>
+                      <option value="SAR">🇸🇦 Saudi Arabia (SAR — 2 dec)</option>
+                      <option value="KWD">🇰🇼 Kuwait (KWD — 3 dec)</option>
+                      <option value="OMR">🇴🇲 Oman (OMR — 3 dec)</option>
+                      <option value="BHD">🇧🇭 Bahrain (BHD — 3 dec)</option>
+                    </select>
+                  </div>
+                  <div id="settings-home-curr-wrap">
+                    <label class="field-label">Primary Home Remittance Wallet</label>
+                    <select id="remit-select-settings"></select>
+                  </div>
+                  <div>
+                    <label class="field-label">App Language</label>
+                    <select id="lang-select">
+                      <option value="en">English (LTR)</option>
+                      <option value="ar">العربية (RTL)</option>
+                      <option value="ur">اردو (RTL)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-3 divider-top">
+                  <div><label class="field-label">Home Rate: 1 <span class="base-code-label">QAR</span> = <span id="fx-home-code-lbl">PKR</span></label><input id="set-custom-remit-rate" type="number" step="any" min="0.001" class="tabular" /></div>
+                  <div><label class="field-label">24K Gold (<span class="base-code-label">QAR</span> / gram)</label><input id="set-gold-rate" type="number" step="any" min="1" class="tabular" /></div>
+                  <div><label class="field-label">Silver (<span class="base-code-label">QAR</span> / gram)</label><input id="set-silver-rate" type="number" step="any" min="0.01" class="tabular" /></div>
+                </div>
+                <div class="flex-between">
+                  <div class="flex-row" style="flex-wrap:wrap;">
+                    <button id="save-rates-btn" type="button" class="btn-secondary">Apply Custom FX &amp; Metal Rates</button>
+                    <button id="refresh-all-markets-btn" type="button" class="btn-primary">Refresh Live FX &amp; Markets</button>
+                  </div>
+                  <span id="fx-live-status" class="text-xxs text-muted"></span>
                 </div>
               </div>
             </div>
 
-            <div class="card-surface stack-md">
-              <div class="flex-between">
-                <h3 class="h-card">Bank Statement CSV Import</h3>
-                <button id="fill-sample-csv" type="button" class="text-xs fw-bold text-accent">Load Sample CSV</button>
+            <!-- DRILL-DOWN: APPEARANCE & BRAND -->
+            <div data-spane="appearance" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <h3 class="h-card">Brand, Theme &amp; Layout Density</h3>
+                  <button id="settings-design-btn" type="button" class="btn-secondary" style="font-size:12.5px;">Design System</button>
+                </div>
+                <div class="grid-3">
+                  <div><label class="field-label">Workspace Title</label><input id="set-brand-name" type="text" placeholder="Mizan Wealth" /></div>
+                  <div>
+                    <label class="field-label">Accent Theme</label>
+                    <select id="set-accent-select">
+                      <option value="emerald">Emerald (Signature)</option>
+                      <option value="ocean">Ocean Blue</option>
+                      <option value="gold">Desert Gold</option>
+                      <option value="violet">Royal Violet</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label">Layout Density</label>
+                    <select id="set-density-select">
+                      <option value="comfortable">Comfortable</option>
+                      <option value="compact">Compact</option>
+                    </select>
+                  </div>
+                </div>
               </div>
-              <textarea id="csv-import-text" rows="3" placeholder="Description,Amount,Category&#10;Lulu Hypermarket,185.50,Grocery"></textarea>
-              <button id="run-csv-import-btn" type="button" class="btn-primary">Import Into Salary Account</button>
             </div>
 
-            <div class="card-surface flex-between">
-              <div>
-                <h3 class="h-card">Workspace Data Controls</h3>
-                <p class="text-xs text-muted" style="margin:2px 0 0;">Start completely clean or reload sample GCC expat data.</p>
+            <!-- DRILL-DOWN: SHOW/HIDE MODULES -->
+            <div data-spane="modules" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div>
+                  <h3 class="h-card">Show or Hide Optional Features</h3>
+                  <p class="text-xs text-muted" style="margin:2px 0 0;">Turn off any module you don't use to keep Mizan minimal.</p>
+                </div>
+                <div id="feature-toggles-list"></div>
               </div>
-              <div class="flex-row">
-                <button id="start-fresh-btn" type="button" class="btn-danger-soft">Clear & Start Fresh</button>
-                <button id="reset-demo-btn" type="button" class="btn-secondary">Reset Sample Data</button>
+            </div>
+
+            <!-- DRILL-DOWN: APP LOCK -->
+            <div data-spane="lock" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <div>
+                    <h3 class="h-card flex-row"><span id="security-shield-icon"></span> App Lock: PIN &amp; Biometrics (iOS, Android &amp; Web)</h3>
+                    <p id="security-status-sub" class="text-xs text-muted" style="margin:2px 0 0;">Protect your finances with a 4–6 digit PIN and FaceID / TouchID / Fingerprint.</p>
+                  </div>
+                  <button id="lock-now-btn" type="button" class="btn-secondary hidden">Lock Now</button>
+                </div>
+                <div class="grid-3">
+                  <button id="setup-pin-btn" type="button" class="btn-primary"></button>
+                  <button id="toggle-bio-btn" type="button" class="btn-secondary"></button>
+                  <button id="remove-pin-btn" type="button" class="btn-danger-soft hidden">Disable App Lock</button>
+                </div>
+                <div id="auto-lock-row" class="flex-between divider-top hidden" style="margin-top:4px; padding-top:12px;">
+                  <div><div class="text-xs fw-bold">Auto-Lock Timing</div><div class="text-xxs text-muted">Protect automatically when leaving or idle</div></div>
+                  <select id="auto-lock-select" aria-label="Auto-lock timing" style="width:auto; min-width:155px; padding:7px 10px; font-size:12px;">
+                    <option value="hide">When Leaving App</option>
+                    <option value="1m">After 1 Min Idle</option>
+                    <option value="5m">After 5 Min Idle</option>
+                    <option value="off">Manual Lock Only</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: BACKUP VAULT -->
+            <div data-spane="backup" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <h3 class="h-card flex-row"><span id="backup-drive-icon"></span> Backup Vault</h3>
+                  <div id="backup-plat-tabs" class="segmented-pill">
+                    <button data-plat="all" type="button" class="seg-btn active" style="padding:4px 9px; min-height:26px; font-size:11px;">All</button>
+                    <button data-plat="web" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">Web</button>
+                    <button data-plat="ios" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">iOS</button>
+                    <button data-plat="android" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">Android</button>
+                  </div>
+                </div>
+                <input id="backup-passphrase" type="password" placeholder="Optional passphrase for AES-256 encryption across all backups" />
+                <div id="backup-card-ios" class="card-elevated stack-sm" style="padding:14px;">
+                  <div class="flex-between">
+                    <div><div class="text-xs fw-bold flex-row"><span id="icloud-icon"></span> iCloud Backup (iPhone &amp; iPad)</div><div id="icloud-sync-sub" class="text-xxs text-muted">Auto-saves silently to app iCloud backup folder (zero popups)</div></div>
+                    <span class="tag-chip tag-accent" style="font-size:10px;">iOS</span>
+                  </div>
+                  <div class="grid-2">
+                    <button id="icloud-backup-btn" type="button" class="btn-primary">Back Up to iCloud</button>
+                    <label class="btn-secondary" style="cursor:pointer;">Restore iCloud Backup<input id="icloud-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                  </div>
+                </div>
+                <div id="backup-card-android" class="card-elevated stack-sm" style="padding:14px;">
+                  <div class="flex-between">
+                    <div><div class="text-xs fw-bold flex-row"><span id="gdrive-icon"></span> Google Drive Backup (Android)</div><div id="gdrive-sync-sub" class="text-xxs text-muted">Save or restore encrypted .mizan file in Google Drive</div></div>
+                    <span class="tag-chip tag-gold" style="font-size:10px;">Android</span>
+                  </div>
+                  <div class="grid-2">
+                    <button id="gdrive-backup-btn" type="button" class="btn-primary">Back Up to Google</button>
+                    <label class="btn-secondary" style="cursor:pointer;">Restore Google Backup<input id="gdrive-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                  </div>
+                </div>
+                <div class="card-elevated stack-sm" style="padding:14px;">
+                  <div class="flex-between">
+                    <div><div class="text-xs fw-bold">Offline Encrypted File (.mizan / .json)</div><div class="text-xxs text-muted">Portable backup file or paste JSON directly</div></div>
+                    <span class="tag-chip" style="font-size:10px;">Manual File</span>
+                  </div>
+                  <div class="grid-3">
+                    <button id="download-offline-backup" type="button" class="btn-secondary">Download File</button>
+                    <label class="btn-secondary" style="cursor:pointer;">Upload File<input id="restore-offline-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                    <button id="open-paste-backup-btn" type="button" class="btn-secondary">Paste JSON</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: CSV IMPORT (Single Unified Home) -->
+            <div data-spane="csv" class="hidden stack-md">
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <div>
+                    <h3 class="h-card">Upload Bank Statement (.CSV)</h3>
+                    <p class="text-xxs text-muted" style="margin:2px 0 0;">100% on-device. Review detected transactions before importing.</p>
+                  </div>
+                  <label for="csv-file-input" class="btn-primary" style="padding:7px 14px; font-size:12.5px; cursor:pointer;">Choose CSV File</label>
+                  <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" />
+                </div>
+                <div id="csv-import-preview" class="hidden stack-sm" style="max-height:220px; overflow-y:auto;"></div>
+                <div id="csv-import-actions" class="hidden flex-between" style="gap:8px;">
+                  <select id="csv-import-account" style="flex:1;"></select>
+                  <button id="csv-import-confirm-btn" type="button" class="btn-primary" style="padding:8px 14px; font-size:12.5px;">Import Selected</button>
+                </div>
+              </div>
+              <div class="card-surface stack-md">
+                <div class="flex-between">
+                  <h3 class="h-card">Or Paste CSV Lines</h3>
+                  <button id="fill-sample-csv" type="button" class="text-xs fw-bold text-accent">Load Sample CSV</button>
+                </div>
+                <textarea id="csv-import-text" rows="3" placeholder="Description,Amount,Category&#10;Lulu Hypermarket,185.50,Grocery"></textarea>
+                <button id="run-csv-import-btn" type="button" class="btn-secondary">Import Pasted Lines</button>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: WORKSPACE DATA -->
+            <div data-spane="data" class="hidden stack-md">
+              <div class="card-surface flex-between" style="flex-wrap:wrap; gap:10px;">
+                <div>
+                  <h3 class="h-card">Workspace Data Controls</h3>
+                  <p class="text-xs text-muted" style="margin:2px 0 0;">Start completely clean or reload sample GCC expat data.</p>
+                </div>
+                <div class="flex-row">
+                  <button id="start-fresh-btn" type="button" class="btn-danger-soft">Clear &amp; Start Fresh</button>
+                  <button id="reset-demo-btn" type="button" class="btn-secondary">Reset Sample Data</button>
+                </div>
               </div>
             </div>
           </div>
@@ -727,65 +1072,57 @@
     <button data-nav="settings" type="button" class="mobile-nav-btn" id="mnav-settings"></button>
   </nav>
 
-  <!-- COMMAND PALETTE & NATIVE KEYPAD 2-TAP ENTRY SHEET -->
+  <!-- SIMPLIFIED 2-TAP LOG & BANK SMS SHEET -->
   <div id="quick-add-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="sheet-panel">
       <div class="sheet-head" style="padding:10px 16px;">
-        <div class="segmented" style="padding:3px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); flex:1; max-width:290px;">
-          <button id="mode-nlp-btn" type="button" class="seg-btn active" style="padding:5px 8px; font-size:11.5px;">2-Tap Log</button>
-          <button id="mode-sms-btn" type="button" class="seg-btn" style="padding:5px 8px; font-size:11.5px;">Bank SMS</button>
-          <button id="mode-cmd-btn" type="button" class="seg-btn" style="padding:5px 8px; font-size:11.5px;">Commands</button>
+        <div class="segmented-pill" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); flex:1; max-width:220px;">
+          <button id="mode-nlp-btn" type="button" class="seg-btn active" style="padding:5px 10px; font-size:12px;">Log Expense</button>
+          <button id="mode-sms-btn" type="button" class="seg-btn" style="padding:5px 10px; font-size:12px;">Bank SMS</button>
         </div>
-        <h2 id="sheet-title" class="hidden">2-Tap Smart Entry &amp; Commands</h2>
+        <h2 id="sheet-title" class="hidden">2-Tap Expense Entry</h2>
         <button id="close-quick-add" type="button" aria-label="Close" class="icon-btn" style="flex-shrink:0;"></button>
       </div>
       <div class="sheet-body stack-sm" style="padding:10px 14px calc(16px + env(safe-area-inset-bottom, 0px));">
         <form id="nlp-form" class="stack-sm">
-          <!-- Expense | Income Toggle -->
-          <div style="display:flex; justify-content:center;">
-            <div class="segmented" style="padding:3px; border-radius:999px;">
-              <button type="button" data-entry-kind="expense" id="kp-kind-exp" class="seg-btn active" style="border-radius:999px; padding:5px 18px;">Expense</button>
-              <button type="button" data-entry-kind="income" id="kp-kind-inc" class="seg-btn" style="border-radius:999px; padding:5px 18px;">Income</button>
-            </div>
-          </div>
-
-          <!-- Giant Calculator Amount Hero -->
-          <div class="kp-hero">
+          <!-- Clean Amount Hero -->
+          <div class="kp-hero" style="padding:10px 12px;">
             <div class="kp-amount-row">
-              <button type="button" id="kp-curr-btn" class="kp-curr-pill" title="Switch entry currency">QAR ▾</button>
+              <select id="kp-curr-select" class="kp-curr-pill" aria-label="Entry currency"></select>
               <div id="kp-amount-display" class="kp-amount-val tabular">0.00</div>
             </div>
-            <div id="kp-expr-display" class="text-xxs text-muted tabular" style="min-height:15px; margin-top:2px;">Tap category &amp; digits below</div>
+            <div id="kp-expr-display" class="text-xxs text-muted tabular" style="min-height:14px; margin-top:2px;"></div>
             <div id="nlp-preview-chips" class="flex-row" style="flex-wrap:wrap; justify-content:center; margin-top:2px;"></div>
           </div>
 
-          <!-- Category Icon-Circle Strip -->
+          <!-- Category Strip -->
           <div id="kp-cat-strip" class="kp-cat-strip" role="listbox" aria-label="Choose category"></div>
           <select id="nlp-category" class="hidden" aria-hidden="true"></select>
 
-          <!-- Compact Account & Date Row -->
-          <div class="kp-meta-row">
-            <select id="nlp-account" aria-label="Account"></select>
-            <input id="nlp-date" type="date" aria-label="Date" />
-          </div>
-
-          <!-- Optional Note / Smart Text + More Options Toggle -->
+          <!-- Single Compact Row: Account + Optional Note + Options Toggle -->
           <div class="flex-row" style="gap:6px;">
-            <input id="nlp-input" type="text" autocomplete="off" placeholder='Add note or "Coffee 18 QAR"...' style="padding:8px 12px; font-size:14px !important; min-height:38px;" />
-            <button id="kp-more-btn" type="button" class="btn-secondary" style="flex-shrink:0; min-height:38px; padding:6px 10px;">More ▾</button>
+            <select id="nlp-account" aria-label="Account" style="width:auto; max-width:132px; min-height:40px; padding:6px 8px; font-size:13px; flex-shrink:0;"></select>
+            <input id="nlp-input" type="text" autocomplete="off" enterkeyhint="done" placeholder="Note (optional)..." style="padding:8px 11px; font-size:16px; min-height:40px; flex:1;" />
+            <button id="kp-kb-done-btn" type="button" class="btn-primary hidden" style="flex-shrink:0; min-height:40px; padding:6px 12px; font-size:12px;">Done</button>
+            <button id="kp-more-btn" type="button" class="btn-secondary" title="Date, Split &amp; Receipt" style="flex-shrink:0; min-height:40px; padding:6px 11px; font-size:13px;">⋯</button>
           </div>
 
+          <!-- Progressive Disclosure: Date, Split, Receipt & Merchant Rule -->
           <div id="kp-more-panel" class="hidden stack-sm card-elevated" style="padding:10px;">
-            <div class="flex-between" style="gap:8px;">
-              <div class="flex-row" style="flex-wrap:wrap;">
-                <button id="toggle-split-btn" type="button" class="btn-secondary" style="min-height:32px; padding:4px 10px;"></button>
-                <label class="btn-secondary" style="cursor:pointer; min-height:32px; padding:4px 10px;"><span id="receipt-cam-icon"></span><span id="receipt-btn-label">Receipt</span><input id="receipt-file-input" type="file" accept="image/*" class="hidden" /></label>
+            <div class="grid-2" style="gap:8px; align-items:center;">
+              <div>
+                <label class="field-label" style="margin-bottom:3px;">Date</label>
+                <input id="nlp-date" type="date" aria-label="Date" style="padding:6px 10px; font-size:13px; min-height:36px;" />
               </div>
-              <label class="flex-row text-xxs text-muted" style="cursor:pointer; width:auto; white-space:normal;">
-                <input id="remember-merchant-chk" type="checkbox" checked style="width:16px; height:16px; flex-shrink:0; padding:0;" />
-                <span>Remember rule</span>
-              </label>
+              <div class="flex-row" style="gap:6px; justify-content:flex-end; padding-top:16px;">
+                <button id="toggle-split-btn" type="button" class="btn-secondary" style="min-height:34px; padding:4px 10px; font-size:12px;"></button>
+                <label class="btn-secondary" style="cursor:pointer; min-height:34px; padding:4px 10px; font-size:12px;"><span id="receipt-cam-icon"></span><span id="receipt-btn-label">Receipt</span><input id="receipt-file-input" type="file" accept="image/*" class="hidden" /></label>
+              </div>
             </div>
+            <label class="flex-row text-xxs text-muted" style="cursor:pointer; width:auto;">
+              <input id="remember-merchant-chk" type="checkbox" checked style="width:15px; height:15px; flex-shrink:0; padding:0;" />
+              <span>Remember category for this merchant</span>
+            </label>
             <div id="split-panel" class="hidden stack-xs" style="padding-top:4px;">
               <div class="text-xxs fw-bold text-muted">Split second portion:</div>
               <div class="grid-2">
@@ -795,7 +1132,7 @@
             </div>
           </div>
 
-          <!-- Native Built-In Calculator Keypad (Zero iOS Keyboard Glitches) -->
+          <!-- Built-In Calculator Keypad -->
           <div id="kp-pad" class="kp-grid" aria-label="Amount keypad">
             <button type="button" data-kp="1" class="kp-btn tabular">1</button>
             <button type="button" data-kp="2" class="kp-btn tabular">2</button>
@@ -818,14 +1155,15 @@
           <button id="nlp-submit-btn" type="submit" class="btn-primary" style="width:100%; min-height:46px; font-size:14.5px; border-radius:14px;"></button>
         </form>
 
+        <!-- Clean Bank SMS Tab (No Duplicate CSV) -->
         <div id="sms-panel" class="hidden stack-md">
           <div class="flex-between">
-            <span class="text-xs text-muted">Paste QNB, Dukhan, Al Rajhi, or ENBD SMS</span>
-            <button id="fill-sample-sms" type="button" class="text-xs fw-bold text-accent">Try Sample SMS</button>
+            <span class="text-xs text-muted">Paste GCC bank SMS (QNB, CBQ, QIB, Al Rajhi, SNB, ENBD, ADCB, NBK — EN/AR)</span>
+            <button id="fill-sample-sms" type="button" class="text-xs fw-bold text-accent">Try Sample</button>
           </div>
-          <textarea id="sms-textarea" rows="3" placeholder="QNB Alert: Purchase of QAR 142.50 at CARREFOUR DOHA..."></textarea>
+          <textarea id="sms-textarea" rows="4" placeholder="QNB Alert: Purchase of QAR 142.50 at CARREFOUR DOHA..."></textarea>
           <div id="sms-parse-result" class="text-xs"></div>
-          <button id="sms-log-btn" type="button" class="btn-primary" style="width:100%;">Parse & Log SMS</button>
+          <button id="sms-log-btn" type="button" class="btn-primary" style="width:100%; min-height:44px;">Parse &amp; Log SMS</button>
         </div>
 
         <div id="cmd-panel" class="hidden stack-sm">
@@ -920,6 +1258,119 @@
   </div>
 
   <div id="toast-root" class="toast-root"></div>
+
+
+  <!-- 3-STEP LUXURY WELCOME ONBOARDING MODAL -->
+  <div id="onboarding-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="ob-title">
+    <div class="sheet-panel" style="max-width:520px;">
+      <div class="sheet-head">
+        <div class="flex-row" style="gap:10px;">
+          <div class="brand-icon" style="width:32px; height:32px; font-size:15px;">M</div>
+          <div>
+            <h2 id="ob-title" class="h-card" style="font-size:16px;">Welcome to Mizan Wealth</h2>
+            <div id="ob-step-label" class="text-xxs text-muted">Step 1 of 3 • GCC Region & Language</div>
+          </div>
+        </div>
+        <button id="close-onboarding-btn" type="button" class="icon-btn" aria-label="Close onboarding"></button>
+      </div>
+      <div class="sheet-body stack-md">
+        <div class="ob-progress">
+          <span class="ob-dot active" data-ob-dot="1"></span>
+          <span class="ob-dot" data-ob-dot="2"></span>
+          <span class="ob-dot" data-ob-dot="3"></span>
+        </div>
+
+        <div id="ob-step-1" class="stack-md">
+          <p class="text-xs text-muted" style="margin:0;">Choose your primary GCC currency and preferred display language.</p>
+          <div class="grid-3" id="ob-curr-grid">
+            <button type="button" class="ob-choice-btn active" data-ob-curr="QAR">🇶🇦 QAR<span class="text-xxs text-muted">Qatar</span></button>
+            <button type="button" class="ob-choice-btn" data-ob-curr="AED">🇦🇪 AED<span class="text-xxs text-muted">UAE</span></button>
+            <button type="button" class="ob-choice-btn" data-ob-curr="SAR">🇸🇦 SAR<span class="text-xxs text-muted">Saudi</span></button>
+            <button type="button" class="ob-choice-btn" data-ob-curr="KWD">🇰🇼 KWD<span class="text-xxs text-muted">Kuwait</span></button>
+            <button type="button" class="ob-choice-btn" data-ob-curr="BHD">🇧🇭 BHD<span class="text-xxs text-muted">Bahrain</span></button>
+            <button type="button" class="ob-choice-btn" data-ob-curr="OMR">🇴🇲 OMR<span class="text-xxs text-muted">Oman</span></button>
+          </div>
+          <div>
+            <label class="field-label">App Language</label>
+            <select id="ob-lang-select">
+              <option value="en">English (LTR)</option>
+              <option value="ar">العربية — Arabic (RTL)</option>
+              <option value="ur">اردو — Urdu (RTL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="ob-step-2" class="hidden stack-md">
+          <p class="text-xs text-muted" style="margin:0;">Align your Safe-to-Spend budget to your real monthly payday and optional expat Home Wallet.</p>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Monthly Payday (Day 1–31)</label>
+              <input id="ob-payday-input" type="number" min="1" max="31" value="25" class="tabular" />
+            </div>
+            <div>
+              <label class="field-label">GCC Weekend Payday Rule</label>
+              <select id="ob-weekend-select">
+                <option value="Fri/Sat → Thu">Fri/Sat → Thursday</option>
+                <option value="Sat/Sun → Fri">Sat/Sun → Friday</option>
+                <option value="Exact Date">Exact Date (No Shift)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Expat Home Wallet Currency (Remittances)</label>
+            <select id="ob-remit-select">
+              <option value="PKR">🇵🇰 PKR — Pakistan</option>
+              <option value="INR">🇮🇳 INR — India</option>
+              <option value="EGP">🇪🇬 EGP — Egypt</option>
+              <option value="PHP">🇵🇭 PHP — Philippines</option>
+              <option value="BDT">🇧🇩 BDT — Bangladesh</option>
+              <option value="NONE">Hide Home Wallet (Local Only)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="ob-step-3" class="hidden stack-md">
+          <p class="text-xs text-muted" style="margin:0;">Pick the modules you want visible now (you can toggle any module later in Settings).</p>
+          <div class="grid-2" id="ob-modules-grid">
+            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Bills & Subs</span><input type="checkbox" data-ob-mod="bills" checked style="width:auto;" /></label>
+            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Savings Goals</span><input type="checkbox" data-ob-mod="goals" checked style="width:auto;" /></label>
+            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Investments</span><input type="checkbox" data-ob-mod="investments" checked style="width:auto;" /></label>
+            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Gold Vault</span><input type="checkbox" data-ob-mod="gold" checked style="width:auto;" /></label>
+            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">4-Madhhab Zakat</span><input type="checkbox" data-ob-mod="zakat" checked style="width:auto;" /></label>
+            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Household Mode</span><input type="checkbox" data-ob-mod="household" checked style="width:auto;" /></label>
+          </div>
+          <label class="flex-row text-xs" style="gap:8px; cursor:pointer;">
+            <input id="ob-start-empty" type="checkbox" style="width:auto;" />
+            <span>Start completely fresh with zero sample entries</span>
+          </label>
+        </div>
+
+        <div class="flex-between" style="padding-top:6px;">
+          <button id="ob-back-btn" type="button" class="btn-secondary hidden">Back</button>
+          <div style="flex:1;"></div>
+          <button id="ob-next-btn" type="button" class="btn-primary">Continue →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINTABLE MONTHLY WEALTH & ZAKAT PDF REPORT MODAL -->
+  <div id="report-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="sheet-panel" style="max-width:680px;">
+      <div class="sheet-head no-print">
+        <h2 id="report-modal-title" class="h-card" style="font-size:16px;">Monthly Wealth & Zakat Report</h2>
+        <div class="flex-row" style="gap:8px;">
+          <button id="download-report-pdf-btn" type="button" class="btn-primary" style="padding:7px 14px; font-size:12.5px;">Download PDF</button>
+          <button id="print-report-btn" type="button" class="btn-secondary" style="padding:7px 12px; font-size:12.5px;">Print</button>
+          <button id="close-report-modal" type="button" class="icon-btn" aria-label="Close report"></button>
+        </div>
+      </div>
+      <div id="report-print-body" class="sheet-body stack-md"></div>
+    </div>
+  </div>
+
+  <!-- CELEBRATION CONFETTI CANVAS -->
+  <canvas id="mizan-confetti-canvas" aria-hidden="true"></canvas>
 
   <script src="stocks-data.js"></script>
   <script src="native-bridge.js"></script>

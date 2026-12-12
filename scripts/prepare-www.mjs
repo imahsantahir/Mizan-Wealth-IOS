@@ -12,7 +12,9 @@ const runtimeFiles = [
   'app.js',
   'manifest.json',
   'sw.js',
-  '_headers'
+  '_headers',
+  'icon-192.png',
+  'icon-512.png'
 ];
 
 if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true });

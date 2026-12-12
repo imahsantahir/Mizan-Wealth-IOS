@@ -1,5 +1,6 @@
 /* Mizan Wealth Service Worker — Network-First App Shell with Offline Cache */
 const CACHE_NAME = 'mizan-wealth-v69';
+const FONT_CACHE = 'mizan-fonts-v1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,7 +9,9 @@ const APP_SHELL = [
   './native-bridge.js',
   './core.js',
   './app.js',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -21,7 +24,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== FONT_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -31,6 +34,23 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // Cache-first for Google Fonts (Inter + Noto Sans Arabic) so offline typography stays crisp
+  if (url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com') {
+    event.respondWith(
+      caches.open(FONT_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+            return res;
+          }).catch(() => new Response('', { status: 503, statusText: 'Offline' }));
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
@@ -42,6 +62,12 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return new Response('Offline', { status: 503, statusText: 'Offline' });
+        })
+      )
   );
 });

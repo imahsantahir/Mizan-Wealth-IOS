@@ -52,7 +52,7 @@
       lang: 'en',
       activeView: 'pulse',
       accSub: 'wallets',
-      wealthSub: 'portfolio',
+      wealthSub: 'assets',
       setTab: 'general',
       periodMode: 'cycle',
       cycleOffset: 0,
@@ -95,6 +95,12 @@
         { id: 'c4', name: 'Rent & Housing', icon: '🏠', color: '#818CF8', budgetMinor: C.scaleMinorFromQar(4500, code) },
         { id: 'c5', name: 'Family & Kids', icon: '👨‍👩‍👧‍👦', color: '#F472B6', budgetMinor: C.scaleMinorFromQar(1800, code) },
         { id: 'c6', name: 'Subscriptions', icon: '📺', color: '#A78BFA', budgetMinor: C.scaleMinorFromQar(450, code) },
+        { id: 'c10', name: 'Utilities', icon: '⚡', color: '#FBBF24', budgetMinor: C.scaleMinorFromQar(450, code) },
+        { id: 'c11', name: 'Telecom', icon: '📱', color: '#60A5FA', budgetMinor: C.scaleMinorFromQar(300, code) },
+        { id: 'c12', name: 'School & Tuition', icon: '🎓', color: '#C084FC', budgetMinor: C.scaleMinorFromQar(2000, code) },
+        { id: 'c13', name: 'Domestic Help', icon: '🏡', color: '#FB7185', budgetMinor: C.scaleMinorFromQar(1800, code) },
+        { id: 'c14', name: 'Remittances', icon: '🌍', color: '#2DD4BF', budgetMinor: C.scaleMinorFromQar(2500, code) },
+        { id: 'c15', name: 'Zakat & Charity', icon: '🕌', color: '#34D399', budgetMinor: C.scaleMinorFromQar(500, code) },
         { id: 'c7', name: 'Income', icon: '💰', color: '#34D399', budgetMinor: 0, isSystem: true },
         { id: 'c8', name: 'Savings', icon: '🏦', color: '#10B981', budgetMinor: 0, isSystem: true },
         { id: 'c9', name: 'Investments', icon: '📈', color: '#38BDF8', budgetMinor: 0, isSystem: true }
@@ -125,6 +131,7 @@
         { id: 'h1', symbol: 'VWRA.L', yahoo: 'VWRA.L', name: 'Vanguard FTSE All-World UCITS ETF', exchange: 'LSE (London)', assetClass: 'ETF', currency: 'USD', shares: 132, buyPrice: 123.5, currentPrice: 133.6 },
         { id: 'h2', symbol: 'QNBK.QA', yahoo: 'QNBK.QA', name: 'Qatar National Bank (QNB)', exchange: 'QSE (Qatar)', assetClass: 'STOCK', currency: 'QAR', shares: 880, buyPrice: 16.15, currentPrice: 16.82 }
       ],
+      otherAssets: [],
       goldLots: emptyMode ? [] : [
         { id: 'gd1', label: '24K Swiss Gold Bar (Cert #8841)', karat: 24, grams: 20, usage: 'investment', investedMinor: C.scaleMinorFromQar(7400, code) },
         { id: 'gd2', label: '22K Family Necklace Set', karat: 22, grams: 38, usage: 'jewelry', investedMinor: C.scaleMinorFromQar(12200, code) }
@@ -434,7 +441,7 @@
       ...defaults,
       ...parsed,
       modules: { ...defaults.modules, ...(parsed.modules || {}) },
-      widgets: widgetsList.length ? widgetsList : defaults.widgets,
+      widgets: widgetsList,
       merchantRules: parsed.merchantRules && typeof parsed.merchantRules === 'object' ? parsed.merchantRules : {},
       accounts: parsed.accounts && Object.keys(parsed.accounts).length ? parsed.accounts : defaults.accounts,
       categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
@@ -490,8 +497,9 @@
   let toastTimer = null;
   let activeEditSave = null;
   let wealthSliceHitboxes = [];
-  let pulseMiddleTab = 'summary';
+  let pulseMiddleTab = null;
   let showAllActivity = false;
+  let txPageLimit = 50;
   let activeCatFilter = '';
   let nativeAutoSaveTimer = null;
   function scheduleNativeAutoBackup() {
@@ -518,11 +526,17 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastDeleted: null, pendingReceiptDataUrl: null }));
     } catch (_) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          ...state, lastDeleted: null, pendingReceiptDataUrl: null,
-          transactions: state.transactions.map((t) => ({ ...t, receiptUrl: null }))
-        }));
-      } catch (__) {}
+        state.transactions.forEach((t) => {
+          if (t.receiptUrl) {
+            C.ReceiptDB.put(t.id, t.receiptUrl);
+            t.hasReceipt = true;
+            t.receiptUrl = null;
+          }
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastDeleted: null, pendingReceiptDataUrl: null }));
+      } catch (__) {
+        if (typeof showToast === 'function') showToast('Device storage is nearly full — please export a .mizan backup.', false);
+      }
     }
     scheduleNativeAutoBackup();
   }
@@ -695,10 +709,18 @@
   }
 
   function logTransaction({ label, amountMinor, category, account, type = 'expense', dateISO = C.todayISO(), splitNote = '', receiptUrl = null, skipAccountAdjust = false, fromAccount = null, toAccount = null }) {
+    const txId = 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const hasReceipt = Boolean(receiptUrl);
     const tx = {
-      id: 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-      label, category, account, type, amountMinor: Math.max(0, Math.round(amountMinor)), dateISO, owner: 'me', splitNote, receiptUrl
+      id: txId,
+      label, category, account, type, amountMinor: Math.max(0, Math.round(amountMinor)), dateISO, owner: 'me', splitNote,
+      hasReceipt, receiptUrl: null
     };
+    if (receiptUrl) {
+      C.ReceiptDB.put(txId, receiptUrl).then((ok) => {
+        if (!ok) { tx.receiptUrl = receiptUrl; persistState(); }
+      });
+    }
     if (fromAccount && toAccount) { tx.fromAccount = fromAccount; tx.toAccount = toAccount; }
     state.transactions.unshift(tx);
     if (!skipAccountAdjust) applyTxToAccount(tx, 1);
@@ -1011,18 +1033,24 @@
 
   function openAddAccountSheet() {
     const c = state.currency;
-    openEditModal('Add Custom Account', `
-      <div><label class="field-label">Account Name</label><input name="name" placeholder="e.g. Rayan Savings / Cash Wallet" required /></div>
+    const remitOpts = Object.values(C.REMITTANCE_WALLETS).map((r) => `<option value="${r.code}">${r.flag} ${r.code} — ${r.country}</option>`).join('');
+    openEditModal('Add Wallet or Remittance Account', `
+      <div><label class="field-label">Wallet Name</label><input name="name" placeholder="e.g. UK Savings / India NRE / Cash Wallet" required /></div>
       <div class="grid-2">
-        <div><label class="field-label">Account Type</label><select name="type">
+        <div><label class="field-label">Wallet Type</label><select id="add-acc-type-sel" name="type">
           <option value="debit">Bank / Debit</option><option value="savings">Savings Vault</option>
+          <option value="remit">Remittance / Foreign Wallet</option>
           <option value="credit_card">Credit Card</option><option value="brokerage">Investment Cash</option>
         </select></div>
         <div><label class="field-label">Card Color</label><select name="style">
           <option value="wallet-salary">Emerald</option><option value="wallet-savings">Obsidian Slate</option>
-          <option value="wallet-cc">Royal Purple</option><option value="wallet-remit">Amber Gold</option>
+          <option value="wallet-remit">Amber Gold</option><option value="wallet-cc">Royal Purple</option>
           <option value="wallet-brokerage">Deep Ocean</option><option value="wallet-rose">Ruby Rose</option>
         </select></div>
+      </div>
+      <div id="add-acc-remit-row" class="hidden">
+        <label class="field-label">Remittance / Foreign Currency (32 Countries)</label>
+        <select name="remitCurrency">${remitOpts}</select>
       </div>
       <div class="grid-2">
         <div><label class="field-label">Opening Balance (${c})</label><input name="balance" type="number" step="any" value="0" class="tabular" required /></div>
@@ -1031,15 +1059,23 @@
     `, (fd) => {
       const id = 'acc_' + Date.now();
       const type = fd.get('type') || 'debit';
+      const remitCurr = type === 'remit' ? (fd.get('remitCurrency') || 'USD') : '';
+      const rMeta = remitCurr ? C.REMITTANCE_WALLETS[remitCurr] : null;
       state.accounts[id] = {
-        id, name: (fd.get('name') || '').trim() || 'Custom Account', type,
+        id, name: (fd.get('name') || '').trim() || (rMeta ? rMeta.label : 'Custom Account'), type,
+        remitCurrency: remitCurr || undefined,
         balanceMinor: C.toMinor(parseFloat(fd.get('balance')) || 0, c),
         limitMinor: type === 'credit_card' ? C.scaleMinorFromQar(15000, c) : undefined,
         accountNumber: (fd.get('accountNumber') || '').trim(),
-        style: fd.get('style') || 'wallet-savings', isDefault: false
+        style: type === 'remit' ? (fd.get('style') || 'wallet-remit') : (fd.get('style') || 'wallet-savings'), isDefault: false
       };
-      showToast(`Created account "${state.accounts[id].name}"`, false);
-    }, 'Create Account');
+      showToast(`Created wallet "${state.accounts[id].name}"`, false);
+    }, 'Create Wallet');
+    const tSel = document.getElementById('add-acc-type-sel');
+    const rRow = document.getElementById('add-acc-remit-row');
+    if (tSel && rRow) {
+      tSel.addEventListener('change', () => rRow.classList.toggle('hidden', tSel.value !== 'remit'));
+    }
   }
 
   function openAddBillSheet(existing = null) {
@@ -1187,6 +1223,7 @@
         <button type="button" data-shc="FUND" class="seg-btn">Funds</button>
         <button type="button" data-shc="CRYPTO" class="seg-btn">Crypto</button>
         <button type="button" data-shc="SUKUK_REIT" class="seg-btn">Sukuk/REIT</button>
+        <label class="flex-row text-xs fw-bold" style="margin-inline-start:auto; cursor:pointer; gap:5px;"><input id="sh-shariah-only" type="checkbox" style="width:auto;" /> <span class="text-accent">Shariah Only</span></label>
       </div>
       <div style="position:relative;">
         <label class="field-label">Symbol or Company Name (PSX, GCC, Global, Mutual Funds, ETFs)</label>
@@ -1233,7 +1270,7 @@
       sugUl.innerHTML = (searching ? '<li class="text-xxs text-accent" style="padding:5px 9px;">Searching live global markets & mutual funds...</li>' : '') +
         list.map((x, idx) => `<li data-sug-idx="${idx}" class="sh-sug-row flex-between" style="padding:7px 9px; border-radius:8px; cursor:pointer;">
           <div style="min-width:0; flex:1;"><div class="text-xs fw-bold truncate">${escapeHtml(x.s)} <span class="text-muted" style="font-weight:500;">• ${escapeHtml(x.e)}</span></div><div class="text-xxs text-muted truncate">${escapeHtml(x.n)}</div></div>
-          <span class="tag-chip tag-accent" style="font-size:10px; flex-shrink:0;">${x.c}</span>
+          <div class="flex-row" style="gap:4px; flex-shrink:0;">${x.shariah ? '<span class="tag-chip tag-accent" style="font-size:9.5px; padding:1px 6px;">Shariah</span>' : ''}<span class="tag-chip" style="font-size:10px;">${x.c}</span></div>
         </li>`).join('');
       sugUl.querySelectorAll('.sh-sug-row').forEach((li) => li.addEventListener('click', async () => {
         const hit = list[Number(li.dataset.sugIdx)];
@@ -1316,7 +1353,7 @@
 
   function openPayZakatSheet() {
     const c = state.currency;
-    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor);
+    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor);
     openEditModal('Log Zakat Payment', `
       <div class="text-xs text-muted">Remaining Zakat Due: <strong class="text-accent tabular">${C.formatMoney(z.remainingDue, c)}</strong></div>
       <div><label class="field-label">Recipient / Charity</label><input name="note" placeholder="e.g. Qatar Charity" required /></div>
@@ -1517,6 +1554,15 @@
       }
     }
 
+    if (Array.isArray(state.otherAssets) && state.otherAssets.length) {
+      const otherTotal = state.otherAssets.reduce((s, a) => s + getOtherAssetValueMinor(a, c), 0);
+      if (otherTotal > 0) {
+        assetRows.push({
+          id: 'other_assets', label: 'Other Assets', sub: `${state.otherAssets.length} item${state.otherAssets.length === 1 ? '' : 's'} (Property, Vehicles, Deposits)`,
+          minor: otherTotal, color: '#A78BFA', nav: { view: 'wealth', sub: 'other' }
+        });
+      }
+    }
     const totalAssets = assetRows.reduce((s, r) => s + r.minor, 0);
     const totalLiabilities = liabilityRows.reduce((s, r) => s + r.minor, 0);
     return { assetRows, liabilityRows, totalAssets, totalLiabilities, netWorthMinor: totalAssets - totalLiabilities };
@@ -1672,10 +1718,18 @@
     document.getElementById('dnav-wealth').innerHTML = `${C.icon('sparkles', 16)} <span>${dict.navWealth}</span>`;
     document.getElementById('dnav-settings').innerHTML = `${C.icon('settings', 16)} <span>${dict.navSettings}</span>`;
 
-    document.getElementById('mnav-pulse').innerHTML = `${C.icon('activity', 16)}<span>Pulse</span>`;
-    document.getElementById('mnav-accounts').innerHTML = `${C.icon('wallet', 16)}<span>Wallets</span>`;
-    document.getElementById('mnav-wealth').innerHTML = `${C.icon('sparkles', 16)}<span>Wealth</span>`;
-    document.getElementById('mnav-settings').innerHTML = `${C.icon('settings', 16)}<span>Settings</span>`;
+    document.getElementById('mnav-pulse').innerHTML = `${C.icon('activity', 16)}<span>${dict.mPulse || 'Pulse'}</span>`;
+    document.getElementById('mnav-accounts').innerHTML = `${C.icon('wallet', 16)}<span>${dict.mAccounts || 'Wallets'}</span>`;
+    document.getElementById('mnav-wealth').innerHTML = `${C.icon('sparkles', 16)}<span>${dict.mWealth || 'Wealth'}</span>`;
+    document.getElementById('mnav-settings').innerHTML = `${C.icon('settings', 16)}<span>${dict.mSettings || 'Settings'}</span>`;
+    const heroInc = document.getElementById('hero-add-salary-btn');
+    if (heroInc) heroInc.innerHTML = `${C.icon('banknote', 14)} ${dict.addIncome || '+ Income'}`;
+    const heroTrf = document.getElementById('hero-transfer-btn');
+    if (heroTrf) heroTrf.innerHTML = `${C.icon('swap', 14)} ${dict.transfer || 'Transfer'}`;
+    const heroLog = document.getElementById('hero-open-quick-add');
+    if (heroLog) heroLog.innerHTML = `${C.icon('zap', 14)} ${dict.twoTapLog || '2-Tap Log'}`;
+    const nlpSub = document.getElementById('nlp-submit-btn');
+    if (nlpSub) nlpSub.innerHTML = `${C.icon('check', 16)} <span>${dict.saveExpense || 'Save Expense'}</span>`;
 
     document.getElementById('lbl-stat-spent').textContent = dict.spent;
     document.getElementById('lbl-stat-saved').textContent = dict.saved;
@@ -1687,19 +1741,16 @@
     document.getElementById('header-lock-btn').classList.toggle('hidden', !(state.pinHash || state.biometricCredId));
 
     const themeIcon = state.theme === 'dark' ? C.icon('sun', 14) : C.icon('moon', 14);
-    document.getElementById('theme-toggle-desktop').innerHTML = `${themeIcon}<span>${state.theme === 'dark' ? 'Light' : 'Dark'}</span>`;
+    document.getElementById('theme-toggle-desktop').innerHTML = `${themeIcon}<span>${state.theme === 'dark' ? (dict.light || 'Light') : (dict.dark || 'Dark')}</span>`;
     document.getElementById('theme-toggle-mobile').innerHTML = themeIcon;
     const privIcon = C.icon('eyeOff', 14);
-    document.getElementById('privacy-toggle-desktop').innerHTML = `${privIcon}<span>${state.privacyBlur ? 'Show' : 'Hide'}</span>`;
+    document.getElementById('privacy-toggle-desktop').innerHTML = `${privIcon}<span>${state.privacyBlur ? (dict.show || 'Show') : (dict.hide || 'Hide')}</span>`;
     document.getElementById('privacy-toggle-mobile').innerHTML = privIcon;
   }
 
   function initStaticIcons() {
-    document.getElementById('sidebar-design-label').innerHTML = `${C.icon('palette', 14)} <span>Design System</span>`;
-    document.getElementById('sidebar-design-chevron').innerHTML = C.icon('chevRight', 14);
     document.getElementById('household-icon').innerHTML = C.icon('users', 13);
-    document.getElementById('header-cmd-btn').innerHTML = `${C.icon('command', 14)} <span class="hidden-xs">⌘K</span>`;
-    document.getElementById('header-design-btn').innerHTML = `${C.icon('palette', 14)} <span>Design</span>`;
+
     document.getElementById('header-lock-btn').innerHTML = C.icon('lock', 15);
     document.getElementById('open-dashboard-customizer').innerHTML = C.icon('sliders', 15);
     document.getElementById('period-prev-btn').innerHTML = C.icon('chevLeft', 16);
@@ -1737,6 +1788,23 @@
     document.getElementById('toggle-split-btn').innerHTML = `${C.icon('split', 14)} Split`;
     document.getElementById('receipt-cam-icon').innerHTML = C.icon('camera', 14);
     document.getElementById('nlp-submit-btn').innerHTML = `${C.icon('check', 16)} <span>Save Expense</span>`;
+    const pdfBtn = document.getElementById('open-pdf-report-btn');
+    if (pdfBtn) pdfBtn.innerHTML = `${C.icon('spreadsheet', 14)} <span>PDF Report</span>`;
+
+    const closeObBtn = document.getElementById('close-onboarding-btn');
+    if (closeObBtn) closeObBtn.innerHTML = C.icon('x', 16);
+    const closeRepBtn = document.getElementById('close-report-modal');
+    if (closeRepBtn) closeRepBtn.innerHTML = C.icon('x', 16);
+    const sBack = document.getElementById('settings-back-icon');
+    if (sBack) sBack.innerHTML = C.icon('chevLeft', 16);
+    const wBack = document.getElementById('wealth-back-icon');
+    if (wBack) wBack.innerHTML = C.icon('chevLeft', 16);
+    const pBack = document.getElementById('pulse-back-icon');
+    if (pBack) pBack.innerHTML = C.icon('chevLeft', 16);
+    document.querySelectorAll('[data-sicon]').forEach((el) => {
+      const sz = el.classList.contains('settings-row-chev') ? 15 : 17;
+      el.innerHTML = C.icon(el.dataset.sicon, sz);
+    });
   }
 
   function setActiveView(viewName) {
@@ -1746,40 +1814,181 @@
     N.haptic('light');
     persistState();
   }
-  function setAccSub(sub) {
-    state.accSub = sub;
-    ['wallets', 'bills', 'goals', 'loans'].forEach((s) => document.getElementById(`acc-sub-${s}`).classList.toggle('hidden', s !== sub));
-    document.querySelectorAll('[data-acc-sub]').forEach((b) => b.classList.toggle('active', b.dataset.accSub === sub));
+  const SETTINGS_PAGE_TITLES = {
+    bills: 'Bills & Subscriptions',
+    goals: 'Savings Goals',
+    loans: 'Debts & Loans',
+    categories: 'Categories & Budgets',
+    shortcuts: '1-Tap Shortcuts',
+    salary: 'Salary & Payday Cycle',
+    currency: 'Currencies & Remittance',
+    appearance: 'Brand, Accent & Layout',
+    modules: 'Show or Hide Modules',
+    lock: 'App Lock (PIN & Biometrics)',
+    backup: 'Backup Vault',
+    csv: 'Bank Statement CSV Import',
+    data: 'Workspace Data & Reset'
+  };
+  let activeSettingsPage = null;
+
+  function openSettingsPage(pageKey) {
+    activeSettingsPage = pageKey || null;
+    const home = document.getElementById('settings-menu-home');
+    const wrap = document.getElementById('settings-drilldown-wrap');
+    const titleEl = document.getElementById('settings-drilldown-title');
+    if (!home || !wrap) return;
+    if (!activeSettingsPage) {
+      home.classList.remove('hidden');
+      wrap.classList.add('hidden');
+      updateSettingsMenuMeta();
+      return;
+    }
+    home.classList.add('hidden');
+    wrap.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = SETTINGS_PAGE_TITLES[activeSettingsPage] || 'Settings';
+    document.querySelectorAll('[data-spane]').forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.spane !== activeSettingsPage);
+    });
+    if (['bills', 'goals', 'loans'].includes(activeSettingsPage)) renderAccounts();
+    else renderSettings();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  function updateSettingsMenuMeta() {
+    const c = state.currency || 'QAR';
+    const bills = state.bills || [];
+    const goals = state.goals || [];
+    const loans = state.loans || [];
+    const cats = state.categories || [];
+    const pills = state.pills || state.shortcuts || state.quickPills || [];
+    const unpaid = bills.filter((b) => !b.paid);
+    const bEl = document.getElementById('menu-sub-bills');
+    if (bEl) bEl.textContent = unpaid.length ? `${unpaid.length} unpaid • ${C.formatMoney(unpaid.reduce((s, b) => s + (b.amountMinor || 0), 0), c)}` : `${bills.length} recurring bills tracked`;
+    const gEl = document.getElementById('menu-sub-goals');
+    if (gEl) gEl.textContent = `${goals.length} active savings ${goals.length === 1 ? 'goal' : 'goals'}`;
+    const lEl = document.getElementById('menu-sub-loans');
+    if (lEl) lEl.textContent = `${loans.length} active ${loans.length === 1 ? 'record' : 'records'}`;
+    const cEl = document.getElementById('menu-sub-categories');
+    if (cEl) cEl.textContent = `${cats.length} spending categories`;
+    const sEl = document.getElementById('menu-sub-shortcuts');
+    if (sEl) sEl.textContent = `${pills.length} instant-log shortcuts`;
+    const salEl = document.getElementById('menu-sub-salary');
+    if (salEl) salEl.textContent = `${C.formatMoney(state.salaryMinor || 0, c)} • Payday ${state.paydayDay || 25} (${state.weekendRule || 'Fri/Sat → Thu'})`;
+    const curEl = document.getElementById('menu-sub-currency');
+    const rm = C.REMITTANCE_WALLETS[state.remitCurrency] || C.REMITTANCE_WALLETS.PKR;
+    if (curEl) curEl.textContent = `${c} base • ${state.modules && state.modules.homeWallet ? `${rm.flag} ${rm.code} home wallet` : 'Local only'} • 32 countries`;
+    const lkEl = document.getElementById('menu-sub-lock');
+    if (lkEl) lkEl.textContent = state.pinHash ? 'PIN Protection Active' : 'Off — tap to set PIN or FaceID';
+    const thEl = document.getElementById('menu-sub-theme');
+    if (thEl) thEl.textContent = state.theme === 'dark' ? 'Dark mode active' : 'Light mode active';
+    const swPriv = document.getElementById('switch-privacy');
+    if (swPriv) swPriv.classList.toggle('on', Boolean(state.privacyBlur));
+    const swTheme = document.getElementById('switch-theme');
+    if (swTheme) swTheme.classList.toggle('on', state.theme === 'dark');
+  }
+
+  const PULSE_PAGE_TITLES = {
+    summary: 'Insights & Analytics',
+    budgets: 'Monthly Budgets',
+    bills: 'Upcoming Bills'
+  };
+
+  function openPulsePage(pageKey) {
+    pulseMiddleTab = pageKey || null;
+    const home = document.getElementById('pulse-home');
+    const dd = document.getElementById('pulse-drilldown');
+    const titleEl = document.getElementById('pulse-drilldown-title');
+    if (!home || !dd) return;
+    if (!pulseMiddleTab) {
+      home.classList.remove('hidden');
+      dd.classList.add('hidden');
+      return;
+    }
+    home.classList.add('hidden');
+    dd.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = PULSE_PAGE_TITLES[pulseMiddleTab] || 'Insights';
+    renderPulse();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function setAccSub(sub) {
+    state.accSub = sub || 'wallets';
+    if (['bills', 'goals', 'loans'].includes(sub)) {
+      setActiveView('settings');
+      openSettingsPage(sub);
+    }
+  }
+  const ASSET_PAGE_TITLES = {
+    networth: 'Net Worth Breakdown',
+    portfolio: 'Investments & Portfolio',
+    gold: 'Gold Vault',
+    other: 'Other Assets'
+  };
+  let activeAssetPage = null;
+
+  function openAssetPage(pageKey) {
+    activeAssetPage = pageKey || null;
+    const home = document.getElementById('wealth-assets-home');
+    const wrap = document.getElementById('wealth-assets-drilldown');
+    const titleEl = document.getElementById('wealth-drilldown-title');
+    if (!home || !wrap) return;
+    if (state.wealthSub === 'zakat') {
+      home.classList.add('hidden');
+      wrap.classList.add('hidden');
+      return;
+    }
+    if (!activeAssetPage) {
+      home.classList.remove('hidden');
+      wrap.classList.add('hidden');
+      return;
+    }
+    home.classList.add('hidden');
+    wrap.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = ASSET_PAGE_TITLES[activeAssetPage] || 'Assets';
+    document.querySelectorAll('[data-apane]').forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.apane !== activeAssetPage);
+    });
+    renderWealth();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function setWealthSub(sub) {
-    state.wealthSub = sub;
-    ['portfolio', 'gold', 'networth', 'zakat'].forEach((s) => document.getElementById(`wealth-sub-${s}`).classList.toggle('hidden', s !== sub));
-    document.querySelectorAll('[data-wealth-sub]').forEach((b) => b.classList.toggle('active', b.dataset.wealthSub === sub));
+    const isZakat = sub === 'zakat';
+    const normSub = isZakat ? 'zakat' : 'assets';
+    state.wealthSub = normSub;
+    const zEl = document.getElementById('wealth-sub-zakat');
+    if (zEl) zEl.classList.toggle('hidden', !isZakat);
+    document.querySelectorAll('[data-wealth-sub]').forEach((b) => b.classList.toggle('active', b.dataset.wealthSub === normSub));
+    if (isZakat) {
+      openAssetPage(null);
+    } else if (['networth', 'portfolio', 'gold', 'other'].includes(sub)) {
+      openAssetPage(sub);
+    } else {
+      openAssetPage(null);
+    }
   }
   function setSettingsTab(tab) {
-    state.setTab = tab;
-    ['general', 'customize', 'backup'].forEach((t) => document.getElementById(`set-tab-${t}`).classList.toggle('hidden', t !== tab));
-    document.querySelectorAll('[data-set-tab]').forEach((b) => b.classList.toggle('active', b.dataset.setTab === tab));
+    state.setTab = tab || 'menu';
+    if (tab === 'general') openSettingsPage('salary');
+    else if (tab === 'customize') openSettingsPage('appearance');
+    else if (tab === 'backup') openSettingsPage('backup');
+    else openSettingsPage(null);
   }
 
   function applyModuleVisibility() {
     const m = state.modules;
     document.getElementById('household-scope-btn').classList.toggle('hidden', !m.household);
     if (!m.household) state.householdJoint = false;
-    document.getElementById('sub-btn-bills').classList.toggle('hidden', !m.bills);
-    document.getElementById('sub-btn-goals').classList.toggle('hidden', !m.goals);
-    document.getElementById('sub-btn-loans').classList.toggle('hidden', !m.loans);
-    if ((state.accSub === 'bills' && !m.bills) || (state.accSub === 'goals' && !m.goals) || (state.accSub === 'loans' && !m.loans)) setAccSub('wallets');
+    const mb = document.getElementById('menu-row-bills'); if (mb) mb.classList.toggle('hidden', !m.bills);
+    const mg = document.getElementById('menu-row-goals'); if (mg) mg.classList.toggle('hidden', !m.goals);
+    const ml = document.getElementById('menu-row-loans'); if (ml) ml.classList.toggle('hidden', !m.loans);
 
     const anyWealth = m.investments || m.gold || m.zakat || true;
     document.getElementById('dnav-wealth').classList.toggle('hidden', !anyWealth);
     document.getElementById('mnav-wealth').classList.toggle('hidden', !anyWealth);
-    document.getElementById('sub-btn-portfolio').classList.toggle('hidden', !m.investments);
-    document.getElementById('sub-btn-gold').classList.toggle('hidden', !m.gold);
+
     document.getElementById('sub-btn-zakat').classList.toggle('hidden', !m.zakat);
-    if (state.wealthSub === 'portfolio' && !m.investments) setWealthSub(m.gold ? 'gold' : 'networth');
-    if (state.wealthSub === 'gold' && !m.gold) setWealthSub(m.investments ? 'portfolio' : 'networth');
-    if (state.wealthSub === 'zakat' && !m.zakat) setWealthSub(m.investments ? 'portfolio' : 'networth');
+    if (state.wealthSub === 'zakat' && !m.zakat) setWealthSub('assets');
   }
 
   function syncDynamicDropdowns() {
@@ -1954,16 +2163,38 @@
       renderPulse();
     }));
 
-    // Unified Overview / Budgets / Bills Panel State
+    // Clean Pulse Grouped Menu Meta + Drill-Down Panel State
     const unpaid = state.bills.filter((b) => !b.paid);
-    document.getElementById('pulse-tab-bills-btn').classList.toggle('hidden', !state.modules.bills);
-    document.getElementById('pulse-tab-bills-btn').textContent = unpaid.length ? `Bills (${unpaid.length})` : 'Bills';
-    if (pulseMiddleTab === 'bills' && !state.modules.bills) pulseMiddleTab = 'summary';
+    const billsRowBtn = document.getElementById('pulse-tab-bills-btn');
+    if (billsRowBtn) billsRowBtn.classList.toggle('hidden', !state.modules.bills);
+    if (pulseMiddleTab === 'bills' && !state.modules.bills) openPulsePage(null);
 
-    document.querySelectorAll('[data-pulse-tab]').forEach((b) => b.classList.toggle('active', b.dataset.pulseTab === pulseMiddleTab));
+    const pSubSum = document.getElementById('pulse-row-sub-summary');
+    const pValSum = document.getElementById('pulse-row-val-summary');
+    const wealthRate = periodIncome > 0 ? Math.round(((periodSaved + periodInvested) / periodIncome) * 100) : 0;
+    if (pSubSum) pSubSum.textContent = `Spending donut, 6-cycle cash flow & monthly insights`;
+    if (pValSum) pValSum.textContent = `${wealthRate}% saved`;
+
+    const budgetedCats = state.categories.filter((k) => k.budgetMinor > 0);
+    const overCats = budgetedCats.filter((k) => (spentByCat[k.name] || 0) > k.budgetMinor).length;
+    const pSubBud = document.getElementById('pulse-row-sub-budgets');
+    const pValBud = document.getElementById('pulse-row-val-budgets');
+    if (pSubBud) pSubBud.textContent = `${budgetedCats.length} categories with monthly caps`;
+    if (pValBud) {
+      pValBud.textContent = overCats > 0 ? `${overCats} over cap` : 'All on track';
+      pValBud.className = `text-xs fw-bold ${overCats > 0 ? 'text-rose' : 'text-accent'}`;
+    }
+
+    const pSubBill = document.getElementById('pulse-row-sub-bills');
+    const pValBill = document.getElementById('pulse-row-val-bills');
+    const unpaidMinor = unpaid.reduce((s, b) => s + (b.amountMinor || 0), 0);
+    if (pSubBill) pSubBill.textContent = unpaid.length ? `${unpaid.length} unpaid bill${unpaid.length === 1 ? '' : 's'} due this cycle` : 'All bills paid this cycle';
+    if (pValBill) pValBill.textContent = unpaid.length ? C.formatMoney(unpaidMinor, c) : 'Paid';
+
     document.getElementById('pulse-panel-summary').classList.toggle('hidden', pulseMiddleTab !== 'summary');
     document.getElementById('pulse-panel-budgets').classList.toggle('hidden', pulseMiddleTab !== 'budgets');
     document.getElementById('pulse-panel-bills').classList.toggle('hidden', pulseMiddleTab !== 'bills');
+    if (pulseMiddleTab === 'summary') renderPulseAnalytics(scopeTx, c);
     document.getElementById('edit-cats-shortcut').textContent = pulseMiddleTab === 'budgets' ? 'Edit Budgets ›' : (pulseMiddleTab === 'bills' ? 'All Bills ›' : '');
 
     // Plain-Language Monthly Summary (compact 2x2 grid + Cycle Comparison)
@@ -2056,20 +2287,30 @@
       .filter((t) => (!q || t.label.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)) && (accFilter === 'all' || t.account === accFilter || t.fromAccount === accFilter || t.toAccount === accFilter) && (!activeCatFilter || t.category === activeCatFilter))
       .sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 
-    document.getElementById('tx-count-sub').innerHTML = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} in ${range.label}${activeCatFilter ? ` • <button id="clear-cat-filter-btn" type="button" class="text-accent fw-bold">${escapeHtml(activeCatFilter)} ×</button>` : ''}`;
+    document.getElementById('tx-count-sub').innerHTML = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} in ${escapeHtml(range.label)}${activeCatFilter ? ` • <button id="clear-cat-filter-btn" type="button" class="text-accent fw-bold">${escapeHtml(activeCatFilter)} ×</button>` : ''}`;
     const clrCatBtn = document.getElementById('clear-cat-filter-btn');
     if (clrCatBtn) clrCatBtn.addEventListener('click', () => { activeCatFilter = ''; renderPulse(); });
     const listEl = document.getElementById('tx-list');
     const isFiltering = Boolean(q || accFilter !== 'all' || activeCatFilter);
-    const visibleTx = (isFiltering || showAllActivity) ? filtered : filtered.slice(0, 5);
-    const moreBtnHtml = (!isFiltering && filtered.length > 5)
-      ? `<div style="padding-top:10px; text-align:center;"><button id="toggle-all-tx-btn" type="button" class="btn-secondary" style="width:100%;">${showAllActivity ? 'Show Less' : `Show All ${filtered.length} Entries`}</button></div>`
-      : '';
+    const limitCount = isFiltering ? Math.max(50, txPageLimit) : (showAllActivity ? txPageLimit : 5);
+    const visibleTx = filtered.slice(0, limitCount);
+    let moreBtnHtml = '';
+    if (filtered.length > visibleTx.length) {
+      const rem = filtered.length - visibleTx.length;
+      moreBtnHtml = `<div style="padding-top:10px; text-align:center;"><button id="toggle-all-tx-btn" type="button" class="btn-secondary" style="width:100%;">${showAllActivity ? `${dict.showMore || 'Show 50 More'} (${rem} left)` : `Show More (${filtered.length} total)`}</button></div>`;
+    } else if (!isFiltering && showAllActivity && filtered.length > 5) {
+      moreBtnHtml = `<div style="padding-top:10px; text-align:center;"><button id="toggle-all-tx-btn" type="button" class="btn-secondary" style="width:100%;">${dict.showLess || 'Show Less'}</button></div>`;
+    }
     listEl.innerHTML = visibleTx.length
       ? renderTxRowsHtml(visibleTx) + moreBtnHtml
-      : `<div style="padding:32px 12px; text-align:center;" class="text-xs text-muted">No entries match this period/filter. Tap <strong>2-Tap Log</strong> to record one.</div>`;
+      : `<div class="empty-state-box"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="8" stroke="var(--accent)" stroke-width="2" stroke-opacity="0.65"/><path d="M14 22h20M14 29h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/><circle cx="34" cy="29" r="3" fill="var(--accent)"/></svg><div class="text-xs text-muted">No entries match this period/filter. Tap <strong>2-Tap Log</strong> to record one.</div></div>`;
     const toggleTxBtn = document.getElementById('toggle-all-tx-btn');
-    if (toggleTxBtn) toggleTxBtn.addEventListener('click', () => { showAllActivity = !showAllActivity; renderPulse(); });
+    if (toggleTxBtn) toggleTxBtn.addEventListener('click', () => {
+      if (!showAllActivity) { showAllActivity = true; txPageLimit = 50; }
+      else if (filtered.length > visibleTx.length) { txPageLimit += 50; }
+      else { showAllActivity = false; txPageLimit = 50; }
+      renderPulse();
+    });
     bindTxRowActions(listEl);
   }
 
@@ -2099,7 +2340,7 @@
               ${t.owner === 'spouse' ? `<span class="tag-chip tag-purple" style="font-size:10px; padding:1px 7px;">Partner</span>` : ''}
             </div>
             <div class="tx-actions">
-              ${t.receiptUrl ? `<button type="button" data-receipt-id="${t.id}" class="view-receipt-btn icon-btn" aria-label="View receipt">${C.icon('image', 14)}</button>` : ''}
+              ${(t.hasReceipt || t.receiptUrl) ? `<button type="button" data-receipt-id="${t.id}" class="view-receipt-btn icon-btn" aria-label="View receipt">${C.icon('image', 14)}</button>` : ''}
               <button type="button" data-edit-tx="${t.id}" aria-label="Edit transaction" class="edit-tx-btn icon-btn">${C.icon('pencil', 14)}</button>
               <button type="button" data-del-id="${t.id}" aria-label="Delete transaction" class="del-tx-btn icon-btn">${C.icon('trash', 14)}</button>
             </div>
@@ -2154,13 +2395,17 @@
         showToast(`Updated "${tx.label}"`, false);
       });
     }));
-    container.querySelectorAll('.view-receipt-btn').forEach((btn) => btn.addEventListener('click', () => {
+    container.querySelectorAll('.view-receipt-btn').forEach((btn) => btn.addEventListener('click', async () => {
       const tx = state.transactions.find((x) => x.id === btn.dataset.receiptId);
-      if (tx && tx.receiptUrl) {
+      if (!tx) return;
+      const srcUrl = tx.receiptUrl || await C.ReceiptDB.get(tx.id);
+      if (srcUrl) {
         document.getElementById('receipt-modal-title').textContent = `Receipt • ${tx.label}`;
-        document.getElementById('receipt-modal-img').src = tx.receiptUrl;
+        document.getElementById('receipt-modal-img').src = srcUrl;
         document.getElementById('receipt-modal').classList.add('open');
         syncModalBodyLock();
+      } else {
+        showToast('Receipt photo not found on this device', false);
       }
     }));
   }
@@ -2520,6 +2765,8 @@
 
   // --- VIEW 3: WEALTH & ZAKAT RENDER ---
   function renderWealth() {
+    renderNetWorthCurve();
+    renderOtherAssets();
     const c = state.currency;
     const cashMinor = getActiveAccounts(true).filter((a) => a.type !== 'credit_card').reduce((s, a) => s + Math.max(0, a.balanceMinor), 0);
     const totalInvestedMinor = state.modules.investments ? state.holdings.reduce((s, h) => s + getHoldingCostMinor(h, c), 0) : 0;
@@ -2542,12 +2789,38 @@
     document.getElementById('holdings-sort-select').value = state.holdingsSort || 'value_desc';
 
     document.getElementById('brokerage-cash-val').textContent = C.formatMoney(state.accounts.brokerage.balanceMinor, c);
-    if (!document.getElementById('view-wealth').classList.contains('hidden') && state.wealthSub === 'portfolio') {
-      drawDonutChart(document.getElementById('wealth-donut-chart'), [
+    const otherAssetsMinor = (state.otherAssets || []).reduce((s, oa) => s + getOtherAssetValueMinor(oa), 0);
+    const nwTotalMinor = computeNetWorthBreakdown(c).netWorthMinor;
+    const nwHero = document.getElementById('wealth-hero-nw-val');
+    if (nwHero) nwHero.textContent = C.formatMoney(nwTotalMinor, c);
+    const wValNw = document.getElementById('wealth-val-networth');
+    if (wValNw) wValNw.textContent = C.formatMoney(nwTotalMinor, c);
+    const wValPort = document.getElementById('wealth-val-portfolio');
+    if (wValPort) wValPort.textContent = C.formatMoney(stocksMinor, c);
+    const wSubPort = document.getElementById('wealth-sub-lbl-portfolio');
+    if (wSubPort) wSubPort.textContent = `${state.holdings.length} ${state.holdings.length === 1 ? 'holding' : 'holdings'} • ${plUp ? '+' : ''}${totalPlPct}% P/L`;
+    const wValGold = document.getElementById('wealth-val-gold');
+    if (wValGold) wValGold.textContent = C.formatMoney(goldTotalMinor, c);
+    const totalGrams = state.goldLots.reduce((s, g) => s + (parseFloat(g.grams) || 0), 0);
+    const wSubGold = document.getElementById('wealth-sub-lbl-gold');
+    if (wSubGold) wSubGold.textContent = `${totalGrams.toFixed(1)}g across ${state.goldLots.length} ${state.goldLots.length === 1 ? 'item' : 'items'}`;
+    const wValOther = document.getElementById('wealth-val-other');
+    if (wValOther) wValOther.textContent = C.formatMoney(otherAssetsMinor, c);
+    const wSubOther = document.getElementById('wealth-sub-lbl-other');
+    if (wSubOther) wSubOther.textContent = (state.otherAssets || []).length ? `${state.otherAssets.length} tracked ${(state.otherAssets.length === 1 ? 'asset' : 'assets')}` : 'Property, vehicles, fixed deposits & equity';
+    const wRowPort = document.getElementById('wealth-row-portfolio');
+    if (wRowPort) wRowPort.classList.toggle('hidden', !state.modules.investments);
+    const wRowGold = document.getElementById('wealth-row-gold');
+    if (wRowGold) wRowGold.classList.toggle('hidden', !state.modules.gold);
+
+    if (!document.getElementById('view-wealth').classList.contains('hidden') && state.wealthSub !== 'zakat' && activeAssetPage === 'portfolio') {
+      const slices = [
         { label: 'Cash', value: C.fromMinor(cashMinor, c), color: '#10B981' },
         { label: 'Equities', value: C.fromMinor(stocksMinor, c), color: '#38BDF8' },
         { label: 'Gold', value: C.fromMinor(goldTotalMinor, c), color: '#E5B85C' }
-      ]);
+      ];
+      if (otherAssetsMinor > 0) slices.push({ label: 'Other Assets', value: C.fromMinor(otherAssetsMinor, c), color: '#A78BFA' });
+      requestAnimationFrame(() => drawDonutChart(document.getElementById('wealth-donut-chart'), slices));
     }
 
     const filterType = state.holdingsFilter || 'ALL';
@@ -2777,12 +3050,18 @@
     document.querySelectorAll('.del-gold-btn').forEach((btn) => btn.addEventListener('click', () => { state.goldLots = state.goldLots.filter((x) => x.id !== btn.dataset.delGold); renderAll(); showToast('Deleted gold lot', false); }));
 
     // Zakat
-    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor);
+    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor);
     document.getElementById('zakat-status-pill').textContent = z.aboveNisab ? 'Above Nisab' : 'Below Nisab';
     document.getElementById('zakat-status-pill').className = `tag-chip ${z.aboveNisab ? 'tag-gold' : ''}`;
     document.getElementById('zakat-nisab-desc').textContent = z.nisabBasis === 'silver' ? 'Silver (612.36g)' : 'Gold (85.00g)';
     document.getElementById('nisab-silver-btn').classList.toggle('active', z.nisabBasis === 'silver');
     document.getElementById('nisab-gold-btn').classList.toggle('active', z.nisabBasis === 'gold');
+    const zkStockDesc = document.getElementById('zakat-stock-method-desc');
+    if (zkStockDesc) zkStockDesc.textContent = z.stockMethod === 'long_term' ? 'Long-Term / Dividend (25% proxy)' : 'Active Trading (100% of value)';
+    const zkFullBtn = document.getElementById('zakat-stock-full-btn');
+    const zkLtBtn = document.getElementById('zakat-stock-lt-btn');
+    if (zkFullBtn) zkFullBtn.classList.toggle('active', z.stockMethod !== 'long_term');
+    if (zkLtBtn) zkLtBtn.classList.toggle('active', z.stockMethod === 'long_term');
     document.getElementById('hawl-start-input').value = z.hawlStart;
     document.getElementById('zakat-hawl-days').textContent = `${z.elapsedDays} / 354 lunar days (${z.hawlDaysRemaining} left)`;
     document.getElementById('zakat-hawl-sub').textContent = `Hawl started ${C.fmtShort(z.hawlStart)} • ${z.hawlDaysRemaining === 0 ? 'Hawl complete!' : `${z.hawlDaysRemaining} days until due`}`;
@@ -2795,15 +3074,27 @@
     document.getElementById('zakat-nisab-val').textContent = C.formatMoney(z.nisabMinor, c);
     document.getElementById('zakat-due-val').textContent = C.formatMoney(z.remainingDue, c);
     document.getElementById('zakat-rule-note').textContent = z.ruleNote;
+    const zkNudge = document.getElementById('zakat-assets-nudge');
+    const zkNudgeTxt = document.getElementById('zakat-assets-nudge-text');
+    if (zkNudge && zkNudgeTxt) {
+      const stale = z.staleZakatableAssets || [];
+      if (stale.length > 0) {
+        zkNudgeTxt.textContent = `Zakat due in ${z.hawlDaysRemaining} day${z.hawlDaysRemaining === 1 ? '' : 's'} — review & update values for ${stale.length} zakatable asset${stale.length === 1 ? '' : 's'}.`;
+        zkNudge.classList.remove('hidden');
+      } else {
+        zkNudge.classList.add('hidden');
+      }
+    }
 
     const breakdownPanel = document.getElementById('zakat-breakdown-panel');
     breakdownPanel.classList.toggle('hidden', !state.showZakatBreakdown);
     document.getElementById('zakat-breakdown-toggle-label').textContent = state.showZakatBreakdown ? 'Hide Zakatable Assets Breakdown' : 'Show Zakatable Assets Breakdown (Countercheck)';
     breakdownPanel.innerHTML = `
       <div class="flex-between"><span>Cash & Bank Accounts</span><strong class="sensitive tabular">+ ${C.formatMoney(z.cashMinor, c)}</strong></div>
-      <div class="flex-between"><span>Stocks, ETFs, Funds & Sukuk</span><strong class="sensitive tabular">+ ${C.formatMoney(z.stocksMinor, c)}</strong></div>
+      <div class="flex-between"><span>Stocks, ETFs, Funds & Sukuk (${z.stockMethod === 'long_term' ? '25% long-term' : '100%'})</span><strong class="sensitive tabular">+ ${C.formatMoney(z.stocksMinor, c)}</strong></div>
       <div class="flex-between"><span>Taxable Gold (${z.madhhab === 'hanafi' ? 'Bullion + Jewelry' : 'Bullion only — Jewelry exempt'})</span><strong class="sensitive tabular">+ ${C.formatMoney(z.taxableGoldMinor, c)}</strong></div>
       ${z.madhhab !== 'hanafi' && z.goldJewelryMinor > 0 ? `<div class="flex-between text-muted"><span>Exempt Personal Gold Jewelry</span><span class="sensitive tabular">${C.formatMoney(z.goldJewelryMinor, c)} (exempt)</span></div>` : ''}
+      ${z.otherAssetsZakatableMinor > 0 ? `<div class="flex-between"><span>Zakatable Other Assets (Property / Deposits)</span><strong class="sensitive tabular">+ ${C.formatMoney(z.otherAssetsZakatableMinor, c)}</strong></div>` : ''}
       <div class="flex-between"><span>Recoverable Loans Given</span><strong class="sensitive tabular">+ ${C.formatMoney(z.loansGivenMinor, c)}</strong></div>
       <div class="flex-between text-rose"><span>Less: Credit Card & Loans Owed</span><strong class="sensitive tabular">- ${C.formatMoney(z.totalDebtsDeducted, c)}</strong></div>
       <div class="flex-between divider-top"><span>Gross 2.5% Zakat</span><strong class="sensitive tabular">${C.formatMoney(z.totalZakatDue, c)}</strong></div>
@@ -2829,6 +3120,7 @@
 
   // --- VIEW 4: SETTINGS RENDER ---
   function renderSettings() {
+    updateSettingsMenuMeta();
     const c = state.currency;
     const catsList = document.getElementById('settings-cats-list');
     catsList.innerHTML = state.categories.map((cat) => `
@@ -2932,8 +3224,13 @@
   const quickModal = document.getElementById('quick-add-modal');
   const nlpInput = document.getElementById('nlp-input');
   let kpExpr = '';
-  let kpKind = 'expense';
   let kpCurrency = state.currency;
+
+  function setKpTyping(isTyping) {
+    const formEl = document.getElementById('nlp-form');
+    if (formEl) formEl.classList.toggle('kp-typing', Boolean(isTyping));
+    updateVisualViewportVar();
+  }
 
   function evalKpExpr(rawExpr) {
     const clean = String(rawExpr || '').replace(/[^0-9.+\-*/]/g, '').replace(/[+\-*/.]+$/, '');
@@ -2965,7 +3262,7 @@
     const catSel = document.getElementById('nlp-category');
     if (!strip || !catSel) return;
     const activeName = catSel.value || (state.categories[0] && state.categories[0].name) || '';
-    const cats = state.categories.filter((k) => kpKind === 'income' ? (k.name === 'Income' || !k.isSystem) : (k.name !== 'Income' && k.name !== 'Savings' && k.name !== 'Investments'));
+    const cats = state.categories.filter((k) => k.name !== 'Income' && k.name !== 'Savings' && k.name !== 'Investments');
     const list = cats.length ? cats : state.categories;
     strip.innerHTML = list.map((cat) => {
       const on = cat.name === activeName;
@@ -2977,17 +3274,32 @@
     }).join('');
     strip.querySelectorAll('[data-kp-cat]').forEach((btn) => btn.addEventListener('click', () => {
       catSel.value = btn.dataset.kpCat;
+      if (document.activeElement && (document.activeElement === nlpInput || document.activeElement.id === 'split-amt-2')) {
+        try { document.activeElement.blur(); } catch (_) {}
+        setKpTyping(false);
+      }
       N.haptic('light');
       renderKpCategoryStrip();
     }));
   }
 
+  function populateKpCurrencySelect() {
+    const sel = document.getElementById('kp-curr-select');
+    if (!sel) return;
+    const ordered = Array.from(new Set([
+      state.currency,
+      ...(state.modules.homeWallet && state.remitCurrency ? [state.remitCurrency] : []),
+      'USD',
+      ...C.ALL_BILL_CURRENCIES
+    ]));
+    sel.innerHTML = ordered.map((code) => `<option value="${code}">${code}</option>`).join('');
+    sel.value = ordered.includes(kpCurrency) ? kpCurrency : state.currency;
+  }
+
   function refreshKpUI() {
     const valEl = document.getElementById('kp-amount-display');
     const exprEl = document.getElementById('kp-expr-display');
-    const currBtn = document.getElementById('kp-curr-btn');
-    const expBtn = document.getElementById('kp-kind-exp');
-    const incBtn = document.getElementById('kp-kind-inc');
+    const currSel = document.getElementById('kp-curr-select');
     const subBtn = document.getElementById('nlp-submit-btn');
     const chipsBox = document.getElementById('nlp-preview-chips');
     if (!valEl) return;
@@ -3005,12 +3317,10 @@
     if (exprEl) {
       exprEl.textContent = hasOp
         ? `${kpExpr.replace(/\*/g, '×').replace(/\//g, '÷')} = ${evaluated.toLocaleString('en-US', { maximumFractionDigits: dec })}`
-        : (kpKind === 'income' ? 'Tap category & digits to log income' : 'Tap category & digits below');
+        : 'Tap category & digits below';
     }
-    if (currBtn) currBtn.textContent = `${kpCurrency} ▾`;
-    if (expBtn) expBtn.classList.toggle('active', kpKind === 'expense');
-    if (incBtn) incBtn.classList.toggle('active', kpKind === 'income');
-    if (subBtn) subBtn.innerHTML = `${C.icon('check', 16)} <span>${kpKind === 'income' ? 'Save Income' : 'Save Expense'}</span>`;
+    if (currSel) { if (!currSel.options.length || !Array.from(currSel.options).some((o) => o.value === kpCurrency)) populateKpCurrencySelect(); currSel.value = kpCurrency; }
+    if (subBtn) subBtn.innerHTML = `${C.icon('check', 16)} <span>Save Expense</span>`;
 
     if (chipsBox) {
       if (evaluated > 0 && kpCurrency !== state.currency) {
@@ -3025,15 +3335,16 @@
   function openQuickAdd(mode = 'nlp') {
     document.getElementById('nlp-date').value = C.todayISO();
     kpExpr = '';
-    kpKind = 'expense';
     kpCurrency = state.currency;
     nlpInput.value = '';
+    setKpTyping(false);
     const morePanel = document.getElementById('kp-more-panel');
     if (morePanel) morePanel.classList.add('hidden');
     const splitPanel = document.getElementById('split-panel');
     if (splitPanel) splitPanel.classList.add('hidden');
     const firstExpCat = state.categories.find((k) => !k.isSystem);
     if (firstExpCat) document.getElementById('nlp-category').value = firstExpCat.name;
+    populateKpCurrencySelect();
     renderKpCategoryStrip();
     refreshKpUI();
     const sheetBody = quickModal.querySelector('.sheet-body');
@@ -3049,14 +3360,14 @@
       }, 60);
     }
   }
-  function closeQuickAdd() { quickModal.classList.remove('open'); syncModalBodyLock(); }
+  function closeQuickAdd() { setKpTyping(false); quickModal.classList.remove('open'); syncModalBodyLock(); }
   function switchEntryMode(mode) {
     document.getElementById('nlp-form').classList.toggle('hidden', mode !== 'nlp');
     document.getElementById('sms-panel').classList.toggle('hidden', mode !== 'sms');
     document.getElementById('cmd-panel').classList.toggle('hidden', mode !== 'cmd');
     document.getElementById('mode-nlp-btn').classList.toggle('active', mode === 'nlp');
     document.getElementById('mode-sms-btn').classList.toggle('active', mode === 'sms');
-    document.getElementById('mode-cmd-btn').classList.toggle('active', mode === 'cmd');
+    const mCmd = document.getElementById('mode-cmd-btn'); if (mCmd) mCmd.classList.toggle('active', mode === 'cmd');
     if (mode === 'cmd') renderCommandsList('');
   }
 
@@ -3093,11 +3404,10 @@
     if (p.amountFloat > 0) {
       kpExpr = String(p.amountFloat);
       kpCurrency = p.origCurrency || state.currency;
-      kpKind = p.type === 'income' ? 'income' : 'expense';
       document.getElementById('nlp-account').value = state.accounts[p.account] ? p.account : 'salary';
-      if (state.categories.some((k) => k.name === p.category)) document.getElementById('nlp-category').value = p.category;
+      if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) document.getElementById('nlp-category').value = p.category;
       renderKpCategoryStrip();
-    } else if (state.categories.some((k) => k.name === p.category)) {
+    } else if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) {
       document.getElementById('nlp-category').value = p.category;
       renderKpCategoryStrip();
     }
@@ -3121,10 +3431,33 @@
   function bindEvents() {
     initStaticIcons();
 
-    document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => { setActiveView(btn.dataset.nav); renderAll(); }));
-    document.querySelectorAll('[data-acc-sub]').forEach((btn) => btn.addEventListener('click', () => { setAccSub(btn.dataset.accSub); renderAccounts(); persistState(); }));
+    document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => {
+      if (btn.dataset.nav === 'pulse') openPulsePage(null);
+      if (btn.dataset.nav === 'settings') openSettingsPage(null);
+      if (btn.dataset.nav === 'wealth' && state.wealthSub !== 'zakat') openAssetPage(null);
+      setActiveView(btn.dataset.nav);
+      renderAll();
+    }));
+    document.querySelectorAll('[data-pulse-page]').forEach((btn) => btn.addEventListener('click', () => {
+      openPulsePage(btn.dataset.pulsePage);
+    }));
+    const pBackBtn = document.getElementById('pulse-drilldown-back');
+    if (pBackBtn) pBackBtn.addEventListener('click', () => openPulsePage(null));
+    document.querySelectorAll('[data-asset-page]').forEach((btn) => btn.addEventListener('click', () => {
+      openAssetPage(btn.dataset.assetPage);
+    }));
+    const wBackBtn = document.getElementById('wealth-drilldown-back');
+    if (wBackBtn) wBackBtn.addEventListener('click', () => openAssetPage(null));
     document.querySelectorAll('[data-wealth-sub]').forEach((btn) => btn.addEventListener('click', () => { setWealthSub(btn.dataset.wealthSub); renderWealth(); persistState(); }));
-    document.querySelectorAll('[data-set-tab]').forEach((btn) => btn.addEventListener('click', () => { setSettingsTab(btn.dataset.setTab); persistState(); }));
+    document.querySelectorAll('[data-settings-page]').forEach((btn) => btn.addEventListener('click', () => {
+      openSettingsPage(btn.dataset.settingsPage);
+    }));
+    const sBackBtn = document.getElementById('settings-drilldown-back');
+    if (sBackBtn) sBackBtn.addEventListener('click', () => openSettingsPage(null));
+    const mPriv = document.getElementById('menu-toggle-privacy');
+    if (mPriv) mPriv.addEventListener('click', () => { state.privacyBlur = !state.privacyBlur; renderAll(); });
+    const mTheme = document.getElementById('menu-toggle-theme');
+    if (mTheme) mTheme.addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; renderAll(); });
 
     const toggleTheme = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; renderAll(); };
     const togglePrivacy = () => { state.privacyBlur = !state.privacyBlur; renderAll(); };
@@ -3137,8 +3470,8 @@
     document.getElementById('cycle-pill-header').addEventListener('click', () => { setActiveView('settings'); setSettingsTab('general'); renderAll(); });
     document.getElementById('customize-pills-btn').addEventListener('click', openAddShortcutSheet);
     document.getElementById('edit-cats-shortcut').addEventListener('click', () => {
-      if (pulseMiddleTab === 'bills') { setActiveView('accounts'); setAccSub('bills'); }
-      else { setActiveView('settings'); setSettingsTab('general'); }
+      setActiveView('settings');
+      openSettingsPage(pulseMiddleTab === 'bills' ? 'bills' : 'categories');
       renderAll();
     });
     document.getElementById('pulse-view-all-bills').addEventListener('click', () => { setActiveView('accounts'); setAccSub('bills'); renderAll(); });
@@ -3150,7 +3483,7 @@
     document.getElementById('period-next-btn').addEventListener('click', () => { state.cycleOffset += 1; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('custom-start-date').addEventListener('change', (e) => { state.customStart = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('custom-end-date').addEventListener('change', (e) => { state.customEnd = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
-    document.querySelectorAll('[data-pulse-tab]').forEach((b) => b.addEventListener('click', () => { pulseMiddleTab = b.dataset.pulseTab; renderPulse(); }));
+
     document.getElementById('hero-nw-btn').addEventListener('click', openNetWorthSheet);
 
     const wealthCanvas = document.getElementById('wealth-donut-chart');
@@ -3184,7 +3517,7 @@
         rows.map((t) => [t.dateISO, esc(t.label), esc(t.category), esc(accountLabel(t.account)), t.type, C.fromMinor(t.amountMinor, state.currency)].join(','))
       ).join('\n');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
       a.download = `mizan-${range.startISO}-to-${range.endISO}.csv`; a.click();
       showToast(`Exported ${rows.length} entries to CSV`, false);
     });
@@ -3212,12 +3545,12 @@
     document.getElementById('sidebar-quick-add').addEventListener('click', () => openQuickAdd('nlp'));
     document.getElementById('hero-open-quick-add').addEventListener('click', () => openQuickAdd('nlp'));
     document.getElementById('mobile-fab-add').addEventListener('click', () => openQuickAdd('nlp'));
-    document.getElementById('header-cmd-btn').addEventListener('click', () => openQuickAdd('cmd'));
+
     document.getElementById('close-quick-add').addEventListener('click', closeQuickAdd);
     quickModal.addEventListener('click', (e) => { if (e.target === quickModal) closeQuickAdd(); });
     document.getElementById('mode-nlp-btn').addEventListener('click', () => switchEntryMode('nlp'));
     document.getElementById('mode-sms-btn').addEventListener('click', () => switchEntryMode('sms'));
-    document.getElementById('mode-cmd-btn').addEventListener('click', () => switchEntryMode('cmd'));
+    const mCmdBtn = document.getElementById('mode-cmd-btn'); if (mCmdBtn) mCmdBtn.addEventListener('click', () => switchEntryMode('cmd'));
     document.getElementById('cmd-search-input').addEventListener('input', (e) => renderCommandsList(e.target.value));
 
     document.addEventListener('keydown', (e) => {
@@ -3230,32 +3563,51 @@
       }
     });
 
-    // Native Keypad & NLP Form
+    // Native Keypad & NLP Form (auto-hide built-in numpad when iOS/mobile keyboard opens)
+    const splitAmt2In = document.getElementById('split-amt-2');
+    const handleKpInputBlur = () => {
+      setTimeout(() => {
+        const act = document.activeElement;
+        if (act !== nlpInput && act !== splitAmt2In) setKpTyping(false);
+      }, 120);
+    };
     nlpInput.addEventListener('input', updateNlpPreview);
+    nlpInput.addEventListener('focus', () => setKpTyping(true));
+    nlpInput.addEventListener('blur', handleKpInputBlur);
+    nlpInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && evalKpExpr(kpExpr) <= 0) {
+        e.preventDefault();
+        try { nlpInput.blur(); } catch (_) {}
+        setKpTyping(false);
+      }
+    });
+    if (splitAmt2In) {
+      splitAmt2In.addEventListener('focus', () => setKpTyping(true));
+      splitAmt2In.addEventListener('blur', handleKpInputBlur);
+    }
+    const kpDoneBtn = document.getElementById('kp-kb-done-btn');
+    if (kpDoneBtn) kpDoneBtn.addEventListener('click', () => {
+      try { nlpInput.blur(); if (splitAmt2In) splitAmt2In.blur(); } catch (_) {}
+      setKpTyping(false);
+      N.haptic('light');
+    });
+    const kpHeroEl = document.querySelector('#nlp-form .kp-hero');
+    if (kpHeroEl) kpHeroEl.addEventListener('click', (e) => {
+      if (e.target.closest('#kp-curr-select')) return;
+      if (document.getElementById('nlp-form').classList.contains('kp-typing')) {
+        try { nlpInput.blur(); if (splitAmt2In) splitAmt2In.blur(); } catch (_) {}
+        setKpTyping(false);
+      }
+    });
     document.getElementById('kp-more-btn').addEventListener('click', () => {
       document.getElementById('kp-more-panel').classList.toggle('hidden');
       N.haptic('light');
     });
-    document.getElementById('kp-curr-btn').addEventListener('click', () => {
-      const pool = Array.from(new Set([state.currency, 'USD', state.remitCurrency, 'INR', 'PKR', 'AED', 'SAR', 'GBP', 'EUR']));
-      const idx = pool.indexOf(kpCurrency);
-      kpCurrency = pool[(idx + 1) % pool.length];
+    document.getElementById('kp-curr-select').addEventListener('change', (e) => {
+      kpCurrency = e.target.value || state.currency;
       N.haptic('light');
       refreshKpUI();
     });
-    document.querySelectorAll('[data-entry-kind]').forEach((btn) => btn.addEventListener('click', () => {
-      kpKind = btn.dataset.entryKind;
-      N.haptic('light');
-      const catSel = document.getElementById('nlp-category');
-      if (kpKind === 'income') {
-        if (state.categories.some((k) => k.name === 'Income')) catSel.value = 'Income';
-      } else if (catSel.value === 'Income') {
-        const firstExp = state.categories.find((k) => !k.isSystem);
-        if (firstExp) catSel.value = firstExp.name;
-      }
-      renderKpCategoryStrip();
-      refreshKpUI();
-    }));
     document.querySelectorAll('[data-kp]').forEach((btn) => btn.addEventListener('click', () => {
       const key = btn.dataset.kp;
       N.haptic('light');
@@ -3275,16 +3627,21 @@
       refreshKpUI();
     }));
     document.getElementById('toggle-split-btn').addEventListener('click', () => document.getElementById('split-panel').classList.toggle('hidden'));
-    document.getElementById('receipt-file-input').addEventListener('change', (e) => {
+    document.getElementById('receipt-file-input').addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => { state.pendingReceiptDataUrl = reader.result; document.getElementById('receipt-btn-label').textContent = 'Ready ✓'; };
-      reader.readAsDataURL(file);
+      document.getElementById('receipt-btn-label').textContent = 'Saving...';
+      const compressed = await C.compressReceiptImage(file, 1080, 0.72);
+      if (compressed) {
+        state.pendingReceiptDataUrl = compressed;
+        document.getElementById('receipt-btn-label').textContent = 'Ready ✓';
+      } else {
+        document.getElementById('receipt-btn-label').textContent = 'Receipt';
+      }
     });
     document.getElementById('nlp-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const rawNote = nlpInput.value.trim();
-      const parsed = rawNote ? C.parseNaturalInput(rawNote, state) : { label: '', amountFloat: 0, origCurrency: kpCurrency, type: kpKind };
+      const parsed = rawNote ? C.parseNaturalInput(rawNote, state) : { label: '', amountFloat: 0, origCurrency: kpCurrency, type: 'expense' };
       const kpAmt = evalKpExpr(kpExpr);
       const amountFloat = kpAmt > 0 ? kpAmt : parsed.amountFloat;
       if (!amountFloat || amountFloat <= 0) {
@@ -3306,17 +3663,17 @@
       const receiptUrl = state.pendingReceiptDataUrl;
 
       // Merchant memory
-      if (document.getElementById('remember-merchant-chk').checked && finalLabel && kpKind === 'expense') {
+      if (document.getElementById('remember-merchant-chk').checked && finalLabel) {
         const key = finalLabel.toLowerCase();
         if (key.length >= 2) state.merchantRules[key] = { category, account };
       }
 
       if (splitOpen && split2Minor > 0 && split2Minor < totalMinor) {
         const cat2 = document.getElementById('split-cat-2').value;
-        logTransaction({ label: `${finalLabel} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: kpKind, dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
-        logTransaction({ label: `${finalLabel} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: kpKind, dateISO, splitNote: 'Split 2/2', receiptUrl });
+        logTransaction({ label: `${finalLabel} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: 'expense', dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
+        logTransaction({ label: `${finalLabel} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: 'expense', dateISO, splitNote: 'Split 2/2', receiptUrl });
       } else {
-        logTransaction({ label: finalLabel, amountMinor: totalMinor, category, account, type: kpKind, dateISO, splitNote: fxNote, receiptUrl });
+        logTransaction({ label: finalLabel, amountMinor: totalMinor, category, account, type: 'expense', dateISO, splitNote: fxNote, receiptUrl });
       }
       kpExpr = ''; kpCurrency = c; nlpInput.value = '';
       document.getElementById('nlp-preview-chips').innerHTML = '';
@@ -3340,6 +3697,57 @@
       logTransaction({ label: res.label, amountMinor: baseM, category: res.category, account: res.account, type: res.type, dateISO: C.todayISO(), splitNote: origCurr !== state.currency ? `${origCurr} ${res.amountFloat}` : '' });
       document.getElementById('sms-textarea').value = ''; out.innerHTML = ''; closeQuickAdd();
     });
+
+    // Bank Statement CSV Importer (on-device preview & confirm)
+    let pendingCsvRows = [];
+    const csvInput = document.getElementById('csv-file-input');
+    const csvPrev = document.getElementById('csv-import-preview');
+    const csvActs = document.getElementById('csv-import-actions');
+    const csvAccSel = document.getElementById('csv-import-account');
+    if (csvInput && csvPrev && csvActs && csvAccSel) {
+      csvInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingCsvRows = C.parseBankCsv(reader.result, state);
+          if (!pendingCsvRows.length) {
+            showToast('No valid transactions found in CSV', false);
+            csvPrev.classList.add('hidden'); csvActs.classList.add('hidden');
+            return;
+          }
+          csvAccSel.innerHTML = accOptionsHtml('salary');
+          csvPrev.innerHTML = pendingCsvRows.map((r, idx) => `
+            <label class="flex-between text-xs" style="padding:5px 6px; border-bottom:1px solid var(--border); gap:8px; cursor:pointer;">
+              <input type="checkbox" data-csv-idx="${idx}" checked style="width:auto;" />
+              <span class="truncate" style="flex:1;">${escapeHtml(r.dateISO)} • ${escapeHtml(r.label)}</span>
+              <strong class="tabular ${r.type === 'income' ? 'text-accent' : ''}">${r.type === 'income' ? '+' : '-'}${r.origCurrency} ${r.amountFloat}</strong>
+            </label>`).join('');
+          csvPrev.querySelectorAll('input[data-csv-idx]').forEach((chk) => chk.addEventListener('change', () => {
+            const idx = Number(chk.dataset.csvIdx);
+            if (pendingCsvRows[idx]) pendingCsvRows[idx].selected = chk.checked;
+          }));
+          csvPrev.classList.remove('hidden');
+          csvActs.classList.remove('hidden');
+        };
+        reader.readAsText(file);
+      });
+      document.getElementById('csv-import-confirm-btn').addEventListener('click', () => {
+        const chosen = pendingCsvRows.filter((r) => r.selected);
+        if (!chosen.length) { showToast('Select at least one row to import', false); return; }
+        const acc = csvAccSel.value || 'salary';
+        const rates = buildEffectiveAssetRates();
+        chosen.forEach((r) => {
+          const baseM = C.convertAssetToBaseMinor(r.amountFloat, r.origCurrency, state.currency, rates);
+          logTransaction({ label: r.label, amountMinor: baseM, category: r.category, account: acc, type: r.type, dateISO: r.dateISO, splitNote: r.origCurrency !== state.currency ? `${r.origCurrency} ${r.amountFloat}` : '' });
+        });
+        pendingCsvRows = [];
+        csvInput.value = '';
+        csvPrev.innerHTML = ''; csvPrev.classList.add('hidden'); csvActs.classList.add('hidden');
+        closeQuickAdd();
+        showToast(`Imported ${chosen.length} statement entr${chosen.length === 1 ? 'y' : 'ies'}`, false);
+      });
+    }
 
     document.getElementById('reset-cycle-bills-btn').addEventListener('click', () => {
       if (!state.bills.length) return;
@@ -3380,6 +3788,10 @@
     }));
     document.getElementById('nisab-silver-btn').addEventListener('click', () => { state.nisabBasis = 'silver'; renderWealth(); persistState(); });
     document.getElementById('nisab-gold-btn').addEventListener('click', () => { state.nisabBasis = 'gold'; renderWealth(); persistState(); });
+    const zkFullClick = document.getElementById('zakat-stock-full-btn');
+    if (zkFullClick) zkFullClick.addEventListener('click', () => { state.zakatStockMethod = 'full'; renderWealth(); persistState(); });
+    const zkLtClick = document.getElementById('zakat-stock-lt-btn');
+    if (zkLtClick) zkLtClick.addEventListener('click', () => { state.zakatStockMethod = 'long_term'; renderWealth(); persistState(); });
     document.getElementById('hawl-start-input').addEventListener('change', (e) => { state.hawlStartDate = e.target.value || C.todayISO(); renderWealth(); persistState(); });
     document.getElementById('toggle-zakat-breakdown').addEventListener('click', () => { state.showZakatBreakdown = !state.showZakatBreakdown; renderWealth(); persistState(); });
 
@@ -3473,8 +3885,12 @@
       document.getElementById('lock-error-msg').textContent = '';
       renderLockDots(false);
       if (lockBuffer.length === targetLen) {
-        const hashed = await C.hashPin(lockBuffer);
-        if (hashed === state.pinHash) {
+        const ok = await C.verifyPin(lockBuffer, state.pinHash);
+        if (ok) {
+          if (!String(state.pinHash || '').startsWith('pbkdf2$')) {
+            state.pinHash = await C.hashPin(lockBuffer);
+            persistState();
+          }
           N.haptic('success');
           closeAppLock();
         } else {
@@ -3708,8 +4124,8 @@
     // Design System & Receipt Modal
     const designModal = document.getElementById('design-modal');
     const openDesign = () => { renderStateSim('idle'); designModal.classList.add('open'); syncModalBodyLock(); };
-    document.getElementById('sidebar-design-btn').addEventListener('click', openDesign);
-    document.getElementById('header-design-btn').addEventListener('click', openDesign);
+    const sbDesign = document.getElementById('sidebar-design-btn'); if (sbDesign) sbDesign.addEventListener('click', openDesign);
+    const setDesClick2 = document.getElementById('settings-design-btn'); if (setDesClick2) setDesClick2.addEventListener('click', openDesign);
     document.getElementById('close-design-modal').addEventListener('click', () => { designModal.classList.remove('open'); syncModalBodyLock(); });
     designModal.addEventListener('click', (e) => { if (e.target === designModal) { designModal.classList.remove('open'); syncModalBodyLock(); } });
     document.querySelectorAll('[data-accent-pick]').forEach((b) => b.addEventListener('click', () => { state.accent = b.dataset.accentPick; renderAll(); showToast(`Accent: ${state.accent}`, false); }));
@@ -3740,23 +4156,724 @@
     return { openAppLock };
   }
 
+
+
+  // --- OTHER ASSETS (Property, Vehicles, Fixed Deposits, Private Equity) ---
+  function getOtherAssetValueMinor(asset, targetCurr = state.currency) {
+    if (!asset) return 0;
+    return C.convertAssetToBaseMinor(Number(asset.currentValue) || 0, asset.currency || targetCurr, targetCurr, buildEffectiveAssetRates());
+  }
+
+  function openAddOtherAssetSheet(existing = null) {
+    const isEdit = Boolean(existing);
+    const allOpts = C.ALL_BILL_CURRENCIES.map((code) => `<option value="${code}" ${(existing ? existing.currency : state.currency) === code ? 'selected' : ''}>${code}</option>`).join('');
+    const types = [
+      { id: 'property', label: '🏠 Real Estate / Plot', defaultZakat: true },
+      { id: 'home', label: '🏡 Personal Residence (Exempt)', defaultZakat: false },
+      { id: 'vehicle', label: '🚗 Vehicle / Car (Exempt)', defaultZakat: false },
+      { id: 'deposit', label: '🏦 Fixed Deposit / Savings Cert', defaultZakat: true },
+      { id: 'business', label: '💼 Private Business / Equity', defaultZakat: true },
+      { id: 'other', label: '✨ Collectibles / Other', defaultZakat: false }
+    ];
+    const selType = existing ? existing.assetType : 'property';
+    const typeOpts = types.map((t) => `<option value="${t.id}" ${t.id === selType ? 'selected' : ''}>${t.label}</option>`).join('');
+
+    openEditModal(isEdit ? 'Edit Asset' : 'Add Other Asset', `
+      <div><label class="field-label">Asset Category</label><select id="oa-type-sel" name="assetType">${typeOpts}</select></div>
+      <div><label class="field-label">Asset Name</label><input name="name" placeholder="e.g. DHA Plot, Toyota Land Cruiser, Savings Cert" value="${escapeHtml(existing ? existing.name : '')}" required /></div>
+      <div class="grid-2">
+        <div><label class="field-label">Native Currency</label><select name="currency">${allOpts}</select></div>
+        <div><label class="field-label">Purchase Cost</label><input name="purchaseCost" type="number" step="any" min="0" value="${existing ? existing.purchaseCost : ''}" placeholder="0" class="tabular" /></div>
+      </div>
+      <div><label class="field-label">Current Estimated Value</label><input name="currentValue" type="number" step="any" min="0" value="${existing ? existing.currentValue : ''}" placeholder="0" class="tabular" required /></div>
+      <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer; gap:10px;">
+        <div>
+          <div class="text-xs fw-bold">Include in Zakat Calculation</div>
+          <div class="text-xxs text-muted">If checked, we'll remind you to refresh its value near your Zakat due date. Personal cars & homes stay quiet.</div>
+        </div>
+        <input id="oa-zakat-chk" name="zakatable" type="checkbox" ${(existing ? existing.zakatable : true) ? 'checked' : ''} style="width:auto;" />
+      </label>
+    `, (fd) => {
+      const name = (fd.get('name') || '').trim();
+      const assetType = fd.get('assetType') || 'property';
+      const currency = fd.get('currency') || state.currency;
+      const purchaseCost = Math.max(0, parseFloat(fd.get('purchaseCost')) || 0);
+      const currentValue = Math.max(0, parseFloat(fd.get('currentValue')) || 0);
+      const zakatable = Boolean(document.getElementById('oa-zakat-chk')?.checked);
+      if (!name || currentValue <= 0) { showToast('Enter a valid name and current value', false); return false; }
+      if (!Array.isArray(state.otherAssets)) state.otherAssets = [];
+      if (isEdit) {
+        existing.name = name; existing.assetType = assetType; existing.currency = currency;
+        existing.purchaseCost = purchaseCost; existing.currentValue = currentValue;
+        existing.zakatable = zakatable; existing.updatedAtISO = C.todayISO();
+        showToast(`Updated "${name}"`, false);
+      } else {
+        state.otherAssets.push({
+          id: 'oa_' + Date.now(), name, assetType, currency, purchaseCost, currentValue,
+          zakatable, updatedAtISO: C.todayISO()
+        });
+        showToast(`Added "${name}" to Net Worth`, false);
+      }
+    }, isEdit ? 'Save Changes' : 'Add to Net Worth');
+
+    const typeSel = document.getElementById('oa-type-sel');
+    const zkChk = document.getElementById('oa-zakat-chk');
+    if (typeSel && zkChk && !isEdit) {
+      typeSel.addEventListener('change', () => {
+        const hit = types.find((t) => t.id === typeSel.value);
+        if (hit) zkChk.checked = hit.defaultZakat;
+      });
+    }
+  }
+
+  function openQuickRevalueAsset(asset) {
+    openEditModal(`Update Value • ${asset.name}`, `
+      <div class="text-xs text-muted">Last updated: ${C.fmtShort(asset.updatedAtISO || C.todayISO())} • Native currency: <strong>${escapeHtml(asset.currency)}</strong></div>
+      <div><label class="field-label">New Estimated Value (${escapeHtml(asset.currency)})</label><input name="currentValue" type="number" step="any" min="0" value="${asset.currentValue}" class="tabular" required /></div>
+    `, (fd) => {
+      const val = Math.max(0, parseFloat(fd.get('currentValue')) || 0);
+      if (val <= 0) { showToast('Value must be greater than 0', false); return false; }
+      asset.currentValue = val;
+      asset.updatedAtISO = C.todayISO();
+      showToast(`Refreshed value for "${asset.name}"`, false);
+    }, 'Update Value');
+  }
+
+  function renderOtherAssets() {
+    const grid = document.getElementById('other-assets-grid');
+    const totalEl = document.getElementById('other-assets-total');
+    const subEl = document.getElementById('other-assets-sub');
+    const banner = document.getElementById('other-assets-zakat-banner');
+    const bannerTxt = document.getElementById('other-assets-zakat-text');
+    if (!grid) return;
+    const c = state.currency;
+    const list = Array.isArray(state.otherAssets) ? state.otherAssets : [];
+    const totalMinor = list.reduce((s, a) => s + getOtherAssetValueMinor(a, c), 0);
+    const zkMinor = list.filter((a) => a.zakatable).reduce((s, a) => s + getOtherAssetValueMinor(a, c), 0);
+    if (totalEl) totalEl.textContent = C.formatMoney(totalMinor, c);
+    if (subEl) subEl.textContent = list.length
+      ? `${list.length} asset${list.length === 1 ? '' : 's'} tracked • Zakatable portion: ${C.formatMoney(zkMinor, c)}`
+      : 'Real estate, vehicles, fixed deposits & private equity — auto-converted to ' + c;
+
+    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor);
+    const stale = z.staleZakatableAssets || [];
+    if (banner && bannerTxt) {
+      if (stale.length > 0) {
+        bannerTxt.textContent = `Zakat due in ${z.hawlDaysRemaining} day${z.hawlDaysRemaining === 1 ? '' : 's'} — ${stale.length} zakatable asset${stale.length === 1 ? '' : 's'} due for a value check.`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    if (!list.length) {
+      grid.innerHTML = `<div class="card-surface empty-state-box" style="grid-column:1/-1;">
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M8 22L24 10l16 12v16a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V22Z" stroke="var(--accent)" stroke-width="2" stroke-opacity="0.7"/><path d="M19 40V28h10v12" stroke="var(--accent)" stroke-width="2" stroke-opacity="0.85"/></svg>
+        <div class="text-xs text-muted">No other assets added yet. Add property, a car, or fixed deposits to complete your Net Worth.</div>
+      </div>`;
+      return;
+    }
+
+    const icons = { property: '🏠', home: '🏡', vehicle: '🚗', deposit: '🏦', business: '💼', other: '✨' };
+    grid.innerHTML = list.map((a) => {
+      const valBase = getOtherAssetValueMinor(a, c);
+      const costBase = C.convertAssetToBaseMinor(Number(a.purchaseCost) || 0, a.currency || c, c, buildEffectiveAssetRates());
+      const diff = costBase > 0 ? valBase - costBase : 0;
+      const pct = costBase > 0 ? Math.round((diff / costBase) * 100) : null;
+      const needsZakatCheck = stale.some((x) => x.id === a.id);
+      return `<div class="card-surface stack-sm" style="padding:14px;">
+        <div class="flex-between" style="gap:8px;">
+          <div class="flex-row" style="gap:8px; min-width:0;">
+            <span style="font-size:20px;">${icons[a.assetType] || '✨'}</span>
+            <div style="min-width:0;">
+              <div class="fw-bold text-sm truncate">${escapeHtml(a.name)}</div>
+              <div class="text-xxs text-muted">Updated ${C.fmtShort(a.updatedAtISO || C.todayISO())}${a.currency !== c ? ` • ${escapeHtml(a.currency)} ${Number(a.currentValue).toLocaleString('en-US')}` : ''}</div>
+            </div>
+          </div>
+          <span class="tag-chip ${a.zakatable ? 'tag-gold' : ''}" style="font-size:10px; flex-shrink:0;">${a.zakatable ? 'Zakatable' : 'Exempt'}</span>
+        </div>
+        <div class="flex-between" style="align-items:baseline;">
+          <div class="sensitive tabular fw-extra" style="font-size:18px;">${C.formatMoney(valBase, c)}</div>
+          ${pct !== null ? `<span class="text-xxs fw-bold ${diff >= 0 ? 'text-accent' : 'text-rose'}">${diff >= 0 ? '+' : ''}${pct}% vs cost</span>` : ''}
+        </div>
+        ${needsZakatCheck ? '<div class="text-xxs fw-bold" style="color:#E5B85C;">Zakat due soon — confirm current market value</div>' : ''}
+        <div class="flex-between" style="gap:6px; padding-top:4px;">
+          <button type="button" class="btn-secondary oa-reval-btn" data-oa-id="${a.id}" style="flex:1; padding:6px 10px; font-size:12px;">Update Value</button>
+          <button type="button" class="icon-btn oa-edit-btn" data-oa-id="${a.id}" aria-label="Edit asset">${C.icon('pencil', 14)}</button>
+          <button type="button" class="icon-btn oa-del-btn" data-oa-id="${a.id}" aria-label="Delete asset">${C.icon('trash', 14)}</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('.oa-reval-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const item = state.otherAssets.find((x) => x.id === btn.dataset.oaId);
+      if (item) openQuickRevalueAsset(item);
+    }));
+    grid.querySelectorAll('.oa-edit-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const item = state.otherAssets.find((x) => x.id === btn.dataset.oaId);
+      if (item) openAddOtherAssetSheet(item);
+    }));
+    grid.querySelectorAll('.oa-del-btn').forEach((btn) => btn.addEventListener('click', () => {
+      state.otherAssets = state.otherAssets.filter((x) => x.id !== btn.dataset.oaId);
+      renderAll();
+      showToast('Removed asset', false);
+    }));
+  }
+
+  // --- CELEBRATION CONFETTI MICRO-INTERACTION ---
+  function triggerCelebration() {
+    const canvas = document.getElementById('mizan-confetti-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.display = 'block';
+    const colors = ['#10B981', '#34D399', '#E5B85C', '#38BDF8', '#A78BFA', '#FFFFFF'];
+    const parts = Array.from({ length: 58 }, () => ({
+      x: canvas.width * (0.25 + Math.random() * 0.5),
+      y: canvas.height * 0.38,
+      vx: (Math.random() - 0.5) * 9,
+      vy: -4 - Math.random() * 8,
+      size: 4 + Math.random() * 5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25,
+      life: 1
+    }));
+    let frame = 0;
+    const step = () => {
+      frame++;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      parts.forEach((p) => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.28; p.rot += p.vrot; p.life -= 0.016;
+        if (p.life > 0 && p.y < canvas.height + 20) {
+          alive = true;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        }
+      });
+      if (alive && frame < 95) requestAnimationFrame(step);
+      else { ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none'; }
+    };
+    requestAnimationFrame(step);
+  }
+
+  // --- INTERACTIVE ANALYTICS: CATEGORY DONUT + 6-CYCLE CASH-FLOW BARS ---
+  function renderPulseAnalytics(scopeTx, c) {
+    const donutEl = document.getElementById('pulse-donut-chart');
+    const barEl = document.getElementById('pulse-cashflow-chart');
+    if (!donutEl || !barEl) return;
+
+    const catTotals = {};
+    let totalExp = 0;
+    scopeTx.filter((t) => t.type === 'expense').forEach((t) => {
+      catTotals[t.category] = (catTotals[t.category] || 0) + t.amountMinor;
+      totalExp += t.amountMinor;
+    });
+    const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    if (!entries.length || totalExp <= 0) {
+      donutEl.innerHTML = '<div class="text-xs text-muted" style="padding:28px 0;">Log expenses to see your interactive category breakdown.</div>';
+    } else {
+      const r = 56, circ = 2 * Math.PI * r;
+      let offset = 0;
+      const slices = entries.map(([cat, amt]) => {
+        const meta = getCatMeta(cat);
+        const pct = amt / totalExp;
+        const dash = Math.max(2, pct * circ);
+        const seg = { cat, amt, pct: Math.round(pct * 100), color: meta.color || '#10B981', icon: meta.icon || '•', dash, offset };
+        offset += dash;
+        return seg;
+      });
+      donutEl.innerHTML = `
+        <svg viewBox="0 0 150 150" width="148" height="148" aria-label="Category spending donut chart">
+          <circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--border)" stroke-width="18" />
+          ${slices.map((s) => `<circle class="chart-svg-hit donut-slice" data-dcat="${escapeHtml(s.cat)}" data-damt="${escapeHtml(C.formatMoney(s.amt, c))}" data-dpct="${s.pct}" cx="75" cy="75" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${s.dash} ${circ - s.dash}" stroke-dashoffset="${-s.offset}" transform="rotate(-90 75 75)" />`).join('')}
+          <text id="donut-center-lbl" x="75" y="70" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-weight="600">TOTAL SPENT</text>
+          <text id="donut-center-val" x="75" y="86" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="800" class="tabular">${escapeHtml(C.formatMoney(totalExp, c))}</text>
+        </svg>
+        <div class="donut-legend">
+          ${slices.map((s) => `<button type="button" class="donut-leg-btn" data-dcat="${escapeHtml(s.cat)}" data-damt="${escapeHtml(C.formatMoney(s.amt, c))}" data-dpct="${s.pct}">
+            <span class="flex-row truncate" style="gap:5px;"><span class="donut-swatch" style="background:${s.color};"></span><span class="truncate">${escapeHtml(s.cat)}</span></span>
+            <strong class="tabular">${s.pct}%</strong>
+          </button>`).join('')}
+        </div>`;
+      const pill = document.getElementById('donut-hover-pill');
+      const cLbl = document.getElementById('donut-center-lbl');
+      const cVal = document.getElementById('donut-center-val');
+      donutEl.querySelectorAll('[data-dcat]').forEach((el) => {
+        const showTip = () => {
+          if (pill) pill.textContent = `${el.dataset.dcat}: ${el.dataset.damt} (${el.dataset.dpct}%)`;
+          if (cLbl) cLbl.textContent = el.dataset.dcat.slice(0, 14).toUpperCase();
+          if (cVal) cVal.textContent = el.dataset.damt;
+        };
+        el.addEventListener('mouseenter', showTip);
+        el.addEventListener('click', () => {
+          showTip();
+          activeCatFilter = activeCatFilter === el.dataset.dcat ? '' : el.dataset.dcat;
+          renderPulse();
+        });
+      });
+    }
+
+    const cycles = [];
+    for (let off = -5; off <= 0; off++) {
+      const b = C.getCycleBounds(off, state.paydayDay, state.weekendRule);
+      const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, b));
+      const inc = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
+      const exp = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
+      const sav = txs.filter((t) => t.type === 'saving' || t.type === 'investment').reduce((s, t) => s + t.amountMinor, 0);
+      cycles.push({ label: b.shortMonth, inc, exp, sav });
+    }
+    const maxVal = Math.max(1, ...cycles.flatMap((x) => [x.inc, x.exp, x.sav]));
+    const W = 310, H = 148, padB = 24, padT = 12, plotH = H - padB - padT;
+    const grpW = W / cycles.length;
+    barEl.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-height:175px;" aria-label="6-cycle cash flow chart">
+        ${cycles.map((cy, i) => {
+          const x0 = i * grpW + 8;
+          const bw = 9;
+          const hInc = Math.max(2, Math.round((cy.inc / maxVal) * plotH));
+          const hExp = Math.max(2, Math.round((cy.exp / maxVal) * plotH));
+          const hSav = Math.max(2, Math.round((cy.sav / maxVal) * plotH));
+          const tip = `${cy.label}: In ${C.formatMoney(cy.inc, c)} • Out ${C.formatMoney(cy.exp, c)} • Saved ${C.formatMoney(cy.sav, c)}`;
+          return `<g class="chart-svg-hit cf-bar-grp" data-cftip="${escapeHtml(tip)}">
+            <rect x="${x0}" y="${padT + plotH - hInc}" width="${bw}" height="${hInc}" rx="3" fill="#34D399" />
+            <rect x="${x0 + bw + 3}" y="${padT + plotH - hExp}" width="${bw}" height="${hExp}" rx="3" fill="#F43F5E" />
+            <rect x="${x0 + (bw + 3) * 2}" y="${padT + plotH - hSav}" width="${bw}" height="${hSav}" rx="3" fill="#38BDF8" />
+            <text x="${x0 + 15}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="9">${escapeHtml(cy.label)}</text>
+          </g>`;
+        }).join('')}
+      </svg>`;
+    const cfPill = document.getElementById('cashflow-hover-pill');
+    barEl.querySelectorAll('.cf-bar-grp').forEach((g) => {
+      const upd = () => { if (cfPill) cfPill.textContent = g.dataset.cftip; };
+      g.addEventListener('mouseenter', upd);
+      g.addEventListener('click', upd);
+    });
+  }
+
+  // --- INTERACTIVE WEALTH: NET WORTH GROWTH CURVE ---
+  function renderNetWorthCurve() {
+    const el = document.getElementById('wealth-nw-curve');
+    const deltaEl = document.getElementById('nw-curve-delta');
+    if (!el) return;
+    const c = state.currency;
+    const nwNow = computeNetWorthBreakdown(c).netWorthMinor;
+    const pts = [];
+    let running = nwNow;
+    for (let off = 0; off >= -5; off--) {
+      const b = C.getCycleBounds(off, state.paydayDay, state.weekendRule);
+      pts.unshift({ label: b.shortMonth, val: Math.max(0, running) });
+      const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, b));
+      const netFlow = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0) - txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
+      running = Math.max(0, running - (netFlow || Math.round(nwNow * 0.025)));
+    }
+    const first = pts[0].val || 1;
+    const pctDiff = Math.round(((nwNow - first) / Math.max(1, first)) * 100);
+    if (deltaEl) deltaEl.textContent = `${pctDiff >= 0 ? '+' : ''}${pctDiff}% (6 cycles)`;
+    const minV = Math.min(...pts.map((p) => p.val)) * 0.92;
+    const maxV = Math.max(1, ...pts.map((p) => p.val)) * 1.04;
+    const W = 540, H = 150, padX = 28, padT = 18, padB = 26;
+    const coords = pts.map((p, i) => ({
+      ...p,
+      x: padX + (i / (pts.length - 1)) * (W - padX * 2),
+      y: padT + (1 - (p.val - minV) / Math.max(1, maxV - minV)) * (H - padT - padB)
+    }));
+    const linePath = coords.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${H - padB} L${coords[0].x.toFixed(1)},${H - padB} Z`;
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-height:165px;" aria-label="Net worth growth curve">
+        <defs>
+          <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10B981" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="#10B981" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d="${areaPath}" fill="url(#nwGrad)" />
+        <path d="${linePath}" fill="none" stroke="#10B981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${coords.map((p) => `<g class="chart-svg-hit nw-pt" data-nwtip="${escapeHtml(p.label + ': ' + C.formatMoney(p.val, c))}">
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#10B981" stroke="var(--card)" stroke-width="2" />
+          <text x="${p.x.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="var(--muted)" font-size="10">${escapeHtml(p.label)}</text>
+        </g>`).join('')}
+      </svg>`;
+    el.querySelectorAll('.nw-pt').forEach((g) => {
+      const upd = () => { if (deltaEl) deltaEl.textContent = g.dataset.nwtip; };
+      g.addEventListener('mouseenter', upd);
+      g.addEventListener('click', upd);
+    });
+  }
+
+  // --- PRINTABLE MONTHLY WEALTH & ZAKAT REPORT (PDF) ---
+  function openMonthlyReportModal() {
+    const modal = document.getElementById('report-modal');
+    const body = document.getElementById('report-print-body');
+    if (!modal || !body) return;
+    const c = state.currency;
+    const range = getActivePeriodRange();
+    const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
+    const inc = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
+    const exp = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
+    const sav = txs.filter((t) => t.type === 'saving').reduce((s, t) => s + t.amountMinor, 0);
+    const inv = txs.filter((t) => t.type === 'investment').reduce((s, t) => s + t.amountMinor, 0);
+    const nw = computeNetWorthBreakdown(c).netWorthMinor;
+    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor);
+    const catTotals = {};
+    txs.filter((t) => t.type === 'expense').forEach((t) => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amountMinor; });
+    const topCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+    body.innerHTML = `
+      <div class="flex-between" style="border-bottom:1px solid var(--border); padding-bottom:10px;">
+        <div>
+          <div class="fw-extra" style="font-size:18px;">${escapeHtml(state.brandName || 'Mizan Wealth')} — Financial Statement</div>
+          <div class="text-xs text-muted">Period: ${escapeHtml(range.label)} • Currency: ${escapeHtml(c)} • Generated ${C.todayISO()}</div>
+        </div>
+        <div style="text-align:end;">
+          <div class="text-xxs text-muted">Total Net Worth</div>
+          <div class="tabular fw-extra text-accent" style="font-size:18px;">${C.formatMoney(nw, c)}</div>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="card-elevated" style="padding:10px;"><div class="text-xxs text-muted">Income</div><div class="tabular fw-bold text-accent">${C.formatMoney(inc, c)}</div></div>
+        <div class="card-elevated" style="padding:10px;"><div class="text-xxs text-muted">Spent</div><div class="tabular fw-bold">${C.formatMoney(exp, c)}</div></div>
+        <div class="card-elevated" style="padding:10px;"><div class="text-xxs text-muted">Saved</div><div class="tabular fw-bold text-accent">${C.formatMoney(sav, c)}</div></div>
+        <div class="card-elevated" style="padding:10px;"><div class="text-xxs text-muted">Invested</div><div class="tabular fw-bold text-sky">${C.formatMoney(inv, c)}</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card-elevated stack-sm" style="padding:12px;">
+          <div class="text-xs fw-bold">Spending Breakdown</div>
+          ${topCats.length ? topCats.map(([cat, amt]) => `<div class="flex-between text-xs"><span>${escapeHtml(cat)}</span><strong class="tabular">${C.formatMoney(amt, c)}</strong></div>`).join('') : '<div class="text-xs text-muted">No expenses in this period.</div>'}
+        </div>
+        <div class="card-elevated stack-sm" style="padding:12px;">
+          <div class="text-xs fw-bold">4-Madhhab Zakat Summary (${escapeHtml(z.madhhab.toUpperCase())})</div>
+          <div class="flex-between text-xs"><span>Net Zakatable Wealth</span><strong class="tabular">${C.formatMoney(z.netZakatable, c)}</strong></div>
+          <div class="flex-between text-xs"><span>Nisab (${escapeHtml(z.nisabBasis)})</span><strong class="tabular">${C.formatMoney(z.nisabMinor, c)}</strong></div>
+          <div class="flex-between text-xs"><span>Zakat Remaining Due</span><strong class="tabular text-accent">${C.formatMoney(z.remainingDue, c)}</strong></div>
+          <div class="flex-between text-xs"><span>Hawl Progress</span><strong class="tabular">${z.elapsedDays} / 354 days</strong></div>
+        </div>
+      </div>
+      <div class="card-elevated stack-sm" style="padding:12px;">
+        <div class="text-xs fw-bold">Account Balances</div>
+        ${getActiveAccounts(true).map((a) => `<div class="flex-between text-xs"><span>${escapeHtml(a.name)}</span><strong class="tabular">${C.formatMoney(a.balanceMinor, c)}</strong></div>`).join('')}
+      </div>
+    `;
+    modal.classList.add('open');
+    syncModalBodyLock();
+  }
+
+
+  function pdfAscii(str) {
+    return String(str || '')
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/[\u2022]/g, '*')
+      .replace(/[\u2192]/g, '->')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)');
+  }
+
+  function buildReportPdfBytes(reportData) {
+    const pageW = 595, pageH = 842, margin = 46;
+    const pages = [];
+    let ops = [];
+    let y = pageH - margin;
+
+    const pushPage = () => {
+      if (ops.length) pages.push(ops.join('\n'));
+      ops = [];
+      y = pageH - margin;
+    };
+    const ensureSpace = (need) => {
+      if (y - need < margin + 24) pushPage();
+    };
+    const drawRect = (x, yy, w, h, r, g, b) => {
+      ops.push(`${r} ${g} ${b} rg ${x.toFixed(1)} ${yy.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`);
+    };
+    const drawLine = (x1, y1, x2, y2, r, g, b) => {
+      ops.push(`${r} ${g} ${b} RG 0.6 w ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S`);
+    };
+    const drawText = (x, yy, text, size, bold, r, g, b) => {
+      ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${r} ${g} ${b} rg 1 0 0 1 ${x.toFixed(1)} ${yy.toFixed(1)} Tm (${pdfAscii(text)}) Tj ET`);
+    };
+    const drawRight = (rightX, yy, text, size, bold, r, g, b) => {
+      const clean = pdfAscii(text);
+      const approxW = clean.length * size * (bold ? 0.54 : 0.50);
+      drawText(Math.max(margin, rightX - approxW), yy, text, size, bold, r, g, b);
+    };
+
+    // Header Banner
+    drawRect(margin, y - 58, pageW - margin * 2, 58, 0.05, 0.43, 0.32);
+    drawText(margin + 16, y - 26, `${reportData.brand} - Financial & Zakat Report`, 15, true, 1, 1, 1);
+    drawText(margin + 16, y - 44, `Period: ${reportData.period}   |   Currency: ${reportData.currency}   |   Generated: ${reportData.date}`, 9.5, false, 0.85, 0.96, 0.92);
+    y -= 78;
+
+    // Net Worth Hero Strip
+    drawRect(margin, y - 44, pageW - margin * 2, 44, 0.95, 0.97, 0.96);
+    drawText(margin + 14, y - 18, 'TOTAL NET WORTH', 8.5, true, 0.35, 0.42, 0.40);
+    drawText(margin + 14, y - 35, reportData.netWorth, 15, true, 0.05, 0.43, 0.32);
+    drawRight(pageW - margin - 14, y - 18, '4-MADHHAB ZAKAT DUE', 8.5, true, 0.35, 0.42, 0.40);
+    drawRight(pageW - margin - 14, y - 35, reportData.zakatDue, 15, true, 0.09, 0.12, 0.16);
+    y -= 62;
+
+    // 4-Column Cash Flow Summary
+    const colW = (pageW - margin * 2 - 18) / 4;
+    const stats = [
+      ['INCOME', reportData.income],
+      ['SPENT', reportData.spent],
+      ['SAVED', reportData.saved],
+      ['INVESTED', reportData.invested]
+    ];
+    stats.forEach((st, idx) => {
+      const bx = margin + idx * (colW + 6);
+      drawRect(bx, y - 40, colW, 40, 0.96, 0.97, 0.98);
+      drawText(bx + 10, y - 15, st[0], 8, true, 0.42, 0.46, 0.50);
+      drawText(bx + 10, y - 31, st[1], 11, true, 0.09, 0.12, 0.16);
+    });
+    y -= 60;
+
+    const addSection = (title, rows) => {
+      ensureSpace(46);
+      drawText(margin, y, title.toUpperCase(), 10, true, 0.05, 0.43, 0.32);
+      drawLine(margin, y - 5, pageW - margin, y - 5, 0.82, 0.86, 0.88);
+      y -= 20;
+      if (!rows.length) {
+        drawText(margin + 4, y, 'No entries recorded.', 9.5, false, 0.45, 0.48, 0.52);
+        y -= 22;
+        return;
+      }
+      rows.forEach(([label, val], idx) => {
+        ensureSpace(22);
+        if (idx % 2 === 0) drawRect(margin, y - 5, pageW - margin * 2, 18, 0.98, 0.985, 0.99);
+        drawText(margin + 6, y, label, 9.5, false, 0.12, 0.15, 0.19);
+        drawRight(pageW - margin - 6, y, val, 9.5, true, 0.09, 0.12, 0.16);
+        y -= 19;
+      });
+      y -= 12;
+    };
+
+    addSection('Spending Breakdown', reportData.categories);
+    addSection(`4-Madhhab Zakat Summary (${reportData.madhhab})`, reportData.zakatRows);
+    addSection('Account Balances', reportData.accounts);
+    if (reportData.otherAssets.length) addSection('Other Assets', reportData.otherAssets);
+
+    // Footer on last page
+    drawLine(margin, 36, pageW - margin, 36, 0.85, 0.87, 0.90);
+    drawText(margin, 24, 'Generated locally & privately by Mizan Wealth (100% on-device).', 8, false, 0.48, 0.52, 0.56);
+    pushPage();
+
+    // Assemble PDF 1.4 objects
+    const objs = [];
+    const addObj = (body) => { objs.push(body); return objs.length; };
+    const catalogId = addObj(''); // 1
+    const pagesId = addObj('');   // 2
+    const f1Id = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+    const f2Id = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+    const pageIds = [];
+    pages.forEach((stream) => {
+      const contentId = addObj(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+      const pageId = addObj(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 ${f1Id} 0 R /F2 ${f2Id} 0 R >> >> /Contents ${contentId} 0 R >>`);
+      pageIds.push(pageId);
+    });
+    objs[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+    objs[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objs.forEach((body, idx) => {
+      offsets.push(pdf.length);
+      pdf += `${idx + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xrefStart = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objs.length; i++) {
+      pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer\n<< /Size ${objs.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+    const bytes = new Uint8Array(pdf.length);
+    for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+    return bytes;
+  }
+
+  function downloadMonthlyReportPdf() {
+    const c = state.currency;
+    const range = getActivePeriodRange();
+    const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
+    const inc = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
+    const exp = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
+    const sav = txs.filter((t) => t.type === 'saving').reduce((s, t) => s + t.amountMinor, 0);
+    const inv = txs.filter((t) => t.type === 'investment').reduce((s, t) => s + t.amountMinor, 0);
+    const nw = computeNetWorthBreakdown(c).netWorthMinor;
+    const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor);
+    const catTotals = {};
+    txs.filter((t) => t.type === 'expense').forEach((t) => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amountMinor; });
+    const topCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+    const pdfBytes = buildReportPdfBytes({
+      brand: state.brandName || 'Mizan Wealth',
+      period: range.label,
+      currency: c,
+      date: C.todayISO(),
+      netWorth: C.formatMoney(nw, c),
+      zakatDue: C.formatMoney(z.remainingDue, c),
+      income: C.formatMoney(inc, c),
+      spent: C.formatMoney(exp, c),
+      saved: C.formatMoney(sav, c),
+      invested: C.formatMoney(inv, c),
+      categories: topCats.map(([cat, amt]) => [cat, C.formatMoney(amt, c)]),
+      madhhab: z.madhhab.toUpperCase(),
+      zakatRows: [
+        ['Net Zakatable Wealth', C.formatMoney(z.netZakatable, c)],
+        [`Nisab Threshold (${z.nisabBasis})`, C.formatMoney(z.nisabMinor, c)],
+        ['Zakat Remaining Due (2.5%)', C.formatMoney(z.remainingDue, c)],
+        ['Hawl Progress', `${z.elapsedDays} / 354 lunar days`]
+      ],
+      accounts: getActiveAccounts(true).map((a) => [a.name, C.formatMoney(a.balanceMinor, c)]),
+      otherAssets: (state.otherAssets || []).map((oa) => [oa.name, C.formatMoney(getOtherAssetValueMinor(oa), c)])
+    });
+
+    const filename = `Mizan-Wealth-Report-${C.todayISO()}.pdf`;
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
+    showToast(`Downloaded ${filename}`, false);
+  }
+
+  // --- 3-STEP LUXURY WELCOME ONBOARDING ---
+  function bindOnboardingAndReport() {
+    const obModal = document.getElementById('onboarding-modal');
+    const repModal = document.getElementById('report-modal');
+    const openRepBtn = document.getElementById('open-pdf-report-btn');
+    if (openRepBtn) openRepBtn.addEventListener('click', openMonthlyReportModal);
+
+    const setPdfClick = document.getElementById('settings-pdf-btn');
+    if (setPdfClick) setPdfClick.addEventListener('click', openMonthlyReportModal);
+    const addOtherBtn = document.getElementById('open-add-other-asset-btn');
+    if (addOtherBtn) addOtherBtn.addEventListener('click', () => openAddOtherAssetSheet(null));
+    const jumpOtherBtn = document.getElementById('zakat-jump-other-btn');
+    if (jumpOtherBtn) jumpOtherBtn.addEventListener('click', () => setWealthSub('other'));
+    const closeRepBtn = document.getElementById('close-report-modal');
+    if (closeRepBtn) closeRepBtn.addEventListener('click', () => { repModal.classList.remove('open'); syncModalBodyLock(); });
+    if (repModal) repModal.addEventListener('click', (e) => { if (e.target === repModal) { repModal.classList.remove('open'); syncModalBodyLock(); } });
+    const dlPdfBtn = document.getElementById('download-report-pdf-btn');
+    if (dlPdfBtn) dlPdfBtn.addEventListener('click', downloadMonthlyReportPdf);
+    const printBtn = document.getElementById('print-report-btn');
+    if (printBtn) printBtn.addEventListener('click', () => {
+      try { window.print(); } catch (_) { downloadMonthlyReportPdf(); }
+    });
+
+    if (!obModal) return;
+    let obStep = 1;
+    let obCurr = state.currency || 'QAR';
+    const stepTitles = ['Step 1 of 3 • GCC Region & Language', 'Step 2 of 3 • Salary Cycle & Home Wallet', 'Step 3 of 3 • Personalize Your Modules'];
+    const syncObUI = () => {
+      [1, 2, 3].forEach((n) => {
+        document.getElementById(`ob-step-${n}`).classList.toggle('hidden', n !== obStep);
+        const dot = obModal.querySelector(`[data-ob-dot="${n}"]`);
+        if (dot) dot.classList.toggle('active', n <= obStep);
+      });
+      document.getElementById('ob-step-label').textContent = stepTitles[obStep - 1];
+      document.getElementById('ob-back-btn').classList.toggle('hidden', obStep === 1);
+      document.getElementById('ob-next-btn').textContent = obStep === 3 ? 'Finish Setup ✨' : 'Continue →';
+    };
+    const openOb = () => {
+      obStep = 1; obCurr = state.currency || 'QAR';
+      obModal.querySelectorAll('[data-ob-curr]').forEach((b) => b.classList.toggle('active', b.dataset.obCurr === obCurr));
+      document.getElementById('ob-lang-select').value = state.lang || 'en';
+      document.getElementById('ob-payday-input').value = state.paydayDay || 25;
+      document.getElementById('ob-weekend-select').value = state.weekendRule || 'Fri/Sat → Thu';
+      const obRemSel = document.getElementById('ob-remit-select');
+      if (obRemSel) {
+        obRemSel.innerHTML = Object.values(C.REMITTANCE_WALLETS).map((r) => `<option value="${r.code}">${r.flag} ${r.code} — ${r.country}</option>`).join('') + '<option value="NONE">Hide Home Wallet (Local Only)</option>';
+        obRemSel.value = state.modules.homeWallet ? (state.remitCurrency || 'PKR') : 'NONE';
+      }
+      obModal.querySelectorAll('[data-ob-mod]').forEach((chk) => { chk.checked = Boolean(state.modules[chk.dataset.obMod]); });
+      syncObUI();
+      obModal.classList.add('open');
+      syncModalBodyLock();
+    };
+
+    const setObBtn = document.getElementById('settings-onboarding-btn');
+    if (setObBtn) setObBtn.addEventListener('click', openOb);
+    const closeOb = () => { obModal.classList.remove('open'); syncModalBodyLock(); };
+    document.getElementById('close-onboarding-btn').addEventListener('click', closeOb);
+    obModal.addEventListener('click', (e) => { if (e.target === obModal) closeOb(); });
+    obModal.querySelectorAll('[data-ob-curr]').forEach((btn) => btn.addEventListener('click', () => {
+      obCurr = btn.dataset.obCurr;
+      obModal.querySelectorAll('[data-ob-curr]').forEach((b) => b.classList.toggle('active', b === btn));
+    }));
+    document.getElementById('ob-back-btn').addEventListener('click', () => { if (obStep > 1) { obStep--; syncObUI(); } });
+    document.getElementById('ob-next-btn').addEventListener('click', () => {
+      if (obStep < 3) { obStep++; syncObUI(); return; }
+      const startEmpty = document.getElementById('ob-start-empty').checked;
+      const newLang = document.getElementById('ob-lang-select').value;
+      const newPayday = Math.max(1, Math.min(31, parseInt(document.getElementById('ob-payday-input').value, 10) || 25));
+      const newWk = document.getElementById('ob-weekend-select').value;
+      const newRemit = document.getElementById('ob-remit-select').value;
+      if (startEmpty) {
+        state = createInitialState(obCurr, newRemit === 'NONE' ? 'PKR' : newRemit, true);
+      } else if (obCurr !== state.currency) {
+        const oldC = state.currency;
+        state.currency = obCurr;
+        Object.values(state.accounts).forEach((a) => { a.balanceMinor = C.convertBaseMinor(a.balanceMinor, oldC, obCurr); if (a.limitMinor) a.limitMinor = C.convertBaseMinor(a.limitMinor, oldC, obCurr); });
+        state.transactions.forEach((t) => { t.amountMinor = C.convertBaseMinor(t.amountMinor, oldC, obCurr); });
+        state.categories.forEach((k) => { k.budgetMinor = C.convertBaseMinor(k.budgetMinor, oldC, obCurr); });
+      }
+      state.lang = newLang;
+      state.paydayDay = newPayday;
+      state.weekendRule = newWk;
+      if (newRemit === 'NONE') { state.modules.homeWallet = false; }
+      else { state.modules.homeWallet = true; state.remitCurrency = newRemit; }
+      obModal.querySelectorAll('[data-ob-mod]').forEach((chk) => { state.modules[chk.dataset.obMod] = chk.checked; });
+      try { localStorage.setItem('mizan_onboarded_v5', '1'); } catch (_) {}
+      closeOb();
+      renderAll();
+      triggerCelebration();
+      showToast('Mizan Wealth personalized for your GCC setup!', false);
+    });
+  }
+
+  function renderActiveTabOnly() {
+    if (state.activeView === 'pulse') renderPulse();
+    else if (state.activeView === 'accounts') renderAccounts();
+    else if (state.activeView === 'wealth') renderWealth();
+    else if (state.activeView === 'settings') renderSettings();
+  }
+
+  let deferredRenderTimer = null;
   function renderAll() {
     applyShellPreferences();
     applyModuleVisibility();
     syncDynamicDropdowns();
-    renderPulse();
-    renderAccounts();
-    renderWealth();
-    renderSettings();
+    renderActiveTabOnly();
     persistState();
+    clearTimeout(deferredRenderTimer);
+    deferredRenderTimer = setTimeout(() => {
+      if (state.activeView !== 'pulse') renderPulse();
+      if (state.activeView !== 'accounts') renderAccounts();
+      if (state.activeView !== 'wealth') renderWealth();
+      if (state.activeView !== 'settings') renderSettings();
+    }, 16);
   }
 
   const appActions = bindEvents();
+  bindOnboardingAndReport();
   const autoSubLogged = processMonthlySubscriptions();
   setActiveView(state.activeView || 'pulse');
-  setAccSub(state.accSub || 'wallets');
-  setWealthSub(state.wealthSub || 'portfolio');
-  setSettingsTab(state.setTab || 'general');
+  state.accSub = 'wallets';
+  setWealthSub(state.wealthSub || 'assets');
+  openSettingsPage(null);
   renderAll();
   N.hideSplash();
   if (state.pinHash || state.biometricCredId) appActions.openAppLock();

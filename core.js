@@ -17,35 +17,50 @@
 
   const REMITTANCE_WALLETS = {
     INR: { code: 'INR', country: 'India', flag: '🇮🇳', label: 'India Account', usdRate: 84.5 },
-    BDT: { code: 'BDT', country: 'Bangladesh', flag: '🇧🇩', label: 'Bangladesh Account', usdRate: 119.5 },
     PKR: { code: 'PKR', country: 'Pakistan', flag: '🇵🇰', label: 'Pakistan Account', usdRate: 282.0 },
-    EGP: { code: 'EGP', country: 'Egypt', flag: '🇪🇬', label: 'Egypt Account', usdRate: 49.5 },
-    PHP: { code: 'PHP', country: 'Philippines', flag: '🇵🇭', label: 'Philippines Account', usdRate: 58.5 },
-    YER: { code: 'YER', country: 'Yemen', flag: '🇾🇪', label: 'Yemen Account', usdRate: 250.0 },
-    NPR: { code: 'NPR', country: 'Nepal', flag: '🇳🇵', label: 'Nepal Account', usdRate: 135.2 },
-    SDG: { code: 'SDG', country: 'Sudan', flag: '🇸🇩', label: 'Sudan Account', usdRate: 601.0 },
+    BDT: { code: 'BDT', country: 'Bangladesh', flag: '🇧🇩', label: 'Bangladesh Account', usdRate: 119.5 },
     LKR: { code: 'LKR', country: 'Sri Lanka', flag: '🇱🇰', label: 'Sri Lanka Account', usdRate: 295.0 },
-    JOD: { code: 'JOD', country: 'Jordan', flag: '🇯🇴', label: 'Jordan Account', usdRate: 0.709 },
+    NPR: { code: 'NPR', country: 'Nepal', flag: '🇳🇵', label: 'Nepal Account', usdRate: 135.2 },
+    PHP: { code: 'PHP', country: 'Philippines', flag: '🇵🇭', label: 'Philippines Account', usdRate: 58.5 },
     IDR: { code: 'IDR', country: 'Indonesia', flag: '🇮🇩', label: 'Indonesia Account', usdRate: 15800.0 },
     MYR: { code: 'MYR', country: 'Malaysia', flag: '🇲🇾', label: 'Malaysia Account', usdRate: 4.42 },
+    THB: { code: 'THB', country: 'Thailand', flag: '🇹🇭', label: 'Thailand Account', usdRate: 34.4 },
+    VND: { code: 'VND', country: 'Vietnam', flag: '🇻🇳', label: 'Vietnam Account', usdRate: 25350.0 },
+    EGP: { code: 'EGP', country: 'Egypt', flag: '🇪🇬', label: 'Egypt Account', usdRate: 49.5 },
+    JOD: { code: 'JOD', country: 'Jordan', flag: '🇯🇴', label: 'Jordan Account', usdRate: 0.709 },
+    LBP: { code: 'LBP', country: 'Lebanon', flag: '🇱🇧', label: 'Lebanon Account', usdRate: 89500.0 },
+    MAD: { code: 'MAD', country: 'Morocco', flag: '🇲🇦', label: 'Morocco Account', usdRate: 9.95 },
+    TND: { code: 'TND', country: 'Tunisia', flag: '🇹🇳', label: 'Tunisia Account', usdRate: 3.12 },
     TRY: { code: 'TRY', country: 'Turkey', flag: '🇹🇷', label: 'Turkey Account', usdRate: 34.5 },
+    SDG: { code: 'SDG', country: 'Sudan', flag: '🇸🇩', label: 'Sudan Account', usdRate: 601.0 },
+    YER: { code: 'YER', country: 'Yemen', flag: '🇾🇪', label: 'Yemen Account', usdRate: 250.0 },
+    SYP: { code: 'SYP', country: 'Syria', flag: '🇸🇾', label: 'Syria Account', usdRate: 13000.0 },
+    KES: { code: 'KES', country: 'Kenya', flag: '🇰🇪', label: 'Kenya Account', usdRate: 129.0 },
+    NGN: { code: 'NGN', country: 'Nigeria', flag: '🇳🇬', label: 'Nigeria Account', usdRate: 1650.0 },
+    ETB: { code: 'ETB', country: 'Ethiopia', flag: '🇪🇹', label: 'Ethiopia Account', usdRate: 122.0 },
+    UGX: { code: 'UGX', country: 'Uganda', flag: '🇺🇬', label: 'Uganda Account', usdRate: 3680.0 },
+    GHS: { code: 'GHS', country: 'Ghana', flag: '🇬🇭', label: 'Ghana Account', usdRate: 15.8 },
     ZAR: { code: 'ZAR', country: 'South Africa', flag: '🇿🇦', label: 'South Africa Account', usdRate: 18.1 },
     GBP: { code: 'GBP', country: 'United Kingdom', flag: '🇬🇧', label: 'UK Account', usdRate: 0.79 },
     EUR: { code: 'EUR', country: 'Europe', flag: '🇪🇺', label: 'Europe Account', usdRate: 0.92 },
+    CHF: { code: 'CHF', country: 'Switzerland', flag: '🇨🇭', label: 'Switzerland Account', usdRate: 0.88 },
     CAD: { code: 'CAD', country: 'Canada', flag: '🇨🇦', label: 'Canada Account', usdRate: 1.39 },
     AUD: { code: 'AUD', country: 'Australia', flag: '🇦🇺', label: 'Australia Account', usdRate: 1.53 },
+    NZD: { code: 'NZD', country: 'New Zealand', flag: '🇳🇿', label: 'New Zealand Account', usdRate: 1.69 },
     USD: { code: 'USD', country: 'US / Global', flag: '🇺🇸', label: 'USD Savings Account', usdRate: 1.0 }
   };
 
   const ASSET_USD_RATES = {
     USD: 1, QAR: 3.64, AED: 3.6725, SAR: 3.75, KWD: 0.307, OMR: 0.385, BHD: 0.376,
-    INR: 84.5, PKR: 282.0, BDT: 119.5, EGP: 49.5, PHP: 58.5, YER: 250.0, NPR: 135.2,
-    SDG: 601.0, LKR: 295.0, JOD: 0.709, IDR: 15800.0, MYR: 4.42, TRY: 34.5, ZAR: 18.1,
-    GBP: 0.79, EUR: 0.92, CAD: 1.39, AUD: 1.53
+    INR: 84.5, PKR: 282.0, BDT: 119.5, LKR: 295.0, NPR: 135.2, PHP: 58.5, IDR: 15800.0,
+    MYR: 4.42, THB: 34.4, VND: 25350.0, EGP: 49.5, JOD: 0.709, LBP: 89500.0, MAD: 9.95,
+    TND: 3.12, TRY: 34.5, SDG: 601.0, YER: 250.0, SYP: 13000.0, KES: 129.0, NGN: 1650.0,
+    ETB: 122.0, UGX: 3680.0, GHS: 15.8, ZAR: 18.1, GBP: 0.79, EUR: 0.92, CHF: 0.88,
+    CAD: 1.39, AUD: 1.53, NZD: 1.69
   };
 
   const MODULE_META = [
-    { key: 'homeWallet', title: 'Home Currency Wallet', desc: 'Track remittances & home-country savings across 19 nationalities.' },
+    { key: 'homeWallet', title: 'Home Currency Wallet', desc: 'Track remittances & home-country savings across 32 countries & currencies.' },
     { key: 'bills', title: 'Recurring Bills', desc: 'Monthly bills with auto-deduction and calendar (.ics) export.' },
     { key: 'goals', title: 'Savings Goals', desc: 'Account-linked targets like Emergency Fund or Umrah.' },
     { key: 'loans', title: 'Loans Given & Borrowed', desc: 'Track money lent or owed with account-linked repayments.' },
@@ -63,22 +78,49 @@
 
   const I18N = {
     en: {
-      dir: 'ltr', quickLog: 'Quick Log', navPulse: 'Pulse', navAccounts: 'Wallets & Plans',
-      navWealth: 'Wealth & Zakat', navSettings: 'Settings', safeToSpend: 'Safe to Spend Today',
+      dir: 'ltr', quickLog: 'Quick Log', navPulse: 'Pulse', navAccounts: 'Wallets',
+      navWealth: 'Wealth & Zakat', navSettings: 'Settings', mPulse: 'Pulse', mAccounts: 'Wallets',
+      mWealth: 'Wealth', mSettings: 'Settings', safeToSpend: 'Safe to Spend Today',
       netWorth: 'Total Net Worth', spent: 'Spent', saved: 'Saved', invested: 'Invested',
-      shortcuts: '1-Tap Shortcuts', budgets: 'Budgets', activity: 'Recent Activity'
+      shortcuts: '1-Tap Shortcuts', budgets: 'Budgets', activity: 'Recent Activity',
+      addIncome: '+ Income', transfer: 'Transfer', twoTapLog: '2-Tap Log',
+      saveExpense: 'Save Expense', light: 'Light', dark: 'Dark', show: 'Show', hide: 'Hide',
+      design: 'Design', designSystem: 'Design System', transferRemit: 'Transfer / Remit',
+      addAccount: 'Add Account', addBill: 'Add Bill / Sub', addGoal: 'Add Goal',
+      recordLoan: 'Record Loan', buyAdd: 'Buy / Add', addGold: 'Add Gold',
+      payZakat: 'Pay Zakat', addCategory: 'Add Category', addShortcut: 'Add Shortcut',
+      livePrices: 'Live Prices', liveGold: 'Live Gold', split: 'Split', receipt: 'Receipt',
+      showMore: 'Show 50 More', showLess: 'Show Less'
     },
     ar: {
       dir: 'rtl', quickLog: 'تسجيل سريع', navPulse: 'النبض المالي', navAccounts: 'المحافظ والخطط',
-      navWealth: 'الثروة والزكاة', navSettings: 'الإعدادات', safeToSpend: 'المتاح للصرف اليوم',
+      navWealth: 'الثروة والزكاة', navSettings: 'الإعدادات', mPulse: 'النبض', mAccounts: 'المحافظ',
+      mWealth: 'الثروة', mSettings: 'الإعدادات', safeToSpend: 'المتاح للصرف اليوم',
       netWorth: 'صافي الثروة', spent: 'المصروف', saved: 'المدخر', invested: 'المستثمر',
-      shortcuts: 'اختصارات بضغطة واحدة', budgets: 'ميزانيات الفئات', activity: 'النشاط في الفترة'
+      shortcuts: 'اختصارات سريعة', budgets: 'ميزانيات الفئات', activity: 'العمليات الأخيرة',
+      addIncome: '+ دخل', transfer: 'تحويل', twoTapLog: 'تسجيل بضغطتين',
+      saveExpense: 'حفظ المصروف', light: 'فاتح', dark: 'داكن', show: 'إظهار', hide: 'إخفاء',
+      design: 'المظهر', designSystem: 'نظام المظهر', transferRemit: 'تحويل / حوالة',
+      addAccount: 'إضافة حساب', addBill: 'إضافة فاتورة', addGoal: 'إضافة هدف',
+      recordLoan: 'تسجيل قرض', buyAdd: 'شراء / إضافة', addGold: 'إضافة ذهب',
+      payZakat: 'دفع الزكاة', addCategory: 'إضافة فئة', addShortcut: 'إضافة اختصار',
+      livePrices: 'الأسعار المباشرة', liveGold: 'سعر الذهب', split: 'تقسيم', receipt: 'إيصال',
+      showMore: 'عرض 50 عملية إضافية', showLess: 'عرض أقل'
     },
     ur: {
       dir: 'rtl', quickLog: 'فوری اندراج', navPulse: 'جائزہ', navAccounts: 'والیٹس اور پلان',
-      navWealth: 'دولت اور زکوٰۃ', navSettings: 'سیٹنگز', safeToSpend: 'آج خرچ کی محفوظ حد',
+      navWealth: 'دولت اور زکوٰۃ', navSettings: 'سیٹنگز', mPulse: 'جائزہ', mAccounts: 'والیٹس',
+      mWealth: 'دولت', mSettings: 'سیٹنگز', safeToSpend: 'آج خرچ کی محفوظ حد',
       netWorth: 'کل خالص اثاثے', spent: 'خرچ', saved: 'بچت', invested: 'سرمایہ کاری',
-      shortcuts: 'ون-ٹیپ شارٹ کٹس', budgets: 'کیٹیگری بجٹ', activity: 'مدت کی سرگرمی'
+      shortcuts: 'فوری شارٹ کٹس', budgets: 'کیٹیگری بجٹ', activity: 'حالیہ لین دین',
+      addIncome: '+ آمدن', transfer: 'منتقلی', twoTapLog: '2-ٹیپ لاگ',
+      saveExpense: 'خرچ محفوظ کریں', light: 'روشن', dark: 'تاریک', show: 'دکھائیں', hide: 'چھپائیں',
+      design: 'ڈیزائن', designSystem: 'ڈیزائن سسٹم', transferRemit: 'منتقلی / ترسیل',
+      addAccount: 'اکاؤنٹ شامل کریں', addBill: 'بل شامل کریں', addGoal: 'ہدف شامل کریں',
+      recordLoan: 'قرض درج کریں', buyAdd: 'خریدیں / شامل کریں', addGold: 'سونا شامل کریں',
+      payZakat: 'زکوٰۃ ادا کریں', addCategory: 'کیٹیگری شامل کریں', addShortcut: 'شارٹ کٹ شامل کریں',
+      livePrices: 'براہ راست قیمتیں', liveGold: 'سونے کی قیمت', split: 'تقسیم', receipt: 'رسید',
+      showMore: 'مزید 50 دکھائیں', showLess: 'کم دکھائیں'
     }
   };
 
@@ -86,7 +128,11 @@
   function getDecimals(code) { return (CURRENCIES[code] && CURRENCIES[code].decimals) || 2; }
 
   function toMinor(humanFloat, code) {
-    const val = Number(humanFloat);
+    let raw = humanFloat;
+    if (typeof raw === 'string') {
+      raw = normalizeDigits(raw).replace(/[,\s]/g, '');
+    }
+    const val = Number(raw);
     if (!Number.isFinite(val)) return 0;
     return Math.round(val * Math.pow(10, getDecimals(code)));
   }
@@ -239,24 +285,94 @@
   function parseBankSms(text, state) {
     const clean = normalizeDigits(text).trim();
     if (!clean) return null;
-    if (/\b(otp|verification code|one-time password|رمز التحقق)\b/i.test(clean)) return { error: 'Filtered out: security OTP detected.' };
-    const amtMatch = clean.match(/(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س)\s*([0-9,]+(?:\.[0-9]{1,3})?)|([0-9,]+(?:\.[0-9]{1,3})?)\s*(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س)/i);
+    if (/\b(otp|verification code|one-time password|رمز التحقق|كلمة المرور لمرة واحدة|لا تشارك)\b/i.test(clean)) {
+      return { error: 'Filtered out: security OTP detected.' };
+    }
+    const currMap = { 'ر.ق': 'QAR', 'ريال قطري': 'QAR', 'د.إ': 'AED', 'درهم': 'AED', 'ر.س': 'SAR', 'ريال سعودي': 'SAR', 'ريال': state.currency || 'SAR', 'د.ك': 'KWD', 'د.ب': 'BHD', 'ر.ع': 'OMR' };
+    const amtMatch = clean.match(/(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س|د\.ك|د\.ب|ر\.ع|درهم|ريال)\s*([0-9,]+(?:\.[0-9]{1,3})?)|([0-9,]+(?:\.[0-9]{1,3})?)\s*(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س|د\.ك|د\.ب|ر\.ع|درهم|ريال)/i);
     const rawAmt = amtMatch ? (amtMatch[2] || amtMatch[3]).replace(/,/g, '') : '';
-    const rawCurr = amtMatch ? (amtMatch[1] || amtMatch[4] || '').toUpperCase() : state.currency;
-    const smsCurr = rawCurr === 'ر.ق' ? 'QAR' : (rawCurr === 'د.إ' ? 'AED' : (rawCurr === 'ر.س' ? 'SAR' : rawCurr));
+    const rawCurrRaw = amtMatch ? (amtMatch[1] || amtMatch[4] || '').trim() : state.currency;
+    const smsCurr = currMap[rawCurrRaw] || rawCurrRaw.toUpperCase() || state.currency;
     const amountFloat = rawAmt ? parseFloat(rawAmt) : 0;
     if (!amountFloat || Number.isNaN(amountFloat)) return { error: 'No valid transaction amount detected in SMS.' };
-    const merchMatch = clean.match(/(?:at|merchant|لدى|في)\s+([A-Za-z0-9 &\-\u0600-\u06FF]{2,34})/i);
-    const merchant = merchMatch ? merchMatch[1].replace(/\b(using|on|card|with|via|ببطاقة)\b.*$/i, '').trim() : 'Bank Card Purchase';
+    const bankTag = (clean.match(/\b(QNB|CBQ|QIB|Dukhan|Al\s*Rajhi|SNB|AlAhli|ENBD|ADCB|FAB|Mashreq|NBK|KFH|Bank\s*Muscat|الراجحي|الأهلي|قطر الوطني)\b/i) || [])[1] || '';
+    const merchMatch = clean.match(/(?:at|merchant|pos|purchase\s+from|لدى|في|من)\s+([A-Za-z0-9 &.\-\u0600-\u06FF]{2,40})/i);
+    let merchant = merchMatch ? merchMatch[1].replace(/\b(using|on|card|with|via|avl|bal|available|ببطاقة|بتاريخ|الرصيد)\b.*$/i, '').trim() : '';
+    if (!merchant) merchant = bankTag ? `${bankTag} Transaction` : 'Bank Card Purchase';
     const parsed = parseNaturalInput(`${merchant} ${amountFloat} ${smsCurr}`, state);
-    if (/(credited|salary|deposited|received|إيداع|راتب)/i.test(clean)) parsed.type = 'income';
-    parsed.account = /(credit|platinum|visa|mastercard|ائتمان)/i.test(clean) ? 'cc' : 'salary';
+    if (/(credited|salary|deposited|received|refund|إيداع|راتب|استرداد|حوالة واردة)/i.test(clean)) parsed.type = 'income';
+    parsed.account = /(credit|platinum|infinite|signature|visa|mastercard|ائتمان|بطاقة ائتمانية)/i.test(clean) ? 'cc' : 'salary';
     parsed.origCurrency = smsCurr;
     return parsed;
   }
 
+  function parseBankCsv(csvText, state) {
+    const rawLines = String(csvText || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+    if (rawLines.length < 2) return [];
+    const splitCsvRow = (row) => {
+      const cols = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (ch === '"') {
+          if (inQ && row[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === ',' && !inQ) { cols.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      cols.push(cur.trim());
+      return cols;
+    };
+    const header = splitCsvRow(rawLines[0]).map((h) => h.toLowerCase());
+    const idxDate = header.findIndex((h) => /date|تاريخ/.test(h));
+    const idxDesc = header.findIndex((h) => /desc|label|merchant|narration|detail|particular|الوصف|التاجر/.test(h));
+    const idxAmt = header.findIndex((h) => /^amount$|value|المبلغ/.test(h));
+    const idxDebit = header.findIndex((h) => /debit|withdraw|out|سحب|مدين/.test(h));
+    const idxCredit = header.findIndex((h) => /credit|deposit|in|إيداع|دائن/.test(h));
+    const idxCurr = header.findIndex((h) => /curr|العملة/.test(h));
+    const idxType = header.findIndex((h) => /^type$|النوع/.test(h));
+    const parsedRows = [];
+    for (let i = 1; i < rawLines.length && parsedRows.length < 250; i++) {
+      const cols = splitCsvRow(rawLines[i]);
+      if (cols.length < 2) continue;
+      const rawDate = idxDate >= 0 ? cols[idxDate] : '';
+      let dateISO = todayISO();
+      const isoM = rawDate.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      const dmyM = rawDate.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (isoM) dateISO = `${isoM[1]}-${isoM[2].padStart(2, '0')}-${isoM[3].padStart(2, '0')}`;
+      else if (dmyM) dateISO = `${dmyM[3]}-${dmyM[2].padStart(2, '0')}-${dmyM[1].padStart(2, '0')}`;
+      const label = (idxDesc >= 0 ? cols[idxDesc] : cols[1] || 'Bank Entry').replace(/^'+/, '').trim() || 'Bank Entry';
+      let amountFloat = 0;
+      let type = 'expense';
+      if (idxDebit >= 0 || idxCredit >= 0) {
+        const dVal = idxDebit >= 0 ? parseFloat(normalizeDigits(cols[idxDebit] || '').replace(/[^0-9.-]/g, '')) || 0 : 0;
+        const cVal = idxCredit >= 0 ? parseFloat(normalizeDigits(cols[idxCredit] || '').replace(/[^0-9.-]/g, '')) || 0 : 0;
+        if (cVal > 0 && dVal === 0) { amountFloat = Math.abs(cVal); type = 'income'; }
+        else if (dVal !== 0) { amountFloat = Math.abs(dVal); type = 'expense'; }
+      } else if (idxAmt >= 0) {
+        const aVal = parseFloat(normalizeDigits(cols[idxAmt] || '').replace(/[^0-9.-]/g, '')) || 0;
+        amountFloat = Math.abs(aVal);
+        if (idxType >= 0 && /income|credit/i.test(cols[idxType] || '')) type = 'income';
+        else if (aVal > 0 && /(salary|deposit|credit|refund)/i.test(label)) type = 'income';
+      }
+      if (!amountFloat || amountFloat <= 0) continue;
+      const origCurrency = (idxCurr >= 0 && cols[idxCurr]) ? cols[idxCurr].toUpperCase().slice(0, 3) : state.currency;
+      const nlp = parseNaturalInput(`${label} ${amountFloat} ${origCurrency}`, state);
+      parsedRows.push({
+        dateISO,
+        label,
+        amountFloat,
+        origCurrency,
+        type,
+        category: type === 'income' ? 'Income' : (nlp.category || 'Dine Out'),
+        selected: true
+      });
+    }
+    return parsedRows;
+  }
+
   // --- 4-Madhhab Zakat Engine ---
-  function computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor) {
+  function computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor) {
     const c = state.currency;
     const madhhab = state.madhhab || 'hanafi';
     const nisabBasis = state.nisabBasis || (madhhab === 'hanafi' ? 'silver' : 'gold');
@@ -266,7 +382,9 @@
     const nisabMinor = nisabBasis === 'silver' ? Math.round(612.36 * silverMinorPerGram) : Math.round(85 * gold24MinorPerGram);
     const cashAccounts = getActiveAccounts(true).filter((a) => a.type !== 'credit_card');
     const cashMinor = cashAccounts.reduce((s, a) => s + Math.max(0, a.balanceMinor), 0);
-    const stocksMinor = state.modules.investments ? state.holdings.reduce((s, h) => s + getHoldingValueMinor(h, c), 0) : 0;
+    const stockMethod = state.zakatStockMethod || 'full';
+    const rawStocksMinor = state.modules.investments ? state.holdings.reduce((s, h) => s + getHoldingValueMinor(h, c), 0) : 0;
+    const stocksMinor = stockMethod === 'long_term' ? Math.round(rawStocksMinor * 0.25) : rawStocksMinor;
 
     let goldInvestmentMinor = 0, goldJewelryMinor = 0;
     if (state.modules.gold) {
@@ -289,7 +407,12 @@
     const ccOwedMinor = state.accounts.cc ? Math.max(0, state.accounts.cc.balanceMinor) : 0;
     const totalDebtsDeducted = ccOwedMinor + loansBorrowedMinor;
 
-    const grossZakatable = cashMinor + stocksMinor + taxableGoldMinor + loansGivenMinor;
+    let otherAssetsZakatableMinor = 0;
+    const zakatableOtherAssets = Array.isArray(state.otherAssets) ? state.otherAssets.filter((a) => a.zakatable) : [];
+    if (typeof getOtherAssetValueMinor === 'function') {
+      zakatableOtherAssets.forEach((a) => { otherAssetsZakatableMinor += getOtherAssetValueMinor(a, c); });
+    }
+    const grossZakatable = cashMinor + stocksMinor + taxableGoldMinor + loansGivenMinor + otherAssetsZakatableMinor;
     const netZakatable = Math.max(0, grossZakatable - totalDebtsDeducted);
     const aboveNisab = netZakatable >= nisabMinor;
     const totalZakatDue = aboveNisab ? Math.round(netZakatable * 0.025) : 0;
@@ -308,9 +431,13 @@
     };
 
     return {
-      madhhab, nisabBasis, nisabMinor, cashMinor, stocksMinor, goldInvestmentMinor,
+      madhhab, nisabBasis, stockMethod, rawStocksMinor, nisabMinor, cashMinor, stocksMinor, goldInvestmentMinor,
       goldJewelryMinor, taxableGoldMinor, loansGivenMinor, ccOwedMinor, loansBorrowedMinor,
       totalDebtsDeducted, netZakatable, aboveNisab, totalZakatDue, paidMinor, remainingDue,
+      otherAssetsZakatableMinor,
+      staleZakatableAssets: hawlDaysRemaining <= 30
+        ? zakatableOtherAssets.filter((a) => diffDaysInclusive(a.updatedAtISO || '2000-01-01', todayISO()) > 30)
+        : [],
       hawlStart, elapsedDays, hawlDaysRemaining, ruleNote: ruleNotes[madhhab] || ruleNotes.hanafi
     };
   }
@@ -398,9 +525,16 @@
 
   const ALL_BILL_CURRENCIES = ['QAR', 'AED', 'SAR', 'KWD', 'OMR', 'BHD', 'USD', 'EUR', 'GBP', 'PKR', 'INR', 'EGP', 'PHP', 'BDT', 'CAD', 'AUD', 'TRY', 'MYR', 'JOD'];
   const SUBSCRIPTION_PRESETS = [
+    { name: 'Kahramaa (Water & Elec)', icon: '⚡', currency: 'QAR', amount: 350.00 },
+    { name: 'DEWA (Dubai Utility)', icon: '⚡', currency: 'AED', amount: 450.00 },
+    { name: 'SEC (Saudi Electricity)', icon: '⚡', currency: 'SAR', amount: 380.00 },
+    { name: 'Ooredoo / Vodafone', icon: '📱', currency: 'QAR', amount: 250.00 },
+    { name: 'STC / Mobily', icon: '📱', currency: 'SAR', amount: 230.00 },
+    { name: 'e& (Etisalat) / du', icon: '📱', currency: 'AED', amount: 299.00 },
+    { name: 'School Tuition', icon: '🎓', currency: 'QAR', amount: 2500.00 },
+    { name: 'Domestic Help / Driver', icon: '🏡', currency: 'QAR', amount: 1800.00 },
+    { name: 'Rent Cheque', icon: '🏠', currency: 'QAR', amount: 4500.00 },
     { name: 'Netflix', icon: '🎬', currency: 'USD', amount: 15.99 },
-    { name: 'Adobe Creative Cloud', icon: '🎨', currency: 'USD', amount: 22.99 },
-    { name: 'Xbox Game Pass', icon: '🎮', currency: 'USD', amount: 14.99 },
     { name: 'Apple iCloud+', icon: '☁️', currency: 'USD', amount: 2.99 },
     { name: 'Spotify', icon: '🎵', currency: 'USD', amount: 5.99 },
     { name: 'YouTube Premium', icon: '📺', currency: 'USD', amount: 7.99 },
@@ -426,7 +560,7 @@
       else if (nl.includes('sukuk') || nl.includes('reit')) t = 'SUKUK_REIT';
       else t = 'STOCK';
     }
-    return { s, y, n, e, c, t, ref: Number(item.refPrice || item.ref || 0) };
+    return { s, y, n, e, c, t, ref: Number(item.refPrice || item.ref || 0) , shariah: typeof item.shariah === 'boolean' ? item.shariah : true };
   }
 
   function getCatalog() {
@@ -526,7 +660,7 @@
       }
     } catch (_) {}
     const mufapUrl = 'https://www.mufap.com.pk/Industry/IndustryStatDaily?tab=1';
-    for (const pUrl of [`https://corsproxy.io/?url=${encodeURIComponent(mufapUrl)}`, `https://api.allorigins.win/raw?url=${encodeURIComponent(mufapUrl)}`]) {
+    for (const pUrl of []) { // Public CORS proxies removed for privacy; routed via WORKER_URL above
       try {
         const r = await fetch(pUrl);
         if (!r.ok) continue;
@@ -629,7 +763,7 @@
     }
 
     const y1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(upper)}?interval=1d&range=1d`;
-    for (const ep of [`https://corsproxy.io/?url=${encodeURIComponent(y1)}`, `https://api.allorigins.win/raw?url=${encodeURIComponent(y1)}`, y1]) {
+    for (const ep of [y1]) { // Direct / WORKER_URL only (no public third-party proxies)
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 4000);
       try {
@@ -683,7 +817,7 @@
     }
     const ySearch = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=15&newsCount=0&enableFuzzyQuery=true`;
     tasks.push(
-      fetch(`https://corsproxy.io/?url=${encodeURIComponent(ySearch)}`)
+      Promise.resolve({ ok: false })
         .then((r) => (r.ok ? r.json() : {}))
         .then((d) => Array.isArray(d?.quotes) ? d.quotes.map((item) => {
           const sym = String(item.symbol || '').toUpperCase();
@@ -780,8 +914,16 @@
     };
   }
 
-  // --- PIN Hashing & WebAuthn / Native Biometrics ---
-  async function hashPin(pin) {
+  // --- PIN Hashing (PBKDF2-HMAC-SHA256 with Per-Device Salt) & WebAuthn / Native Biometrics ---
+  function generatePinSalt() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+      return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    return `salt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  async function hashPinLegacy(pin) {
     const raw = `mizan_pin_salt_v5:${String(pin || '')}`;
     if (window.crypto && window.crypto.subtle) {
       const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
@@ -790,6 +932,117 @@
     let h = 2166136261;
     for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
     return 'fnv_' + (h >>> 0).toString(16);
+  }
+
+  async function hashPin(pin, salt) {
+    const useSalt = salt || generatePinSalt();
+    if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.importKey === 'function') {
+      try {
+        const keyMat = await window.crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin || '')), 'PBKDF2', false, ['deriveBits']);
+        const bits = await window.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(useSalt), iterations: 100000, hash: 'SHA-256' }, keyMat, 256);
+        const hex = Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        return `pbkdf2$${useSalt}$${hex}`;
+      } catch (_) {}
+    }
+    return hashPinLegacy(pin);
+  }
+
+  async function verifyPin(pin, storedHash) {
+    if (!storedHash) return false;
+    if (String(storedHash).startsWith('pbkdf2$')) {
+      const parts = String(storedHash).split('$');
+      if (parts.length !== 3) return false;
+      const computed = await hashPin(pin, parts[1]);
+      return computed === storedHash;
+    }
+    const legacy = await hashPinLegacy(pin);
+    return legacy === storedHash;
+  }
+
+  // --- Safe Receipt Photo Storage (IndexedDB + Auto-Compression) ---
+  const ReceiptDB = {
+    _dbPromise: null,
+    open() {
+      if (this._dbPromise) return this._dbPromise;
+      if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+      this._dbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open('mizan_receipts_v1', 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains('receipts')) db.createObjectStore('receipts');
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+      return this._dbPromise;
+    },
+    async put(id, dataUrl) {
+      const db = await this.open();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('receipts', 'readwrite');
+          tx.objectStore('receipts').put(dataUrl, String(id));
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (_) { resolve(false); }
+      });
+    },
+    async get(id) {
+      const db = await this.open();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('receipts', 'readonly');
+          const req = tx.objectStore('receipts').get(String(id));
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+    },
+    async remove(id) {
+      const db = await this.open();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('receipts', 'readwrite');
+          tx.objectStore('receipts').delete(String(id));
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (_) { resolve(false); }
+      });
+    }
+  };
+
+  function compressReceiptImage(file, maxDim = 1080, quality = 0.72) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rawUrl = reader.result;
+        if (typeof Image === 'undefined' || typeof document === 'undefined') { resolve(rawUrl); return; }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          } catch (_) { resolve(rawUrl); }
+        };
+        img.onerror = () => resolve(rawUrl);
+        img.src = rawUrl;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
   }
 
   function isBiometricsSupported() {
@@ -865,10 +1118,10 @@
     MODULE_META, WIDGET_META, I18N,
     getCatalog, refreshDailyCatalog, fetchLiveStockQuote, searchInvestmentCatalogRemote,
     fetchLiveFxRates, fetchLivePreciousMetals,
-    hashPin, isBiometricsSupported, registerBiometricCredential, verifyBiometricCredential,
+    hashPin, verifyPin, generatePinSalt, ReceiptDB, compressReceiptImage, isBiometricsSupported, registerBiometricCredential, verifyBiometricCredential,
     getDecimals, toMinor, fromMinor, scaleMinorFromQar, convertBaseMinor, convertAssetToBaseMinor,
     formatMoney, normalizeDigits, toISO, todayISO, parseISO, fmtShort, diffDaysInclusive,
-    getCycleBounds, parseNaturalInput, parseBankSms, computeZakat,
+    getCycleBounds, parseNaturalInput, parseBankSms, parseBankCsv, computeZakat,
     createBackupFileObject, restoreBackupFileObject, icon
   };
 })(window);

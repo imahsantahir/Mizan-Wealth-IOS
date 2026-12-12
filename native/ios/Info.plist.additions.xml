@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Merge these keys into ios/App/App/Info.plist after running `npm run cap:add:ios` -->
+<dict>
+  <!-- Face ID Permission (Required for iOS Biometric App Lock) -->
+  <key>NSFaceIDUsageDescription</key>
+  <string>Mizan Wealth uses Face ID to quickly and securely unlock your financial data.</string>
+
+  <!-- Camera & Photos (Required for Receipt Scanning & Attachments) -->
+  <key>NSCameraUsageDescription</key>
+  <string>Mizan Wealth uses the camera to capture and attach receipts to expenses.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Mizan Wealth lets you attach saved receipt images from your photo library.</string>
+
+  <!-- iCloud Drive & Files App Integration (Encrypted .mizan Backups) -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
+  <key>NSUbiquitousContainers</key>
+  <dict>
+    <key>iCloud.com.mizanwealth.app</key>
+    <dict>
+      <key>NSUbiquitousContainerIsDocumentScopePublic</key>
+      <true/>
+      <key>NSUbiquitousContainerName</key>
+      <string>Mizan Wealth</string>
+      <key>NSUbiquitousContainerSupportedFolderLevels</key>
+      <string>Any</string>
+    </dict>
+  </dict>
+
+  <!-- Dark/Light Automatic Appearance & Smooth 120Hz ProMotion -->
+  <key>CADisableMinimumFrameDurationOnPhone</key>
+  <true/>
+</dict>
