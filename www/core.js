@@ -109,10 +109,12 @@
   }
 
   function convertAssetToBaseMinor(amountInAssetCurr, assetCurr, baseCurr, customRates = null) {
+    const amt = Number(amountInAssetCurr);
+    if (!Number.isFinite(amt) || amt <= 0) return 0;
     const rates = customRates || ASSET_USD_RATES;
     const aRate = rates[assetCurr] || ASSET_USD_RATES[assetCurr] || 1;
     const bRate = (CURRENCIES[baseCurr] && CURRENCIES[baseCurr].usdRate) || 3.64;
-    return toMinor((Number(amountInAssetCurr) / aRate) * bRate, baseCurr);
+    return toMinor((amt / aRate) * bRate, baseCurr);
   }
 
   function formatMoney(minorUnits, code) {
@@ -141,8 +143,11 @@
   }
   function todayISO() { return toISO(new Date()); }
   function parseISO(iso) {
-    const p = String(iso || todayISO()).split('-').map(Number);
-    return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+    const parts = String(iso || '').split('-').map(Number);
+    if (parts.length === 3 && parts[0] >= 1970 && parts[1] >= 1 && parts[1] <= 12 && parts[2] >= 1 && parts[2] <= 31) {
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+    return new Date();
   }
   function daysInMonth(year, monthIndex) { return new Date(year, monthIndex + 1, 0).getDate(); }
   function applyWeekendShift(dateObj, weekendRule) {

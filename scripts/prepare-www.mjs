@@ -11,14 +11,17 @@ const runtimeFiles = [
   'core.js',
   'app.js',
   'manifest.json',
-  'sw.js'
+  'sw.js',
+  '_headers'
 ];
 
 if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
 for (const file of runtimeFiles) {
-  copyFileSync(join(root, file), join(outDir, file));
+  if (existsSync(join(root, file))) {
+    copyFileSync(join(root, file), join(outDir, file));
+  }
 }
 
 console.log(`Prepared ${runtimeFiles.length} Mizan Wealth runtime assets in www/`);

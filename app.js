@@ -528,6 +528,15 @@
     state.accounts[accId].balanceMinor += Math.round(deltaMinor);
   }
   function applyTxToAccount(tx, sign = 1) {
+    if (tx.fromAccount && tx.toAccount) {
+      adjustAccountBalance(tx.fromAccount, -sign * tx.amountMinor);
+      const toAcc = state.accounts[tx.toAccount];
+      if (toAcc) {
+        if (toAcc.type === 'credit_card') toAcc.balanceMinor = Math.max(0, toAcc.balanceMinor - sign * tx.amountMinor);
+        else toAcc.balanceMinor += sign * tx.amountMinor;
+      }
+      return;
+    }
     const acc = state.accounts[tx.account];
     if (!acc) return;
     if (tx.type === 'income') acc.balanceMinor += sign * tx.amountMinor;
@@ -551,11 +560,12 @@
     toastTimer = setTimeout(() => { root.innerHTML = ''; }, 4200);
   }
 
-  function logTransaction({ label, amountMinor, category, account, type = 'expense', dateISO = C.todayISO(), splitNote = '', receiptUrl = null, skipAccountAdjust = false }) {
+  function logTransaction({ label, amountMinor, category, account, type = 'expense', dateISO = C.todayISO(), splitNote = '', receiptUrl = null, skipAccountAdjust = false, fromAccount = null, toAccount = null }) {
     const tx = {
       id: 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-      label, category, account, type, amountMinor: Math.round(amountMinor), dateISO, owner: 'me', splitNote, receiptUrl
+      label, category, account, type, amountMinor: Math.max(0, Math.round(amountMinor)), dateISO, owner: 'me', splitNote, receiptUrl
     };
+    if (fromAccount && toAccount) { tx.fromAccount = fromAccount; tx.toAccount = toAccount; }
     state.transactions.unshift(tx);
     if (!skipAccountAdjust) applyTxToAccount(tx, 1);
     renderAll();
@@ -740,7 +750,8 @@
       logTransaction({
         label: `Transfer: ${accountLabel(fromId)} → ${accountLabel(toId)}`,
         amountMinor: minor, category: isSaveMove ? 'Savings' : 'Rent & Housing',
-        account: toId, type: isSaveMove ? 'saving' : 'transfer', dateISO, skipAccountAdjust: true
+        account: toId, type: isSaveMove ? 'saving' : 'transfer', dateISO, skipAccountAdjust: true,
+        fromAccount: fromId, toAccount: toId
       });
     }, 'Move Funds Now');
 
@@ -1567,9 +1578,11 @@
     document.querySelectorAll('.base-code-label').forEach((el) => { el.textContent = c; });
 
     document.getElementById('nlp-account').innerHTML = accOptionsHtml(document.getElementById('nlp-account').value || 'salary');
-    const curFilter = document.getElementById('tx-account-filter').value || 'all';
-    document.getElementById('tx-account-filter').innerHTML = `<option value="all">All Accounts</option>` + accOptionsHtml(curFilter);
-    document.getElementById('tx-account-filter').value = curFilter;
+    const filterSel = document.getElementById('tx-account-filter');
+    const curFilter = filterSel.value || 'all';
+    filterSel.innerHTML = `<option value="all">All Accounts</option>` + accOptionsHtml(curFilter);
+    filterSel.value = (curFilter === 'all' || state.accounts[curFilter]) ? curFilter : 'all';
+    if (!filterSel.value) filterSel.value = 'all';
 
     document.getElementById('set-salary-account').innerHTML = accOptionsHtml(state.salaryAccount, false, true);
     const remitSel = document.getElementById('remit-select-settings');
@@ -1899,12 +1912,15 @@
           <div><label class="field-label">Account</label><select name="account">${accOptionsHtml(tx.account)}</select></div>
         </div>
       `, (fd) => {
+        const newAmt = parseFloat(fd.get('amount'));
+        if (!Number.isFinite(newAmt) || newAmt <= 0) { showToast('Amount must be greater than 0', false); return false; }
         applyTxToAccount(tx, -1);
         tx.label = (fd.get('label') || '').trim() || tx.label;
-        tx.amountMinor = C.toMinor(parseFloat(fd.get('amount')) || 0, c);
+        tx.amountMinor = C.toMinor(newAmt, c);
         tx.dateISO = fd.get('dateISO') || tx.dateISO;
         tx.category = fd.get('category');
         tx.account = fd.get('account');
+        if (tx.fromAccount && tx.toAccount) tx.toAccount = tx.account;
         applyTxToAccount(tx, 1);
         showToast(`Updated "${tx.label}"`, false);
       });
@@ -2793,7 +2809,10 @@
     document.getElementById('export-csv-btn').addEventListener('click', () => {
       const range = getActivePeriodRange();
       const rows = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
-      const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+      const esc = (v) => {
+        const s = String(v || '').replace(/"/g, '""');
+        return `"${/^[=+\-@]/.test(s) ? "'" + s : s}"`;
+      };
       const csv = ['Date,Label,Category,Account,Type,Amount'].concat(
         rows.map((t) => [t.dateISO, esc(t.label), esc(t.category), esc(accountLabel(t.account)), t.type, C.fromMinor(t.amountMinor, state.currency)].join(','))
       ).join('\n');
