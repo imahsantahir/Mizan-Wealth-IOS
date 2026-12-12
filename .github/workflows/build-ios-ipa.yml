@@ -1,15 +1,13 @@
-name: Build iOS IPA
+name: Build Mizan Wealth iOS IPA
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
-  build-ios-ipa:
-    name: Build Unsigned iOS IPA
-    runs-on: macos-latest
-
+  build-ios:
+    runs-on: macos-14
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,44 +15,46 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
-      - name: Install Capacitor dependencies
-        run: npm install
-
-      - name: Generate iOS native project
+      - name: Install dependencies & sync www
         run: |
-          npx cap add ios
+          npm install
+          npm run build:web
+          if [ ! -d "ios" ]; then npx cap add ios; fi
           npx cap sync ios
 
-      - name: Configure iOS Info.plist for non-exempt encryption
+      - name: Configure Face ID, iCloud Drive & Camera in Info.plist
         run: |
-          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist || true
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :NSFaceIDUsageDescription" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'Mizan Wealth uses Face ID to quickly and securely unlock your financial data.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSCameraUsageDescription" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Mizan Wealth uses the camera to capture and attach receipts.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryUsageDescription" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Mizan Wealth lets you attach saved receipt images.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :UIFileSharingEnabled" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :LSSupportsOpeningDocumentsInPlace" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :CADisableMinimumFrameDurationOnPhone" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :CADisableMinimumFrameDurationOnPhone bool true" "$PLIST"
 
-      - name: Build Release App bundle (unsigned)
+      - name: Build Unsigned Archive & Package IPA
         run: |
-          xcodebuild \
-            -workspace ios/App/App.xcworkspace \
+          xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$PWD/derived" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            -archivePath build/MizanWealth.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+          mkdir -p build/Payload
+          cp -R build/MizanWealth.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r MizanWealth-iOS.ipa Payload
 
-      - name: Package IPA
-        run: |
-          APP_DIR=$(find "$PWD/derived" -name "App.app" -type d | head -n 1)
-          test -n "$APP_DIR"
-          rm -rf Payload MizanWealth.ipa
-          mkdir -p Payload
-          cp -R "$APP_DIR" Payload/
-          zip -r -y MizanWealth.ipa Payload
-
-      - name: Upload MizanWealth.ipa Artifact
+      - name: Upload iOS IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MizanWealth-IPA
-          path: MizanWealth.ipa
+          name: MizanWealth-iOS-IPA
+          path: build/MizanWealth-iOS.ipa
