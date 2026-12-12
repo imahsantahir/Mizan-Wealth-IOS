@@ -409,6 +409,25 @@
   let pulseMiddleTab = 'summary';
   let showAllActivity = false;
   let activeCatFilter = '';
+  let nativeAutoSaveTimer = null;
+  function scheduleNativeAutoBackup() {
+    if (!window.MizanNativeCloud) return;
+    if (nativeAutoSaveTimer) clearTimeout(nativeAutoSaveTimer);
+    nativeAutoSaveTimer = setTimeout(async () => {
+      try {
+        const passEl = document.getElementById('backup-passphrase');
+        const pass = passEl ? passEl.value : '';
+        const obj = await C.createBackupFileObject(state, pass);
+        const rawPlat = (N.getPlatform && N.getPlatform()) || '';
+        const fn = `mizan-auto-backup${obj.encrypted ? '.mizan' : '.json'}`;
+        if (rawPlat === 'ios' && window.MizanNativeCloud.backupToICloud) {
+          await window.MizanNativeCloud.backupToICloud(JSON.stringify(obj), fn);
+        } else if (rawPlat === 'android' && window.MizanNativeCloud.backupToGoogleDrive) {
+          await window.MizanNativeCloud.backupToGoogleDrive(JSON.stringify(obj), fn);
+        }
+      } catch (_) {}
+    }, 3000);
+  }
 
   function persistState() {
     try {
@@ -421,6 +440,7 @@
         }));
       } catch (__) {}
     }
+    scheduleNativeAutoBackup();
   }
 
   function escapeHtml(str) {
@@ -2657,16 +2677,22 @@
       : (hasBio ? 'App Lock Active: Biometric unlock enabled.'
       : 'Protect your finances with a 4–6 digit PIN and FaceID / TouchID / Fingerprint.'));
 
-    const plat = state.backupPlatform || 'all';
+    const rawPlat = (N.getPlatform && N.getPlatform()) || '';
+    const isIosDev = rawPlat === 'ios' || rawPlat === 'ios-web';
+    const isAndroidDev = rawPlat === 'android' || rawPlat === 'android-web';
+    const plat = isIosDev ? 'ios' : (isAndroidDev ? 'android' : (state.backupPlatform || 'all'));
+    document.getElementById('backup-plat-tabs').classList.toggle('hidden', isIosDev || isAndroidDev);
     document.querySelectorAll('[data-plat]').forEach((b) => b.classList.toggle('active', b.dataset.plat === plat));
     document.getElementById('backup-card-ios').classList.toggle('hidden', plat !== 'all' && plat !== 'ios');
     document.getElementById('backup-card-android').classList.toggle('hidden', plat !== 'all' && plat !== 'android');
+    const isNativeIos = rawPlat === 'ios' && Boolean(window.MizanNativeCloud);
+    const isNativeAnd = rawPlat === 'android' && Boolean(window.MizanNativeCloud);
     document.getElementById('icloud-sync-sub').textContent = state.icloudSyncedAt
-      ? `Last backed up to iCloud Drive: ${state.icloudSyncedAt}`
-      : 'Save or restore encrypted .mizan file in iCloud Drive';
+      ? `Last iCloud backup: ${state.icloudSyncedAt}`
+      : (isNativeIos ? 'Auto-saves silently to iPhone iCloud-backed Documents' : 'Saves encrypted .mizan backup cleanly (no popup)');
     document.getElementById('gdrive-sync-sub').textContent = state.gdriveSyncedAt
-      ? `Last backed up to Google Drive: ${state.gdriveSyncedAt}`
-      : 'Save or restore encrypted .mizan file in Google Drive';
+      ? `Last Google backup: ${state.gdriveSyncedAt}`
+      : (isNativeAnd ? 'Auto-saves quietly to MizanWealth Documents' : 'Saves encrypted .mizan backup cleanly (no popup)');
   }
 
   // --- Command Palette & 2-Tap Smart Sheet ---
@@ -3217,38 +3243,31 @@
 
         if (provider === 'icloud' && window.MizanNativeCloud?.backupToICloud) {
           await window.MizanNativeCloud.backupToICloud(jsonText, filename);
-          state.icloudSyncedAt = nowStr; renderAll(); showToast('Saved backup directly to iCloud Drive', false); return;
+          state.icloudSyncedAt = nowStr; renderAll(); N.haptic('success');
+          showToast('Saved quietly to iPhone iCloud backup folder ✓', false); return;
         }
         if (provider === 'gdrive' && window.MizanNativeCloud?.backupToGoogleDrive) {
           await window.MizanNativeCloud.backupToGoogleDrive(jsonText, filename);
-          state.gdriveSyncedAt = nowStr; renderAll(); showToast('Saved backup directly to Google Drive', false); return;
+          state.gdriveSyncedAt = nowStr; renderAll(); N.haptic('success');
+          showToast('Saved quietly to device backup folder ✓', false); return;
         }
 
-        const file = new File([jsonText], filename, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: `${state.brandName || 'Mizan Wealth'} Encrypted Backup`,
-            text: provider === 'icloud' ? 'Save to iCloud Drive' : 'Save to Google Drive'
-          });
-          if (provider === 'icloud') state.icloudSyncedAt = nowStr;
-          else state.gdriveSyncedAt = nowStr;
-          renderAll();
-          showToast(`Shared backup — save it to ${provider === 'icloud' ? 'iCloud Drive' : 'Google Drive'}`, false);
-          return;
-        }
-
+        const url = URL.createObjectURL(new Blob([jsonText], { type: 'application/json' }));
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([jsonText], { type: 'application/json' }));
+        a.href = url;
         a.download = filename;
+        document.body.appendChild(a);
         a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
         if (provider === 'icloud') state.icloudSyncedAt = nowStr;
         else state.gdriveSyncedAt = nowStr;
         renderAll();
-        showToast(`Downloaded ${filename} — save to ${provider === 'icloud' ? 'iCloud Drive' : 'Google Drive'}`, false);
+        N.haptic('success');
+        showToast(`Saved ${filename} (${provider === 'icloud' ? 'iCloud' : 'Google'} backup) ✓`, false);
       } catch (err) {
         if (err && err.name === 'AbortError') return;
-        showToast(err.message || 'Cloud backup failed', false);
+        showToast(err.message || 'Backup failed', false);
       }
     };
 

@@ -24,7 +24,7 @@
     const cap = getCap();
     if (cap && typeof cap.getPlatform === 'function') return cap.getPlatform();
     const ua = String(navigator.userAgent || '');
-    if (/iPhone|iPad|iPod/i.test(ua)) return 'ios-web';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios-web';
     if (/Android/i.test(ua)) return 'android-web';
     return 'web';
   }
@@ -145,47 +145,53 @@
     };
   }
 
-  // --- Native Cloud Storage Bridge (iCloud Documents on iOS & Drive Share Sheet on Android) ---
-  async function writeNativeDocumentAndShare(jsonText, filename, providerLabel) {
+  // --- Silent Native Backup Storage (Documents/MizanWealth — included in iPhone iCloud Backup, zero popup!) ---
+  async function writeNativeDocumentSilent(jsonText, filename) {
     const fs = getPlugin('Filesystem');
-    const share = getPlugin('Share');
-    if (fs && typeof fs.writeFile === 'function') {
-      const path = `MizanWealth/${filename}`;
-      await fs.writeFile({
-        path,
-        data: jsonText,
+    if (!fs || typeof fs.writeFile !== 'function') return false;
+    await fs.writeFile({
+      path: `MizanWealth/${filename}`,
+      data: jsonText,
+      directory: 'DOCUMENTS',
+      encoding: 'utf8',
+      recursive: true
+    });
+    await fs.writeFile({
+      path: 'MizanWealth/mizan-auto-backup.mizan',
+      data: jsonText,
+      directory: 'DOCUMENTS',
+      encoding: 'utf8',
+      recursive: true
+    });
+    return true;
+  }
+
+  async function readNativeLatestBackup() {
+    const fs = getPlugin('Filesystem');
+    if (!fs || typeof fs.readFile !== 'function') return null;
+    try {
+      const res = await fs.readFile({
+        path: 'MizanWealth/mizan-auto-backup.mizan',
         directory: 'DOCUMENTS',
-        encoding: 'utf8',
-        recursive: true
+        encoding: 'utf8'
       });
-      if (share && typeof share.share === 'function' && typeof fs.getUri === 'function') {
-        try {
-          const uriRes = await fs.getUri({ path, directory: 'DOCUMENTS' });
-          if (uriRes && uriRes.uri) {
-            await share.share({
-              title: 'Mizan Wealth Encrypted Backup',
-              text: `Save backup to ${providerLabel}`,
-              url: uriRes.uri,
-              dialogTitle: `Back Up to ${providerLabel}`
-            });
-          }
-        } catch (_) {}
-      }
-      return true;
+      return res && res.data ? res.data : null;
+    } catch (_) {
+      return null;
     }
-    return false;
   }
 
   if (getPlugin('Filesystem')) {
     global.MizanNativeCloud = {
       async backupToICloud(jsonText, filename) {
-        const ok = await writeNativeDocumentAndShare(jsonText, filename, 'iCloud Drive');
-        if (!ok) throw new Error('Native Filesystem unavailable');
+        const ok = await writeNativeDocumentSilent(jsonText, filename);
+        if (!ok) throw new Error('Native storage unavailable');
       },
       async backupToGoogleDrive(jsonText, filename) {
-        const ok = await writeNativeDocumentAndShare(jsonText, filename, 'Google Drive');
-        if (!ok) throw new Error('Native Filesystem unavailable');
-      }
+        const ok = await writeNativeDocumentSilent(jsonText, filename);
+        if (!ok) throw new Error('Native storage unavailable');
+      },
+      readLatestBackup: readNativeLatestBackup
     };
   }
 

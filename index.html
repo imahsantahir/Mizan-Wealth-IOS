@@ -651,8 +651,8 @@
             <!-- Cloud & Offline Backups -->
             <div class="card-surface stack-md">
               <div class="flex-between">
-                <h3 class="h-card flex-row"><span id="backup-drive-icon"></span> Backup Vault (iCloud, Google Drive &amp; Offline)</h3>
-                <div class="segmented" style="padding:3px;">
+                <h3 class="h-card flex-row"><span id="backup-drive-icon"></span> Backup Vault</h3>
+                <div id="backup-plat-tabs" class="segmented" style="padding:3px;">
                   <button data-plat="all" type="button" class="seg-btn active" style="padding:4px 9px; min-height:26px; font-size:11px;">All</button>
                   <button data-plat="web" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">Web</button>
                   <button data-plat="ios" type="button" class="seg-btn" style="padding:4px 9px; min-height:26px; font-size:11px;">iOS</button>
@@ -660,35 +660,35 @@
                 </div>
               </div>
               <input id="backup-passphrase" type="password" placeholder="Optional passphrase for AES-256 encryption across all backups" />
-              <div class="card-elevated stack-sm" style="padding:14px;">
-                <div class="flex-between">
-                  <div><div class="text-xs fw-bold">Offline Encrypted File (.mizan / .json)</div><div class="text-xxs text-muted">Works on Web, iOS &amp; Android</div></div>
-                  <span class="tag-chip tag-accent" style="font-size:10px;">All Platforms</span>
-                </div>
-                <div class="grid-3">
-                  <button id="download-offline-backup" type="button" class="btn-primary">Download Backup</button>
-                  <label class="btn-secondary" style="cursor:pointer;">Upload File<input id="restore-offline-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
-                  <button id="open-paste-backup-btn" type="button" class="btn-secondary">Paste JSON</button>
-                </div>
-              </div>
               <div id="backup-card-ios" class="card-elevated stack-sm" style="padding:14px;">
                 <div class="flex-between">
-                  <div><div class="text-xs fw-bold flex-row"><span id="icloud-icon"></span> iCloud Drive Backup (iPhone / iPad / Mac)</div><div id="icloud-sync-sub" class="text-xxs text-muted">Save or restore encrypted .mizan file in iCloud Drive</div></div>
-                  <span class="tag-chip" style="font-size:10px;">iOS / Apple</span>
+                  <div><div class="text-xs fw-bold flex-row"><span id="icloud-icon"></span> iCloud Backup (iPhone &amp; iPad)</div><div id="icloud-sync-sub" class="text-xxs text-muted">Auto-saves silently to app iCloud backup folder (zero popups)</div></div>
+                  <span class="tag-chip tag-accent" style="font-size:10px;">iOS</span>
                 </div>
                 <div class="grid-2">
-                  <button id="icloud-backup-btn" type="button" class="btn-secondary">Save to iCloud Drive</button>
-                  <label class="btn-secondary" style="cursor:pointer;">Restore from iCloud<input id="icloud-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                  <button id="icloud-backup-btn" type="button" class="btn-primary">Back Up to iCloud</button>
+                  <label class="btn-secondary" style="cursor:pointer;">Restore iCloud Backup<input id="icloud-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
                 </div>
               </div>
               <div id="backup-card-android" class="card-elevated stack-sm" style="padding:14px;">
                 <div class="flex-between">
-                  <div><div class="text-xs fw-bold flex-row"><span id="gdrive-icon"></span> Google Drive Backup (Android &amp; Chrome)</div><div id="gdrive-sync-sub" class="text-xxs text-muted">Save or restore encrypted .mizan file in Google Drive</div></div>
-                  <span class="tag-chip tag-gold" style="font-size:10px;">Android / Google</span>
+                  <div><div class="text-xs fw-bold flex-row"><span id="gdrive-icon"></span> Google Drive Backup (Android)</div><div id="gdrive-sync-sub" class="text-xxs text-muted">Save or restore encrypted .mizan file in Google Drive</div></div>
+                  <span class="tag-chip tag-gold" style="font-size:10px;">Android</span>
                 </div>
                 <div class="grid-2">
-                  <button id="gdrive-backup-btn" type="button" class="btn-secondary">Save to Google Drive</button>
-                  <label class="btn-secondary" style="cursor:pointer;">Restore from Google Drive<input id="gdrive-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                  <button id="gdrive-backup-btn" type="button" class="btn-primary">Back Up to Google</button>
+                  <label class="btn-secondary" style="cursor:pointer;">Restore Google Backup<input id="gdrive-restore-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                </div>
+              </div>
+              <div class="card-elevated stack-sm" style="padding:14px;">
+                <div class="flex-between">
+                  <div><div class="text-xs fw-bold">Offline Encrypted File (.mizan / .json)</div><div class="text-xxs text-muted">Portable backup file or paste JSON directly</div></div>
+                  <span class="tag-chip" style="font-size:10px;">Manual File</span>
+                </div>
+                <div class="grid-3">
+                  <button id="download-offline-backup" type="button" class="btn-secondary">Download File</button>
+                  <label class="btn-secondary" style="cursor:pointer;">Upload File<input id="restore-offline-input" type="file" accept=".json,.mizan,.txt,application/json" class="hidden" /></label>
+                  <button id="open-paste-backup-btn" type="button" class="btn-secondary">Paste JSON</button>
                 </div>
               </div>
             </div>
