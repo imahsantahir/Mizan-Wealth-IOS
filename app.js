@@ -427,11 +427,14 @@
 
   function normalizeStateObject(parsed) {
     const defaults = buildInitialState(parsed.currency || 'QAR', parsed.remitCurrency || 'PKR', true);
+    const widgetsList = Array.isArray(parsed.widgets) && parsed.widgets.length
+      ? parsed.widgets.filter((w) => w.id !== 'upcomingBills' && w.id !== 'quickTiles')
+      : defaults.widgets;
     const out = {
       ...defaults,
       ...parsed,
       modules: { ...defaults.modules, ...(parsed.modules || {}) },
-      widgets: Array.isArray(parsed.widgets) && parsed.widgets.length ? parsed.widgets.filter((w) => w.id !== 'upcomingBills') : defaults.widgets,
+      widgets: widgetsList.length ? widgetsList : defaults.widgets,
       merchantRules: parsed.merchantRules && typeof parsed.merchantRules === 'object' ? parsed.merchantRules : {},
       accounts: parsed.accounts && Object.keys(parsed.accounts).length ? parsed.accounts : defaults.accounts,
       categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
@@ -757,48 +760,64 @@
     showToast(`Converted everything to ${newCode}`, false);
   }
 
-  // --- Universal Spring Sheet Helper + iOS Scroll-Lock & Keyboard Viewport Fit ---
+  // --- Universal Spring Sheet Helper + Zero-Blackout iOS Keyboard Handling ---
   const editModal = document.getElementById('edit-modal');
   const editTitle = document.getElementById('edit-modal-title');
   const editForm = document.getElementById('universal-edit-form');
-  let savedModalScrollY = 0;
 
   function syncModalBodyLock() {
     const anyOpen = Boolean(document.querySelector('.sheet-backdrop.open'));
-    const alreadyLocked = document.body.classList.contains('sheet-open');
-    if (anyOpen && !alreadyLocked) {
-      savedModalScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-      document.body.style.top = `-${savedModalScrollY}px`;
-      document.body.classList.add('sheet-open');
-    } else if (!anyOpen && alreadyLocked) {
-      document.body.classList.remove('sheet-open');
-      const restoreY = savedModalScrollY;
-      document.body.style.top = '';
-      window.scrollTo(0, restoreY);
-    }
+    document.documentElement.classList.toggle('sheet-open', anyOpen);
+    document.body.classList.toggle('sheet-open', anyOpen);
+    if (!anyOpen) document.documentElement.style.setProperty('--vv-kb', '0px');
   }
 
+  document.addEventListener('touchmove', (e) => {
+    if (!document.body.classList.contains('sheet-open')) return;
+    if (!e.target.closest('.sheet-body')) e.preventDefault();
+  }, { passive: false });
+
   function updateVisualViewportVar() {
-    const vv = window.visualViewport;
     const rootStyle = document.documentElement.style;
-    if (!vv) {
-      rootStyle.setProperty('--vv-top', '0px');
-      rootStyle.setProperty('--vv-h', `${window.innerHeight}px`);
-      rootStyle.setProperty('--vv-panel-max', '92%');
+    const vv = window.visualViewport;
+    const active = document.activeElement;
+    const isInputFocused = Boolean(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+    if (!vv || document.hidden) {
+      rootStyle.setProperty('--vv-kb', '0px');
       return;
     }
-    const h = Math.max(200, Math.round(vv.height));
-    const top = Math.max(0, Math.round(vv.offsetTop || 0));
-    const kbOpen = (window.innerHeight - h) > 100;
-    rootStyle.setProperty('--vv-top', `${top}px`);
-    rootStyle.setProperty('--vv-h', `${h}px`);
-    rootStyle.setProperty('--vv-panel-max', kbOpen ? '100%' : '92%');
-    rootStyle.setProperty('--vv-pad-top', top > 12 ? '8px' : 'max(8px, env(safe-area-inset-top, 0px))');
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0)));
+    if (kb > 90 && isInputFocused) {
+      rootStyle.setProperty('--vv-kb', `${kb}px`);
+    } else {
+      rootStyle.setProperty('--vv-kb', '0px');
+    }
+  }
+  function healKeyboardOnReturn() {
+    const run = () => {
+      const vv = window.visualViewport;
+      const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0))) : 0;
+      const active = document.activeElement;
+      if (kb <= 90 && active && /^(INPUT|TEXTAREA)$/.test(active.tagName)) {
+        try { active.blur(); } catch (_) {}
+      }
+      updateVisualViewportVar();
+    };
+    run();
+    setTimeout(run, 80);
+    setTimeout(run, 240);
+    setTimeout(run, 480);
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', updateVisualViewportVar);
     window.visualViewport.addEventListener('scroll', updateVisualViewportVar);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) document.documentElement.style.setProperty('--vv-kb', '0px');
+    else healKeyboardOnReturn();
+  });
+  window.addEventListener('pageshow', healKeyboardOnReturn);
+  window.addEventListener('focus', healKeyboardOnReturn);
   document.addEventListener('focusin', (e) => {
     const t = e.target;
     if (!t || !t.closest || !t.closest('.sheet-body')) return;
@@ -807,7 +826,7 @@
       try { t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
     }, 220);
   });
-  document.addEventListener('focusout', () => setTimeout(updateVisualViewportVar, 180));
+  document.addEventListener('focusout', () => setTimeout(updateVisualViewportVar, 160));
   updateVisualViewportVar();
 
   function openEditModal(title, fieldsHtml, onSave, submitLabel = 'Save Changes', hideSubmit = false) {
@@ -1717,7 +1736,7 @@
     document.getElementById('close-receipt-modal').innerHTML = C.icon('x', 16);
     document.getElementById('toggle-split-btn').innerHTML = `${C.icon('split', 14)} Split`;
     document.getElementById('receipt-cam-icon').innerHTML = C.icon('camera', 14);
-    document.getElementById('nlp-submit-btn').innerHTML = `${C.icon('check', 16)} <span>Confirm & Log Instantly</span>`;
+    document.getElementById('nlp-submit-btn').innerHTML = `${C.icon('check', 16)} <span>Save Expense</span>`;
   }
 
   function setActiveView(viewName) {
@@ -2909,22 +2928,123 @@
       : (isNativeAnd ? 'Auto-saves quietly to MizanWealth Documents' : 'Saves encrypted .mizan backup cleanly (no popup)');
   }
 
-  // --- Command Palette & 2-Tap Smart Sheet ---
+  // --- Command Palette & Native Calculator Keypad 2-Tap Sheet ---
   const quickModal = document.getElementById('quick-add-modal');
   const nlpInput = document.getElementById('nlp-input');
+  let kpExpr = '';
+  let kpKind = 'expense';
+  let kpCurrency = state.currency;
+
+  function evalKpExpr(rawExpr) {
+    const clean = String(rawExpr || '').replace(/[^0-9.+\-*/]/g, '').replace(/[+\-*/.]+$/, '');
+    if (!clean) return 0;
+    const tokens = clean.match(/\d+(?:\.\d+)?|[+\-*/]/g);
+    if (!tokens || !tokens.length) return 0;
+    const vals = [parseFloat(tokens[0]) || 0];
+    const ops = [];
+    for (let i = 1; i < tokens.length; i += 2) {
+      const op = tokens[i], rhs = parseFloat(tokens[i + 1]);
+      if (!Number.isFinite(rhs)) break;
+      if (op === '*' || op === '/') {
+        const lhs = vals.pop();
+        vals.push(op === '*' ? lhs * rhs : (rhs === 0 ? lhs : lhs / rhs));
+      } else {
+        ops.push(op);
+        vals.push(rhs);
+      }
+    }
+    let total = vals[0] || 0;
+    for (let i = 0; i < ops.length; i++) {
+      total = ops[i] === '+' ? total + vals[i + 1] : total - vals[i + 1];
+    }
+    return Number.isFinite(total) && total > 0 ? Number(total.toFixed(4)) : 0;
+  }
+
+  function renderKpCategoryStrip() {
+    const strip = document.getElementById('kp-cat-strip');
+    const catSel = document.getElementById('nlp-category');
+    if (!strip || !catSel) return;
+    const activeName = catSel.value || (state.categories[0] && state.categories[0].name) || '';
+    const cats = state.categories.filter((k) => kpKind === 'income' ? (k.name === 'Income' || !k.isSystem) : (k.name !== 'Income' && k.name !== 'Savings' && k.name !== 'Investments'));
+    const list = cats.length ? cats : state.categories;
+    strip.innerHTML = list.map((cat) => {
+      const on = cat.name === activeName;
+      const bg = cat.color ? `${cat.color}22` : 'var(--bg-elevated)';
+      return `<button type="button" data-kp-cat="${escapeHtml(cat.name)}" class="kp-cat-chip ${on ? 'active' : ''}" role="option" aria-selected="${on}">
+        <span class="kp-cat-circle" style="background:${on ? '' : bg};">${escapeHtml(cat.icon || '📦')}</span>
+        <span class="kp-cat-name">${escapeHtml(cat.name)}</span>
+      </button>`;
+    }).join('');
+    strip.querySelectorAll('[data-kp-cat]').forEach((btn) => btn.addEventListener('click', () => {
+      catSel.value = btn.dataset.kpCat;
+      N.haptic('light');
+      renderKpCategoryStrip();
+    }));
+  }
+
+  function refreshKpUI() {
+    const valEl = document.getElementById('kp-amount-display');
+    const exprEl = document.getElementById('kp-expr-display');
+    const currBtn = document.getElementById('kp-curr-btn');
+    const expBtn = document.getElementById('kp-kind-exp');
+    const incBtn = document.getElementById('kp-kind-inc');
+    const subBtn = document.getElementById('nlp-submit-btn');
+    const chipsBox = document.getElementById('nlp-preview-chips');
+    if (!valEl) return;
+
+    const evaluated = evalKpExpr(kpExpr);
+    const hasOp = /[+\-*/]/.test(kpExpr);
+    const dec = C.getDecimals(kpCurrency || state.currency);
+    if (!kpExpr) {
+      valEl.textContent = (0).toFixed(dec);
+    } else if (hasOp) {
+      valEl.textContent = evaluated > 0 ? evaluated.toLocaleString('en-US', { maximumFractionDigits: dec }) : '0';
+    } else {
+      valEl.textContent = kpExpr;
+    }
+    if (exprEl) {
+      exprEl.textContent = hasOp
+        ? `${kpExpr.replace(/\*/g, '×').replace(/\//g, '÷')} = ${evaluated.toLocaleString('en-US', { maximumFractionDigits: dec })}`
+        : (kpKind === 'income' ? 'Tap category & digits to log income' : 'Tap category & digits below');
+    }
+    if (currBtn) currBtn.textContent = `${kpCurrency} ▾`;
+    if (expBtn) expBtn.classList.toggle('active', kpKind === 'expense');
+    if (incBtn) incBtn.classList.toggle('active', kpKind === 'income');
+    if (subBtn) subBtn.innerHTML = `${C.icon('check', 16)} <span>${kpKind === 'income' ? 'Save Income' : 'Save Expense'}</span>`;
+
+    if (chipsBox) {
+      if (evaluated > 0 && kpCurrency !== state.currency) {
+        const baseMinor = C.convertAssetToBaseMinor(evaluated, kpCurrency, state.currency, buildEffectiveAssetRates());
+        chipsBox.innerHTML = `<span class="tag-chip tag-gold">≈ ${C.formatMoney(baseMinor, state.currency)}</span>`;
+      } else {
+        chipsBox.innerHTML = '';
+      }
+    }
+  }
 
   function openQuickAdd(mode = 'nlp') {
     document.getElementById('nlp-date').value = C.todayISO();
+    kpExpr = '';
+    kpKind = 'expense';
+    kpCurrency = state.currency;
+    nlpInput.value = '';
+    const morePanel = document.getElementById('kp-more-panel');
+    if (morePanel) morePanel.classList.add('hidden');
+    const splitPanel = document.getElementById('split-panel');
+    if (splitPanel) splitPanel.classList.add('hidden');
+    const firstExpCat = state.categories.find((k) => !k.isSystem);
+    if (firstExpCat) document.getElementById('nlp-category').value = firstExpCat.name;
+    renderKpCategoryStrip();
+    refreshKpUI();
     const sheetBody = quickModal.querySelector('.sheet-body');
     if (sheetBody) sheetBody.scrollTop = 0;
     quickModal.classList.add('open');
     syncModalBodyLock();
     switchEntryMode(mode);
     const isTouchPhone = (N.isNativeApp && N.isNativeApp()) || window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-    if (!isTouchPhone) {
+    if (!isTouchPhone && mode !== 'nlp') {
       setTimeout(() => {
-        if (mode === 'nlp') nlpInput.focus();
-        else if (mode === 'sms') document.getElementById('sms-textarea').focus();
+        if (mode === 'sms') document.getElementById('sms-textarea').focus();
         else document.getElementById('cmd-search-input').focus();
       }, 60);
     }
@@ -2967,20 +3087,21 @@
   }
 
   function updateNlpPreview() {
-    const raw = nlpInput.value.trim(), box = document.getElementById('nlp-preview-chips');
-    if (!raw) { box.innerHTML = ''; return; }
+    const raw = nlpInput.value.trim();
+    if (!raw) { refreshKpUI(); return; }
     const p = C.parseNaturalInput(raw, state);
     if (p.amountFloat > 0) {
+      kpExpr = String(p.amountFloat);
+      kpCurrency = p.origCurrency || state.currency;
+      kpKind = p.type === 'income' ? 'income' : 'expense';
       document.getElementById('nlp-account').value = state.accounts[p.account] ? p.account : 'salary';
       if (state.categories.some((k) => k.name === p.category)) document.getElementById('nlp-category').value = p.category;
+      renderKpCategoryStrip();
+    } else if (state.categories.some((k) => k.name === p.category)) {
+      document.getElementById('nlp-category').value = p.category;
+      renderKpCategoryStrip();
     }
-    const baseMinor = p.amountFloat > 0
-      ? C.convertAssetToBaseMinor(p.amountFloat, p.origCurrency || state.currency, state.currency, buildEffectiveAssetRates())
-      : 0;
-    const fxChip = (p.amountFloat > 0 && p.origCurrency && p.origCurrency !== state.currency)
-      ? `<span class="tag-chip tag-gold">${escapeHtml(p.origCurrency)} ${p.amountFloat} → ${C.formatMoney(baseMinor, state.currency)}</span>`
-      : `<span class="tag-chip">${p.amountFloat > 0 ? C.formatMoney(baseMinor, state.currency) : 'Enter amount'}</span>`;
-    box.innerHTML = `<span class="tag-chip tag-accent">${p.type === 'income' ? 'Income' : 'Expense'}</span><span class="tag-chip">${escapeHtml(p.label)}</span>${fxChip}`;
+    refreshKpUI();
   }
 
   function renderStateSim(simState) {
@@ -3109,12 +3230,49 @@
       }
     });
 
-    // NLP Form
+    // Native Keypad & NLP Form
     nlpInput.addEventListener('input', updateNlpPreview);
-    document.querySelectorAll('.quick-amt-btn').forEach((b) => b.addEventListener('click', () => {
-      const cur = nlpInput.value.trim(), add = Number(b.dataset.quickAmt), m = cur.match(/(\d+(?:\.\d{1,3})?)/);
-      nlpInput.value = m ? cur.replace(m[1], String(parseFloat(m[1]) + add)) : (cur ? `${cur} ${add}` : `Quick Expense ${add}`);
-      updateNlpPreview();
+    document.getElementById('kp-more-btn').addEventListener('click', () => {
+      document.getElementById('kp-more-panel').classList.toggle('hidden');
+      N.haptic('light');
+    });
+    document.getElementById('kp-curr-btn').addEventListener('click', () => {
+      const pool = Array.from(new Set([state.currency, 'USD', state.remitCurrency, 'INR', 'PKR', 'AED', 'SAR', 'GBP', 'EUR']));
+      const idx = pool.indexOf(kpCurrency);
+      kpCurrency = pool[(idx + 1) % pool.length];
+      N.haptic('light');
+      refreshKpUI();
+    });
+    document.querySelectorAll('[data-entry-kind]').forEach((btn) => btn.addEventListener('click', () => {
+      kpKind = btn.dataset.entryKind;
+      N.haptic('light');
+      const catSel = document.getElementById('nlp-category');
+      if (kpKind === 'income') {
+        if (state.categories.some((k) => k.name === 'Income')) catSel.value = 'Income';
+      } else if (catSel.value === 'Income') {
+        const firstExp = state.categories.find((k) => !k.isSystem);
+        if (firstExp) catSel.value = firstExp.name;
+      }
+      renderKpCategoryStrip();
+      refreshKpUI();
+    }));
+    document.querySelectorAll('[data-kp]').forEach((btn) => btn.addEventListener('click', () => {
+      const key = btn.dataset.kp;
+      N.haptic('light');
+      if (key === 'back') {
+        kpExpr = kpExpr.slice(0, -1);
+      } else if (['+', '-', '*', '/'].includes(key)) {
+        if (!kpExpr) return;
+        kpExpr = /[+\-*/]$/.test(kpExpr) ? kpExpr.slice(0, -1) + key : kpExpr + key;
+      } else if (key === '.') {
+        const lastSeg = kpExpr.split(/[+\-*/]/).pop() || '';
+        if (!lastSeg.includes('.')) kpExpr += (lastSeg ? '.' : '0.');
+      } else {
+        const lastSeg = kpExpr.split(/[+\-*/]/).pop() || '';
+        if (lastSeg === '0') kpExpr = kpExpr.slice(0, -1) + key;
+        else if (kpExpr.length < 18) kpExpr += key;
+      }
+      refreshKpUI();
     }));
     document.getElementById('toggle-split-btn').addEventListener('click', () => document.getElementById('split-panel').classList.toggle('hidden'));
     document.getElementById('receipt-file-input').addEventListener('change', (e) => {
@@ -3125,34 +3283,48 @@
     });
     document.getElementById('nlp-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const parsed = C.parseNaturalInput(nlpInput.value.trim(), state);
-      if (!parsed.amountFloat || parsed.amountFloat <= 0) { showToast('Enter an amount (e.g. "Coffee 18")', false); nlpInput.focus(); return; }
+      const rawNote = nlpInput.value.trim();
+      const parsed = rawNote ? C.parseNaturalInput(rawNote, state) : { label: '', amountFloat: 0, origCurrency: kpCurrency, type: kpKind };
+      const kpAmt = evalKpExpr(kpExpr);
+      const amountFloat = kpAmt > 0 ? kpAmt : parsed.amountFloat;
+      if (!amountFloat || amountFloat <= 0) {
+        showToast('Tap digits on the keypad to enter an amount', false);
+        N.haptic('warning');
+        return;
+      }
       const c = state.currency;
-      const origCurr = parsed.origCurrency || c;
-      const totalMinor = C.convertAssetToBaseMinor(parsed.amountFloat, origCurr, c, buildEffectiveAssetRates());
-      const fxNote = origCurr !== c ? `${origCurr} ${parsed.amountFloat}` : '';
-      const account = document.getElementById('nlp-account').value, category = document.getElementById('nlp-category').value;
+      const origCurr = kpCurrency || parsed.origCurrency || c;
+      const totalMinor = C.convertAssetToBaseMinor(amountFloat, origCurr, c, buildEffectiveAssetRates());
+      const fxNote = origCurr !== c ? `${origCurr} ${amountFloat}` : '';
+      const account = document.getElementById('nlp-account').value;
+      const category = document.getElementById('nlp-category').value || 'Dine Out';
       const dateISO = document.getElementById('nlp-date').value || C.todayISO();
+      const cleanNote = rawNote.replace(/\b(qar|aed|sar|kwd|omr|bhd|usd|eur|gbp|inr|pkr|bdt|egp|php|salary|income|bonus|credit|cc|card|cash|savings|from)\b/gi, '').replace(/\d+(?:\.\d+)?/g, '').trim();
+      const finalLabel = cleanNote || (parsed.label && !/^quick expense$/i.test(parsed.label) ? parsed.label : '') || category;
       const splitOpen = !document.getElementById('split-panel').classList.contains('hidden');
       const split2Minor = C.toMinor(parseFloat(document.getElementById('split-amt-2').value) || 0, c);
       const receiptUrl = state.pendingReceiptDataUrl;
 
       // Merchant memory
-      if (document.getElementById('remember-merchant-chk').checked && parsed.label && parsed.type === 'expense') {
-        const key = parsed.label.toLowerCase();
+      if (document.getElementById('remember-merchant-chk').checked && finalLabel && kpKind === 'expense') {
+        const key = finalLabel.toLowerCase();
         if (key.length >= 2) state.merchantRules[key] = { category, account };
       }
 
       if (splitOpen && split2Minor > 0 && split2Minor < totalMinor) {
         const cat2 = document.getElementById('split-cat-2').value;
-        logTransaction({ label: `${parsed.label} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: parsed.type, dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
-        logTransaction({ label: `${parsed.label} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: parsed.type, dateISO, splitNote: 'Split 2/2', receiptUrl });
+        logTransaction({ label: `${finalLabel} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: kpKind, dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
+        logTransaction({ label: `${finalLabel} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: kpKind, dateISO, splitNote: 'Split 2/2', receiptUrl });
       } else {
-        logTransaction({ label: parsed.label, amountMinor: totalMinor, category, account, type: parsed.type, dateISO, splitNote: fxNote, receiptUrl });
+        logTransaction({ label: finalLabel, amountMinor: totalMinor, category, account, type: kpKind, dateISO, splitNote: fxNote, receiptUrl });
       }
-      nlpInput.value = ''; document.getElementById('nlp-preview-chips').innerHTML = '';
-      document.getElementById('split-amt-2').value = ''; document.getElementById('split-panel').classList.add('hidden');
-      document.getElementById('receipt-btn-label').textContent = 'Receipt'; state.pendingReceiptDataUrl = null;
+      kpExpr = ''; kpCurrency = c; nlpInput.value = '';
+      document.getElementById('nlp-preview-chips').innerHTML = '';
+      document.getElementById('split-amt-2').value = '';
+      document.getElementById('split-panel').classList.add('hidden');
+      document.getElementById('kp-more-panel').classList.add('hidden');
+      document.getElementById('receipt-btn-label').textContent = 'Receipt';
+      state.pendingReceiptDataUrl = null;
       closeQuickAdd();
     });
 

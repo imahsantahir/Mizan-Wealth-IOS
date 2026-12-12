@@ -101,11 +101,7 @@ body {
   touch-action: manipulation;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
-body.sheet-open {
-  position: fixed;
-  left: 0;
-  right: 0;
-  width: 100%;
+body.sheet-open, html.sheet-open {
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -651,25 +647,23 @@ body.privacy-blur .sensitive { filter: blur(8px); user-select: none; }
 /* Modals / Native iOS Bottom Sheets */
 .sheet-backdrop {
   position: fixed;
-  top: var(--vv-top, 0px);
-  left: 0;
-  right: 0;
-  height: var(--vv-h, 100dvh);
+  inset: 0;
   z-index: 50;
   display: flex; align-items: flex-end; justify-content: center;
-  padding-top: var(--vv-pad-top, max(8px, env(safe-area-inset-top, 0px)));
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: var(--vv-kb, 0px);
   background: rgba(0, 0, 0, 0.56);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+  opacity: 0; pointer-events: none; transition: opacity 0.22s ease, padding-bottom 0.16s ease;
   overscroll-behavior: contain; touch-action: none;
   overflow: hidden;
 }
-@media (min-width: 640px) { .sheet-backdrop { align-items: center; padding: 16px; } }
+@media (min-width: 640px) { .sheet-backdrop { align-items: center; padding: 16px; padding-bottom: max(16px, var(--vv-kb, 0px)); } }
 .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
 
 .sheet-panel {
   width: 100%; max-width: 520px;
-  max-height: var(--vv-panel-max, 92%);
+  max-height: calc(100% - 4px);
   background: var(--bg-card); border: 1px solid var(--border-subtle);
   border-radius: 24px 24px 0 0; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; overflow: hidden;
@@ -679,7 +673,74 @@ body.privacy-blur .sensitive { filter: blur(8px); user-select: none; }
 }
 @media (max-width: 639px) {
   .sheet-panel { max-width: 100%; border-left: none; border-right: none; border-bottom: none; }
+  #quick-add-modal .sheet-panel { max-height: 98%; }
 }
+
+/* Built-In Calculator Keypad Sheet */
+.kp-hero {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px 10px 4px; text-align: center;
+}
+.kp-amount-row {
+  display: inline-flex; align-items: baseline; justify-content: center; gap: 8px;
+  max-width: 100%;
+}
+.kp-curr-pill {
+  padding: 4px 9px; border-radius: 999px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  font-size: 12px; font-weight: 800; color: var(--text-secondary);
+}
+.kp-amount-val {
+  font-size: clamp(32px, 8vw, 42px); font-weight: 800; letter-spacing: -0.03em;
+  line-height: 1.05; color: var(--text-primary);
+}
+.kp-cat-strip {
+  display: flex; align-items: flex-start; gap: 10px;
+  overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none;
+}
+.kp-cat-strip::-webkit-scrollbar { display: none; }
+.kp-cat-chip {
+  flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 60px; padding: 4px 2px; border-radius: 12px;
+  transition: transform 0.15s var(--spring);
+}
+.kp-cat-chip:active { transform: scale(0.93); }
+.kp-cat-circle {
+  width: 42px; height: 42px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px; background: var(--bg-elevated); border: 2px solid transparent;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.kp-cat-chip.active .kp-cat-circle {
+  border-color: var(--accent-bright);
+  background: var(--accent-soft);
+  box-shadow: 0 4px 12px -4px var(--accent-glow);
+}
+.kp-cat-name {
+  font-size: 10.5px; font-weight: 600; color: var(--text-muted);
+  max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.kp-cat-chip.active .kp-cat-name { color: var(--accent-bright); font-weight: 800; }
+
+.kp-meta-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.kp-meta-row select, .kp-meta-row input[type="date"] {
+  padding: 8px 10px; font-size: 13px !important; min-height: 38px; border-radius: 12px;
+}
+.kp-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
+}
+.kp-btn {
+  height: 44px; border-radius: 13px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  font-size: 19px; font-weight: 700; color: var(--text-primary);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.1s var(--spring), background-color 0.12s ease;
+}
+.kp-btn:active { transform: scale(0.94); background: var(--border-subtle); }
+.kp-btn.kp-op { background: var(--accent-soft); color: var(--accent-bright); font-size: 18px; }
+.kp-btn.kp-del { color: var(--rose-bright); font-size: 16px; }
 .sheet-panel::before {
   content: ''; display: block; width: 38px; height: 4px; border-radius: 999px;
   background: var(--border-strong); margin: 9px auto 2px; flex-shrink: 0;
