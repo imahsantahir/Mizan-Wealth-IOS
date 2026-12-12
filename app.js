@@ -746,16 +746,34 @@
 
   function updateVisualViewportVar() {
     const vv = window.visualViewport;
-    const h = vv ? vv.height : window.innerHeight;
-    if (h > 180) document.documentElement.style.setProperty('--vv-height', `${Math.round(h)}px`);
+    const rootStyle = document.documentElement.style;
+    if (!vv) {
+      rootStyle.setProperty('--vv-top', '0px');
+      rootStyle.setProperty('--vv-h', `${window.innerHeight}px`);
+      rootStyle.setProperty('--vv-panel-max', '92%');
+      return;
+    }
+    const h = Math.max(200, Math.round(vv.height));
+    const top = Math.max(0, Math.round(vv.offsetTop || 0));
+    const kbOpen = (window.innerHeight - h) > 100;
+    rootStyle.setProperty('--vv-top', `${top}px`);
+    rootStyle.setProperty('--vv-h', `${h}px`);
+    rootStyle.setProperty('--vv-panel-max', kbOpen ? '100%' : '92%');
+    rootStyle.setProperty('--vv-pad-top', top > 12 ? '8px' : 'max(8px, env(safe-area-inset-top, 0px))');
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', updateVisualViewportVar);
-    window.visualViewport.addEventListener('scroll', () => {
-      updateVisualViewportVar();
-      if (document.body.classList.contains('sheet-open') && window.scrollY !== 0) window.scrollTo(0, 0);
-    });
+    window.visualViewport.addEventListener('scroll', updateVisualViewportVar);
   }
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (!t || !t.closest || !t.closest('.sheet-body')) return;
+    setTimeout(() => {
+      updateVisualViewportVar();
+      try { t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+    }, 220);
+  });
+  document.addEventListener('focusout', () => setTimeout(updateVisualViewportVar, 180));
   updateVisualViewportVar();
 
   function openEditModal(title, fieldsHtml, onSave, submitLabel = 'Save Changes', hideSubmit = false) {

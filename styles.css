@@ -650,8 +650,14 @@ body.privacy-blur .sensitive { filter: blur(8px); user-select: none; }
 
 /* Modals / Native iOS Bottom Sheets */
 .sheet-backdrop {
-  position: fixed; inset: 0; z-index: 50;
+  position: fixed;
+  top: var(--vv-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--vv-h, 100dvh);
+  z-index: 50;
   display: flex; align-items: flex-end; justify-content: center;
+  padding-top: var(--vv-pad-top, max(8px, env(safe-area-inset-top, 0px)));
   background: rgba(0, 0, 0, 0.56);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
@@ -663,7 +669,7 @@ body.privacy-blur .sensitive { filter: blur(8px); user-select: none; }
 
 .sheet-panel {
   width: 100%; max-width: 520px;
-  max-height: calc(var(--vv-height, 92dvh) - env(safe-area-inset-top, 0px) - 8px);
+  max-height: var(--vv-panel-max, 92%);
   background: var(--bg-card); border: 1px solid var(--border-subtle);
   border-radius: 24px 24px 0 0; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; overflow: hidden;
