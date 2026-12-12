@@ -6,7 +6,8 @@
     "androidScheme": "https"
   },
   "ios": {
-    "contentInset": "automatic",
+    "scrollEnabled": false,
+    "contentInset": "never",
     "backgroundColor": "#08090C"
   },
   "plugins": {

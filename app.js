@@ -1851,7 +1851,7 @@
     });
     if (['bills', 'goals', 'loans'].includes(activeSettingsPage)) renderAccounts();
     else renderSettings();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function updateSettingsMenuMeta() {
@@ -1908,7 +1908,7 @@
     dd.classList.remove('hidden');
     if (titleEl) titleEl.textContent = PULSE_PAGE_TITLES[pulseMiddleTab] || 'Insights';
     renderPulse();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function setAccSub(sub) {
@@ -1949,7 +1949,7 @@
       el.classList.toggle('hidden', el.dataset.apane !== activeAssetPage);
     });
     renderWealth();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function setWealthSub(sub) {
@@ -3955,9 +3955,13 @@
         renderAll();
         showToast('Biometric unlock enabled (FaceID / TouchID / Fingerprint)', false);
       } catch (err) {
-        showToast(err.message || 'FaceID requires native wrapper or Safari Passkey — set a PIN instead', false);
-        if (err && err.code === 'BIOMETRIC_UNSUPPORTED' && !state.pinHash) {
-          setTimeout(() => openSetupPinSheet(), 500);
+        const msg = String((err && err.message) || '');
+        const friendly = /not allowed|NotAllowedError|permission/i.test(msg)
+          ? 'Face ID / Touch ID requires the updated iOS app build (with Native Biometric plugin) or Safari Passkey — set a 4–6 digit PIN for now.'
+          : (msg || 'Face ID requires the iOS/Android app — set a PIN instead.');
+        showToast(friendly, false);
+        if (!state.pinHash) {
+          setTimeout(() => openSetupPinSheet(), 600);
         }
       }
     });

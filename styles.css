@@ -77,7 +77,7 @@ html.dark[data-accent="violet"] { --accent: #8B5CF6; --accent-bright: #A78BFA; }
 
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-html {
+html { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -96,8 +96,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  overflow-x: clip;
-  overscroll-behavior-y: auto;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   touch-action: manipulation;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
@@ -157,9 +161,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* App Shell */
-.app-layout { display: flex; min-height: 100vh; height: 100dvh; min-height: 100dvh; overflow-x: clip; }
+.app-layout { display: flex; width: 100%; height: 100%; overflow: hidden; }
 .sidebar { display: none; }
-.main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.main-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 
 @media (min-width: 1024px) {
   .sidebar {
@@ -292,9 +296,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: rgba(255, 255, 255, 0.2);
 }
 
-/* Top Bar — Fixed & Safe-Area Aware on Mobile (Never merges with clock / Dynamic Island) */
+/* Top Bar — Locked Flex Header (Never moves or bounces on iOS) */
 .topbar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 35;
+  flex-shrink: 0; position: relative; z-index: 35;
   padding: env(safe-area-inset-top, 0px) 16px 0;
   height: calc(56px + env(safe-area-inset-top, 0px));
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -302,6 +306,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
   border-bottom: 1px solid var(--border-subtle);
+  touch-action: none;
 }
 @media (min-width: 640px) { .topbar { padding-inline: 24px; } }
 .topbar-meta { display: none; align-items: center; gap: 8px; }
@@ -345,13 +350,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .pill-btn:hover { border-color: var(--accent-bright); color: var(--text-primary); }
 .pill-btn:active { transform: scale(0.96); }
 
-/* Workspace & Surfaces */
+/* Workspace & Surfaces — Dedicated Smooth Scroll Container */
 .workspace {
-  width: 100%; max-width: 1060px; margin: 0 auto;
-  padding: calc(70px + env(safe-area-inset-top, 0px)) 16px calc(88px + env(safe-area-inset-bottom, 0px));
+  flex: 1; min-height: 0; width: 100%; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+  padding: 16px 16px calc(96px + env(safe-area-inset-bottom, 0px));
 }
+.workspace > section { max-width: 1060px; margin: 0 auto; }
 @media (min-width: 640px) {
-  .workspace { padding: calc(74px + env(safe-area-inset-top, 0px)) 24px calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .workspace { padding: 20px 24px calc(100px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (min-width: 1024px) { .workspace { padding: 24px 28px 48px; } }
 
@@ -648,6 +655,8 @@ body.privacy-blur .sensitive { filter: blur(8px); user-select: none; }
 
 /* Edge-to-Edge Native Tab Bar (Flush to bottom & Home Indicator, zero space or peek underneath) */
 .mobile-nav {
+  touch-action: none;
+  overscroll-behavior: none;
   position: fixed; bottom: 0; left: 0; right: 0;
   height: calc(62px + env(safe-area-inset-bottom, 0px));
   padding: 4px 8px env(safe-area-inset-bottom, 0px);
