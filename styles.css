@@ -1653,3 +1653,15 @@ html.dark .mobile-fab {
   border-radius: 999px !important;
   font-weight: 700 !important;
 }
+
+/* v5.1.2 Clean Centered Biometric-Only Lock Screen */
+.lock-bio-only {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 18px;
+}
+.lock-bio-only.hidden,
+.pin-pad.hidden {
+  display: none !important;
+}

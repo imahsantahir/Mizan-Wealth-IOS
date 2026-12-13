@@ -1046,13 +1046,41 @@
     });
   }
 
+  function isNativeBiometricAvailable() {
+    return Boolean(
+      (window.MizanNativeBiometric && typeof window.MizanNativeBiometric.verify === 'function') ||
+      window.Capacitor?.Plugins?.NativeBiometric ||
+      window.Capacitor?.Plugins?.BiometricAuth
+    );
+  }
+
   function isBiometricsSupported() {
     return Boolean(
-      window.MizanNativeBiometric ||
-      window.Capacitor?.Plugins?.NativeBiometric ||
-      window.Capacitor?.Plugins?.BiometricAuth ||
+      isNativeBiometricAvailable() ||
       (window.PublicKeyCredential && window.isSecureContext)
     );
+  }
+
+  function encodeBase64Bytes(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function decodeBase64Any(str) {
+    if (typeof str !== 'string') return null;
+    const cleaned = str.trim().replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+    if (!cleaned || !/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned)) return null;
+    const padLen = (4 - (cleaned.length % 4)) % 4;
+    const padded = cleaned + '='.repeat(padLen);
+    try {
+      const bin = atob(padded);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    } catch (_) {
+      return null;
+    }
   }
 
   async function registerBiometricCredential(brandName = 'Mizan Wealth') {
@@ -1085,10 +1113,10 @@
         }
       });
       if (!cred || !cred.rawId) throw new Error('FaceID / Biometric setup was cancelled.');
-      return btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+      return encodeBase64Bytes(new Uint8Array(cred.rawId));
     } catch (e) {
       if (e && (e.name === 'NotSupportedError' || e.name === 'SecurityError' || e.name === 'InvalidStateError')) {
-        const err = new Error('FaceID Passkey is restricted in this iOS app wrapper. Use 4–6 Digit PIN Lock instead.');
+        const err = new Error('FaceID Passkey is restricted in this browser. Use a 4–6 Digit PIN Lock instead.');
         err.code = 'BIOMETRIC_UNSUPPORTED';
         throw err;
       }
@@ -1105,8 +1133,23 @@
       await capBio.verifyIdentity({ reason: 'Unlock Mizan Wealth', useFallback: true });
       return true;
     }
-    if (!window.PublicKeyCredential || !window.isSecureContext || !credIdB64 || credIdB64 === 'native_cap_bio') return false;
-    const rawBytes = Uint8Array.from(atob(credIdB64), (c) => c.charCodeAt(0));
+    if (!credIdB64) return false;
+    if (credIdB64 === 'native_cap_bio' || credIdB64 === 'native_device_biometric') {
+      const err = new Error('This Face ID lock was set up in the iPhone app and cannot run in a web browser.');
+      err.code = 'BIO_NATIVE_ONLY';
+      throw err;
+    }
+    if (!window.PublicKeyCredential || !window.isSecureContext) {
+      const err = new Error('Biometric unlock requires HTTPS or the installed app.');
+      err.code = 'BIOMETRIC_UNSUPPORTED';
+      throw err;
+    }
+    const rawBytes = decodeBase64Any(credIdB64);
+    if (!rawBytes || !rawBytes.length) {
+      const err = new Error('Saved biometric key is incompatible with this browser.');
+      err.code = 'BIO_INVALID_CRED';
+      throw err;
+    }
     const challenge = window.crypto.getRandomValues(new Uint8Array(32));
     const publicKey = { challenge, allowCredentials: [{ type: 'public-key', id: rawBytes }], userVerification: 'required', timeout: 60000 };
     if (window.location && window.location.hostname) publicKey.rpId = window.location.hostname;
@@ -1119,7 +1162,7 @@
     MODULE_META, WIDGET_META, I18N,
     getCatalog, refreshDailyCatalog, fetchLiveStockQuote, searchInvestmentCatalogRemote,
     fetchLiveFxRates, fetchLivePreciousMetals,
-    hashPin, verifyPin, generatePinSalt, ReceiptDB, compressReceiptImage, isBiometricsSupported, registerBiometricCredential, verifyBiometricCredential,
+    hashPin, verifyPin, generatePinSalt, ReceiptDB, compressReceiptImage, isNativeBiometricAvailable, isBiometricsSupported, decodeBase64Any, registerBiometricCredential, verifyBiometricCredential,
     getDecimals, toMinor, fromMinor, scaleMinorFromQar, convertBaseMinor, convertAssetToBaseMinor,
     formatMoney, normalizeDigits, toISO, todayISO, parseISO, fmtShort, diffDaysInclusive,
     getCycleBounds, parseNaturalInput, parseBankSms, parseBankCsv, computeZakat,

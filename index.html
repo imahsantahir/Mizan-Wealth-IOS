@@ -1242,8 +1242,17 @@
       <div class="fw-bold" style="font-size:16px;" id="lock-brand-title">Mizan Wealth Locked</div>
       <div class="text-xs text-muted" id="lock-subtitle" style="margin-top:3px;">Enter your PIN or use Biometrics</div>
       <div class="pin-dots" id="lock-pin-dots"></div>
-      <div id="lock-error-msg" class="text-xxs text-rose fw-bold" style="min-height:16px;"></div>
-      <div class="pin-pad">
+      <div id="lock-error-msg" class="text-xxs text-rose fw-bold" style="min-height:16px; margin-top:6px;"></div>
+      <div id="lock-bio-only-wrap" class="lock-bio-only hidden">
+        <button type="button" class="btn btn-primary" id="lock-bio-only-btn" style="width:100%; justify-content:center; gap:10px; min-height:50px;">
+          <span id="lock-bio-only-icon"></span>
+          <span>Unlock with Biometrics</span>
+        </button>
+        <button type="button" class="btn btn-ghost hidden" id="lock-bio-reset-btn" style="width:100%; justify-content:center; margin-top:10px; font-size:12px;">
+          Reset Incompatible Biometric Lock
+        </button>
+      </div>
+      <div class="pin-pad" id="lock-pin-pad">
         <button type="button" class="pin-key" data-pkey="1">1</button>
         <button type="button" class="pin-key" data-pkey="2">2</button>
         <button type="button" class="pin-key" data-pkey="3">3</button>

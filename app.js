@@ -1816,6 +1816,8 @@
     document.getElementById('icloud-icon').innerHTML = C.icon('cloud', 15);
     document.getElementById('gdrive-icon').innerHTML = C.icon('cloud', 15);
     document.getElementById('lock-bio-btn').innerHTML = C.icon('fingerprint', 20);
+    const lockBioOnlyIcon = document.getElementById('lock-bio-only-icon');
+    if (lockBioOnlyIcon) lockBioOnlyIcon.innerHTML = C.icon('fingerprint', 20);
     document.getElementById('mobile-fab-add').innerHTML = C.icon('plus', 24);
     document.getElementById('close-quick-add').innerHTML = C.icon('x', 16);
     document.getElementById('close-design-modal').innerHTML = C.icon('x', 16);
@@ -4015,34 +4017,66 @@
       dotsEl.innerHTML = Array.from({ length: len }, (_, i) => `<span class="pin-dot ${i < lockBuffer.length ? 'filled' : ''}${hasError ? ' error' : ''}"></span>`).join('');
     };
     const closeAppLock = () => { lockBuffer = ''; lockOverlay.classList.add('hidden'); };
+    const isIncompatibleWebBio = () => {
+      if (!state.biometricCredId) return false;
+      if (C.isNativeBiometricAvailable && C.isNativeBiometricAvailable()) return false;
+      const id = String(state.biometricCredId);
+      if (id === 'native_device_biometric' || id === 'native_cap_bio') return true;
+      return !(C.decodeBase64Any && C.decodeBase64Any(id));
+    };
     const attemptBiometricUnlock = async () => {
       if (!state.biometricCredId) return;
       const errEl = document.getElementById('lock-error-msg');
+      const resetBtn = document.getElementById('lock-bio-reset-btn');
       errEl.textContent = '';
+      if (resetBtn) resetBtn.classList.add('hidden');
       try {
         const ok = await C.verifyBiometricCredential(state.biometricCredId);
         if (ok) { closeAppLock(); showToast('Unlocked with Biometrics', false); }
       } catch (err) {
-        errEl.textContent = err.message || 'Biometric check failed — use your PIN';
+        const code = err && err.code;
+        if (code === 'BIO_NATIVE_ONLY' || code === 'BIO_INVALID_CRED' || code === 'BIOMETRIC_UNSUPPORTED') {
+          errEl.textContent = err.message;
+          if (!state.pinHash && resetBtn) resetBtn.classList.remove('hidden');
+        } else {
+          errEl.textContent = state.pinHash
+            ? 'Biometric check failed — enter your PIN or tap the icon to retry.'
+            : 'Biometric check failed — tap below to try again.';
+        }
       }
     };
     const openAppLock = () => {
       if (!(state.pinHash || state.biometricCredId)) return;
+      // Never trap the user on a dead lock screen if a native-app or corrupted biometric key is opened in a web browser without a PIN
+      if (!state.pinHash && isIncompatibleWebBio()) {
+        state.biometricCredId = '';
+        persistState();
+        renderAll();
+        showToast('Biometric lock was reset for this browser — re-enable in Settings if needed.', false);
+        return;
+      }
       lockBuffer = '';
       const brand = state.brandName || 'Mizan Wealth';
       document.getElementById('lock-brand-mono').textContent = brand.trim().charAt(0).toUpperCase() || 'M';
       document.getElementById('lock-brand-title').textContent = `${brand} Locked`;
       document.getElementById('lock-subtitle').textContent = state.pinHash
         ? (state.biometricCredId ? 'Enter your PIN or use Biometrics' : 'Enter your PIN to unlock')
-        : 'Tap Biometrics to unlock';
+        : 'Use Face ID or Fingerprint to unlock';
       document.getElementById('lock-error-msg').textContent = '';
-      document.getElementById('lock-bio-btn').style.visibility = state.biometricCredId ? 'visible' : 'hidden';
+      const hasPin = Boolean(state.pinHash);
+      const pinPad = document.getElementById('lock-pin-pad');
+      const bioOnlyWrap = document.getElementById('lock-bio-only-wrap');
+      const resetBtn = document.getElementById('lock-bio-reset-btn');
+      if (pinPad) pinPad.classList.toggle('hidden', !hasPin);
+      if (bioOnlyWrap) bioOnlyWrap.classList.toggle('hidden', hasPin);
+      if (resetBtn) resetBtn.classList.add('hidden');
+      document.getElementById('lock-bio-btn').style.visibility = (state.biometricCredId && !isIncompatibleWebBio()) ? 'visible' : 'hidden';
       document.querySelectorAll('#app-lock-overlay .pin-key[data-pkey], #lock-back-btn').forEach((k) => {
-        k.style.visibility = state.pinHash ? 'visible' : 'hidden';
+        k.style.visibility = hasPin ? 'visible' : 'hidden';
       });
       renderLockDots(false);
       lockOverlay.classList.remove('hidden');
-      if (state.biometricCredId && !state.pinHash) setTimeout(() => attemptBiometricUnlock(), 180);
+      if (state.biometricCredId && !hasPin) setTimeout(() => attemptBiometricUnlock(), 180);
     };
     const handlePinDigit = async (digit) => {
       if (!state.pinHash || lockOverlay.classList.contains('hidden')) return;
@@ -4080,6 +4114,17 @@
       renderLockDots(false);
     });
     document.getElementById('lock-bio-btn').addEventListener('click', attemptBiometricUnlock);
+    const lockBioOnlyBtn = document.getElementById('lock-bio-only-btn');
+    if (lockBioOnlyBtn) lockBioOnlyBtn.addEventListener('click', attemptBiometricUnlock);
+    const lockBioResetBtn = document.getElementById('lock-bio-reset-btn');
+    if (lockBioResetBtn) lockBioResetBtn.addEventListener('click', () => {
+      if (state.pinHash) return;
+      state.biometricCredId = '';
+      persistState();
+      closeAppLock();
+      renderAll();
+      showToast('Incompatible biometric lock cleared — you can set a new one in Settings.', false);
+    });
     document.addEventListener('keydown', (e) => {
       if (lockOverlay.classList.contains('hidden')) return;
       if (/^\d$/.test(e.key)) { e.preventDefault(); handlePinDigit(e.key); }
