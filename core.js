@@ -248,10 +248,11 @@
 
     let type = /\b(salary|commission|bonus|income|freelance|dividend|refund|راتب|عمولة|مكافأة)\b/i.test(lower) ? 'income' : 'expense';
     let account = 'salary';
-    if (/\b(cc|credit|card|visa|mastercard|بطاقة)\b/i.test(lower)) account = 'cc';
-    else if (/\b(savings|vault|توفير)\b/i.test(lower)) account = 'savings';
-    else if (state.modules.homeWallet && /\b(remit|home|pkr|inr|egp|php|bdt|تحويل)\b/i.test(lower)) account = 'remit';
-    else if (state.modules.investments && /\b(brokerage|broker|stocks)\b/i.test(lower)) account = 'brokerage';
+    let accountExplicit = false;
+    if (/\b(cc|credit|card|visa|mastercard|بطاقة)\b/i.test(lower)) { account = 'cc'; accountExplicit = true; }
+    else if (/\b(savings|vault|توفير)\b/i.test(lower)) { account = 'savings'; accountExplicit = true; }
+    else if (state.modules.homeWallet && /\b(remit|home|pkr|inr|egp|php|bdt|تحويل)\b/i.test(lower)) { account = 'remit'; accountExplicit = true; }
+    else if (state.modules.investments && /\b(brokerage|broker|stocks)\b/i.test(lower)) { account = 'brokerage'; accountExplicit = true; }
 
     let label = clean
       .replace(/(\d+(?:\.\d{1,3})?)/g, '')
@@ -267,7 +268,7 @@
       if (ruleHit) {
         const rule = state.merchantRules[ruleHit];
         if (rule.category) category = rule.category;
-        if (rule.account && account === 'salary') account = rule.account;
+        if (rule.account && !accountExplicit) { account = rule.account; accountExplicit = true; }
       }
     }
     if (type !== 'income' && category === 'Dine Out') {
@@ -279,7 +280,7 @@
       else if (/(netflix|icloud|spotify|youtube|adobe|xbox|gym|subscription|اشتراك)/i.test(lower)) category = 'Subscriptions';
     }
     if (!label) label = category === 'Income' ? 'Income Deposit' : category;
-    return { label, amountFloat, origCurrency, type, account, category };
+    return { label, amountFloat, origCurrency, origCurrencyExplicit: Boolean(currMatch), type, account, accountExplicit, category };
   }
 
   function parseBankSms(text, state) {

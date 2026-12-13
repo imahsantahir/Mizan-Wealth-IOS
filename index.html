@@ -17,7 +17,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <title>Mizan Wealth — Next-Gen Personal Finance</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -1076,9 +1076,10 @@
   <div id="quick-add-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="sheet-panel">
       <div class="sheet-head" style="padding:10px 16px;">
-        <div class="segmented-pill" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); flex:1; max-width:220px;">
-          <button id="mode-nlp-btn" type="button" class="seg-btn active" style="padding:5px 10px; font-size:12px;">Log Expense</button>
-          <button id="mode-sms-btn" type="button" class="seg-btn" style="padding:5px 10px; font-size:12px;">Bank SMS</button>
+        <div class="segmented-pill" style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); flex:1; max-width:276px;">
+          <button id="mode-nlp-btn" type="button" class="seg-btn active" style="padding:6px 8px; font-size:12px;">Expense</button>
+          <button id="mode-inc-btn" type="button" class="seg-btn" style="padding:6px 8px; font-size:12px;">Income</button>
+          <button id="mode-sms-btn" type="button" class="seg-btn" style="padding:6px 8px; font-size:12px;">Bank SMS</button>
         </div>
         <h2 id="sheet-title" class="hidden">2-Tap Expense Entry</h2>
         <button id="close-quick-add" type="button" aria-label="Close" class="icon-btn" style="flex-shrink:0;"></button>
@@ -1099,12 +1100,14 @@
           <div id="kp-cat-strip" class="kp-cat-strip" role="listbox" aria-label="Choose category"></div>
           <select id="nlp-category" class="hidden" aria-hidden="true"></select>
 
-          <!-- Single Compact Row: Account + Optional Note + Options Toggle -->
-          <div class="flex-row" style="gap:6px;">
-            <select id="nlp-account" aria-label="Account" style="width:auto; max-width:132px; min-height:40px; padding:6px 8px; font-size:13px; flex-shrink:0;"></select>
-            <input id="nlp-input" type="text" autocomplete="off" enterkeyhint="done" placeholder="Note (optional)..." style="padding:8px 11px; font-size:16px; min-height:40px; flex:1;" />
-            <button id="kp-kb-done-btn" type="button" class="btn-primary hidden" style="flex-shrink:0; min-height:40px; padding:6px 12px; font-size:12px;">Done</button>
-            <button id="kp-more-btn" type="button" class="btn-secondary" title="Date, Split &amp; Receipt" style="flex-shrink:0; min-height:40px; padding:6px 11px; font-size:13px;">⋯</button>
+          <!-- Unclipped Account + Note + Options Rows -->
+          <div class="kp-fields-stack">
+            <select id="nlp-account" aria-label="Account" style="width:100%; min-height:40px; padding:6px 12px; font-size:14px;"></select>
+            <div class="flex-row" style="gap:6px;">
+              <input id="nlp-input" type="text" autocomplete="off" enterkeyhint="done" placeholder="Note (optional)..." style="padding:8px 12px; font-size:16px; min-height:40px; flex:1; min-width:0;" />
+              <button id="kp-kb-done-btn" type="button" class="btn-primary hidden" style="flex-shrink:0; min-height:40px; padding:6px 12px; font-size:12px;">Done</button>
+              <button id="kp-more-btn" type="button" class="btn-secondary" title="Date, Split &amp; Receipt" style="flex-shrink:0; min-height:40px; padding:6px 12px; font-size:13px;">⋯</button>
+            </div>
           </div>
 
           <!-- Progressive Disclosure: Date, Split, Receipt & Merchant Rule -->

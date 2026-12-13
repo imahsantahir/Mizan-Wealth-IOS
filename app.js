@@ -577,6 +577,31 @@
     return html;
   }
   function accountLabel(accId) { return accId === 'external' ? 'External' : ((state.accounts[accId] && state.accounts[accId].name) || accId); }
+  function isRemitAccount(acc) { return Boolean(acc && (acc.type === 'remit_wallet' || acc.type === 'remit')); }
+  function getRemitWalletInfo(acc) {
+    const code = (acc && acc.remitCurrency) || state.remitCurrency || 'PKR';
+    const meta = C.REMITTANCE_WALLETS[code] || C.REMITTANCE_WALLETS.PKR;
+    const baseUsd = (C.CURRENCIES[state.currency] && C.CURRENCIES[state.currency].usdRate) || 3.64;
+    const useCustom = (!acc || acc.id === 'remit' || code === state.remitCurrency) && Number(state.customRemitRate) > 0;
+    const crossRate = useCustom ? Number(state.customRemitRate) : (meta.usdRate / baseUsd);
+    return { code, meta, crossRate };
+  }
+  function isSalaryBudgetAccount(accId) {
+    if (!accId || accId === 'external') return false;
+    const acc = state.accounts[accId];
+    if (!acc) return accId === 'salary' || accId === 'cc';
+    return acc.type === 'debit' || acc.type === 'credit_card';
+  }
+  function isSalaryCycleSaving(tx) {
+    if (!tx || tx.type !== 'saving') return false;
+    if (tx.fromAccount) return isSalaryBudgetAccount(tx.fromAccount);
+    return true;
+  }
+  function isSalaryCycleInvestment(tx) {
+    if (!tx || tx.type !== 'investment') return false;
+    const src = tx.fromAccount || tx.account;
+    return isSalaryBudgetAccount(src);
+  }
   function getCatMeta(name) { return state.categories.find((c) => c.name === name) || { name, icon: '💳', color: '#10B981', budgetMinor: 0 }; }
 
   function buildEffectiveAssetRates() {
@@ -606,6 +631,16 @@
       if (b.autoLog && !b.paid && b.lastLoggedYM !== currentYM) {
         const dueDay = Math.min(maxDay, Math.max(1, Number(b.day) || 1));
         if (dy >= dueDay) {
+          const existingIdx = findBillTxIndex(b);
+          if (existingIdx !== -1) {
+            const ex = state.transactions[existingIdx];
+            if (ex && String(ex.dateISO || '').slice(0, 7) === currentYM) {
+              b.paid = true;
+              b.lastLoggedYM = currentYM;
+              b.lastTxId = ex.id;
+              return;
+            }
+          }
           const baseMinor = getBillBaseMinor(b);
           const dateISO = `${currentYM}-${String(dueDay).padStart(2, '0')}`;
           const cat = b.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing';
@@ -625,6 +660,7 @@
           applyTxToAccount(tx, 1);
           b.paid = true;
           b.lastLoggedYM = currentYM;
+          b.lastTxId = tx.id;
           loggedCount++;
         }
       }
@@ -727,6 +763,26 @@
     renderAll();
     N.haptic('success');
     showToast(`Logged ${label} (${C.formatMoney(tx.amountMinor, state.currency)})`, false);
+    return txId;
+  }
+
+  function findBillTxIndex(bill) {
+    if (!bill) return -1;
+    if (bill.lastTxId) {
+      const byId = state.transactions.findIndex((t) => t.id === bill.lastTxId);
+      if (byId !== -1) return byId;
+    }
+    const baseM = getBillBaseMinor(bill);
+    const nameLow = String(bill.name || '').trim().toLowerCase();
+    const pref1 = `bill: ${nameLow}`;
+    const pref2 = `sub: ${nameLow}`;
+    return state.transactions.findIndex((t) => {
+      if (t.type !== 'expense' || t.account !== bill.account) return false;
+      const lbl = String(t.label || '').trim().toLowerCase();
+      if (lbl.startsWith(pref1) || lbl.startsWith(pref2)) return true;
+      if (lbl === nameLow && Math.abs((Number(t.amountMinor) || 0) - baseM) <= 5) return true;
+      return false;
+    });
   }
 
   function deleteTransaction(txId) {
@@ -735,6 +791,16 @@
     const [removed] = state.transactions.splice(idx, 1);
     state.lastDeleted = { tx: removed, idx };
     applyTxToAccount(removed, -1);
+    if (removed.type === 'expense' && Array.isArray(state.bills)) {
+      const rLow = String(removed.label || '').trim().toLowerCase();
+      state.bills.forEach((b) => {
+        if (!b.paid) return;
+        const bLow = String(b.name || '').trim().toLowerCase();
+        const match = (b.lastTxId && b.lastTxId === removed.id)
+          || (b.account === removed.account && (rLow.startsWith(`bill: ${bLow}`) || rLow.startsWith(`sub: ${bLow}`) || (rLow === bLow && Math.abs((Number(removed.amountMinor) || 0) - getBillBaseMinor(b)) <= 5)));
+        if (match) { b.paid = false; b.lastLoggedYM = ''; b.lastTxId = ''; }
+      });
+    }
     renderAll();
     showToast(`Removed "${removed.label}"`, true);
   }
@@ -874,54 +940,13 @@
 
   // --- PROGRESSIVE DISCLOSURE ACTION SHEETS (Zero Form Clutter!) ---
   function openLogSalaryModal() {
-    const c = state.currency;
-    openEditModal('Add Salary, Commission or Income', `
-      <div><label class="field-label">Income Type</label>
-        <select id="inc-type-sel" name="incType">
-          <option value="salary">💼 Monthly Salary (Sets Default & Payday)</option>
-          <option value="commission">🎯 Sales Commission / Incentive</option>
-          <option value="bonus">🎁 Bonus / Overtime</option>
-          <option value="other">💵 Freelance / Dividend / Other</option>
-        </select>
-      </div>
-      <div class="grid-2">
-        <div><label class="field-label">Date Received</label><input name="dateISO" type="date" value="${C.todayISO()}" required /></div>
-        <div><label class="field-label">Amount (${c})</label><input id="inc-amt-in" name="amount" type="number" step="any" min="0.01" value="${C.fromMinor(state.salaryAmountMinor, c) || ''}" class="tabular fw-bold" required /></div>
-      </div>
-      <div><label class="field-label">Deposit Into Account</label><select name="account">${accOptionsHtml(state.salaryAccount, false, false, true)}</select></div>
-      <div><label class="field-label">Description</label><input id="inc-label-in" name="label" value="Monthly Salary" required /></div>
-    `, (fd) => {
-      const incType = fd.get('incType') || 'salary';
-      const dateISO = fd.get('dateISO') || C.todayISO();
-      const minor = C.toMinor(parseFloat(fd.get('amount')) || 0, c);
-      const account = fd.get('account');
-      const label = (fd.get('label') || '').trim() || 'Income';
-      if (minor <= 0) return;
-      if (incType === 'salary') {
-        state.salaryAmountMinor = minor;
-        state.salaryAccount = account;
-        const d = parseInt(dateISO.split('-')[2], 10);
-        if (d >= 1 && d <= 31) state.paydayDay = d;
-      }
-      logTransaction({ label, amountMinor: minor, category: 'Income', account, type: 'income', dateISO });
-      state.periodMode = 'cycle'; state.cycleOffset = 0;
-    }, 'Add Income to Cycle');
-
-    const sel = document.getElementById('inc-type-sel');
-    const lbl = document.getElementById('inc-label-in');
-    const amt = document.getElementById('inc-amt-in');
-    if (sel) sel.addEventListener('change', () => {
-      if (sel.value === 'salary') { lbl.value = 'Monthly Salary'; amt.value = C.fromMinor(state.salaryAmountMinor, c) || ''; }
-      else if (sel.value === 'commission') { lbl.value = 'Sales Commission'; amt.value = ''; amt.focus(); }
-      else if (sel.value === 'bonus') { lbl.value = 'Performance Bonus'; amt.value = ''; amt.focus(); }
-      else { lbl.value = 'Extra Income'; amt.value = ''; amt.focus(); }
-    });
+    openQuickAdd('income');
   }
 
   function openTransferSheet(defaultFrom = 'salary', defaultTo = 'savings', initialCurrMode = 'base') {
     const c = state.currency;
-    const rMeta = C.REMITTANCE_WALLETS[state.remitCurrency] || C.REMITTANCE_WALLETS.PKR;
-    const crossRate = Number(state.customRemitRate) || (rMeta.usdRate / C.CURRENCIES[c].usdRate);
+    const getToRemitInfo = (id) => getRemitWalletInfo(state.accounts[id]);
+    const initRemit = getToRemitInfo(defaultTo);
     let currMode = initialCurrMode;
 
     openEditModal('Transfer, Remit or Pay Card', `
@@ -942,7 +967,7 @@
           <label class="field-label" style="margin:0;">Amount (<span id="tr-curr-lbl">${c}</span>)</label>
           <div id="tr-curr-toggle" class="hidden segmented" style="padding:2px;">
             <button type="button" data-trc="base" class="seg-btn active" style="padding:2px 8px; min-height:24px; font-size:10.5px;">${c}</button>
-            <button type="button" data-trc="home" class="seg-btn" style="padding:2px 8px; min-height:24px; font-size:10.5px;">${rMeta.code}</button>
+            <button type="button" id="tr-curr-home-btn" data-trc="home" class="seg-btn" style="padding:2px 8px; min-height:24px; font-size:10.5px;">${initRemit.meta.code}</button>
           </div>
         </div>
         <input id="tr-amt-in" name="amount" type="number" step="any" min="0.001" placeholder="500" class="tabular fw-bold" required />
@@ -955,24 +980,31 @@
       const rawAmt = parseFloat(fd.get('amount')) || 0;
       const dateISO = fd.get('dateISO') || C.todayISO();
       if (fromId === toId || rawAmt <= 0) { showToast('Select two different accounts and a valid amount', false); return; }
-      const isHomeInput = toId === 'remit' && currMode === 'home';
-      const minor = isHomeInput ? C.toMinor(rawAmt / crossRate, c) : C.toMinor(rawAmt, c);
+      const toAccObj = state.accounts[toId];
+      const toRemitInfo = getToRemitInfo(toId);
+      const isHomeInput = isRemitAccount(toAccObj) && currMode === 'home';
+      const minor = isHomeInput ? C.toMinor(rawAmt / toRemitInfo.crossRate, c) : C.toMinor(rawAmt, c);
       const fromAcc = state.accounts[fromId];
       if (!fromAcc || minor > fromAcc.balanceMinor) {
         showToast(`Blocked: Insufficient balance in ${accountLabel(fromId)}`, false);
         return;
       }
       adjustAccountBalance(fromId, -minor);
-      if (state.accounts[toId] && state.accounts[toId].type === 'credit_card') {
-        state.accounts[toId].balanceMinor = Math.max(0, state.accounts[toId].balanceMinor - minor);
+      if (toAccObj && toAccObj.type === 'credit_card') {
+        toAccObj.balanceMinor = Math.max(0, toAccObj.balanceMinor - minor);
       } else {
         adjustAccountBalance(toId, minor);
       }
-      const isSaveMove = toId === 'savings' || toId === 'remit';
+      const isSaveMove = Boolean(toAccObj && (toAccObj.type === 'savings' || isRemitAccount(toAccObj)));
+      const isInvestMove = Boolean(toAccObj && toAccObj.type === 'brokerage');
+      const moveType = isSaveMove ? 'saving' : (isInvestMove ? 'investment' : 'transfer');
+      const isCcPay = Boolean(toAccObj && toAccObj.type === 'credit_card');
+      const ccCatHit = state.categories.find((k) => /credit\s*card/i.test(k.name));
+      const moveCat = isSaveMove ? 'Savings' : (isInvestMove ? 'Investments' : (isCcPay ? (ccCatHit ? ccCatHit.name : 'Credit Card Payment') : 'Transfer'));
       logTransaction({
         label: `Transfer: ${accountLabel(fromId)} → ${accountLabel(toId)}`,
-        amountMinor: minor, category: isSaveMove ? 'Savings' : 'Rent & Housing',
-        account: toId, type: isSaveMove ? 'saving' : 'transfer', dateISO, skipAccountAdjust: true,
+        amountMinor: minor, category: moveCat,
+        account: toId, type: moveType, dateISO, skipAccountAdjust: true,
         fromAccount: fromId, toAccount: toId
       });
     }, 'Move Funds Now');
@@ -994,7 +1026,12 @@
       fromBalEl.textContent = fromAcc ? `Available: ${C.formatMoney(fromAcc.balanceMinor, c)}` : '';
       toBalEl.textContent = toAcc ? `${toAcc.type === 'credit_card' ? 'Owed' : 'Current'}: ${C.formatMoney(toAcc.balanceMinor, c)}` : '';
 
-      const isRemit = toSel.value === 'remit' && state.modules.homeWallet;
+      const isRemit = isRemitAccount(toAcc);
+      const trInfo = getToRemitInfo(toSel.value);
+      const rMeta = trInfo.meta;
+      const crossRate = trInfo.crossRate;
+      const homeBtn = document.getElementById('tr-curr-home-btn');
+      if (homeBtn) homeBtn.textContent = rMeta.code;
       toggle.classList.toggle('hidden', !isRemit);
       if (!isRemit) currMode = 'base';
       toggle.querySelectorAll('[data-trc]').forEach((b) => b.classList.toggle('active', b.dataset.trc === currMode));
@@ -1251,7 +1288,7 @@
       const costBaseMinor = C.convertAssetToBaseMinor(shares * buyPrice, currency, state.currency, buildEffectiveAssetRates());
       state.holdings.push({ id: 'h_' + Date.now(), symbol: meta.s, yahoo: meta.y || meta.s, name: meta.n, exchange: meta.e, assetClass: meta.t, currency, shares, buyPrice, currentPrice });
       adjustAccountBalance(funding, -costBaseMinor);
-      logTransaction({ label: `Bought ${shares} ${symbol}`, amountMinor: costBaseMinor, category: 'Investments', account: funding === 'external' ? 'brokerage' : funding, type: 'investment', dateISO: C.todayISO(), skipAccountAdjust: true });
+      logTransaction({ label: `Bought ${shares} ${symbol}`, amountMinor: costBaseMinor, category: 'Investments', account: funding, type: 'investment', dateISO: C.todayISO(), skipAccountAdjust: true });
     }, 'Save Investment (Counts as Invested)');
 
     const symIn = document.getElementById('sh-sym-in');
@@ -1347,7 +1384,7 @@
       baseLot.investedMinor = paidMinor;
       state.goldLots.push(baseLot);
       adjustAccountBalance(funding, -paidMinor);
-      logTransaction({ label: `Bought Gold: ${label}`, amountMinor: paidMinor, category: 'Investments', account: funding === 'external' ? 'savings' : funding, type: 'investment', dateISO: C.todayISO(), skipAccountAdjust: true });
+      logTransaction({ label: `Bought Gold: ${label}`, amountMinor: paidMinor, category: 'Investments', account: funding, type: 'investment', dateISO: C.todayISO(), skipAccountAdjust: true });
     }, 'Add Gold Lot');
   }
 
@@ -1368,7 +1405,7 @@
       if (!note || minor <= 0) return;
       state.zakatPayments.unshift({ id: 'zp_' + Date.now(), note, amountMinor: minor, account, date: C.todayISO() });
       adjustAccountBalance(account, -minor);
-      logTransaction({ label: `Zakat: ${note}`, amountMinor: minor, category: 'Family & Kids', account: account === 'external' ? 'salary' : account, type: 'expense', dateISO: C.todayISO(), skipAccountAdjust: true });
+      logTransaction({ label: `Zakat: ${note}`, amountMinor: minor, category: 'Family & Kids', account: account, type: 'expense', dateISO: C.todayISO(), skipAccountAdjust: true });
     }, 'Record Zakat Payment');
   }
 
@@ -1471,11 +1508,10 @@
 
     const colorForAcc = (a) => a.id === 'salary' ? '#10B981' : (a.id === 'savings' ? '#34D399' : (a.id === 'remit' ? '#E5B85C' : (a.id === 'brokerage' ? '#38BDF8' : '#2DD4BF')));
     const subForAcc = (a) => {
-      if (a.id === 'remit') {
-        const rMeta = C.REMITTANCE_WALLETS[state.remitCurrency] || C.REMITTANCE_WALLETS.PKR;
-        const rate = Number(state.customRemitRate) || (rMeta.usdRate / C.CURRENCIES[c].usdRate);
-        const approxHome = Math.round(C.fromMinor(a.balanceMinor, c) * rate).toLocaleString('en-US');
-        return `${rMeta.flag} ≈ ${rMeta.code} ${approxHome}`;
+      if (isRemitAccount(a)) {
+        const info = getRemitWalletInfo(a);
+        const approxHome = Math.round(C.fromMinor(a.balanceMinor, c) * info.crossRate).toLocaleString('en-US');
+        return `${info.meta.flag} ≈ ${info.meta.code} ${approxHome}`;
       }
       if (a.id === 'brokerage') return 'Uninvested Brokerage Cash';
       if (a.type === 'savings') return 'Liquid Savings Vault';
@@ -2054,15 +2090,23 @@
     });
 
     const scopeTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
-    const periodIncome = scopeTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
-    const periodSpent = scopeTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
-    const periodSaved = scopeTx.filter((t) => t.type === 'saving').reduce((s, t) => s + t.amountMinor, 0);
-    const periodInvested = scopeTx.filter((t) => t.type === 'investment').reduce((s, t) => s + t.amountMinor, 0);
+    const isCycleMode = state.periodMode === 'cycle';
+    const allPeriodIncome = scopeTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
+    const salaryPeriodIncome = scopeTx.filter((t) => t.type === 'income' && isSalaryBudgetAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+    const periodIncome = isCycleMode ? salaryPeriodIncome : allPeriodIncome;
 
-    const effectiveBudget = periodIncome > 0 ? periodIncome : (state.periodMode === 'cycle' ? state.salaryAmountMinor : 0);
-    const isCurrentCycle = state.periodMode === 'cycle' && state.cycleOffset === 0;
+    const allPeriodSpent = scopeTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
+    const salaryPeriodSpent = scopeTx.filter((t) => t.type === 'expense' && isSalaryBudgetAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+    const otherWalletSpent = Math.max(0, allPeriodSpent - salaryPeriodSpent);
+    const periodSpent = isCycleMode ? salaryPeriodSpent : allPeriodSpent;
+
+    const periodSaved = scopeTx.filter((t) => isSalaryCycleSaving(t)).reduce((s, t) => s + t.amountMinor, 0);
+    const periodInvested = scopeTx.filter((t) => isSalaryCycleInvestment(t)).reduce((s, t) => s + t.amountMinor, 0);
+
+    const effectiveBudget = periodIncome > 0 ? periodIncome : (isCycleMode ? state.salaryAmountMinor : 0);
+    const isCurrentCycle = isCycleMode && state.cycleOffset === 0;
     const unpaidBillsMinor = (isCurrentCycle && state.modules.bills)
-      ? state.bills.filter((b) => !b.paid).reduce((s, b) => s + getBillBaseMinor(b), 0) : 0;
+      ? state.bills.filter((b) => !b.paid && isSalaryBudgetAccount(b.account)).reduce((s, b) => s + getBillBaseMinor(b), 0) : 0;
 
     const rawLeft = effectiveBudget - periodSpent - periodSaved - periodInvested - unpaidBillsMinor;
     const nw = computeNetWorthBreakdown(c);
@@ -2115,7 +2159,7 @@
 
     const pctOf = (val) => effectiveBudget > 0 ? `${Math.round((val / effectiveBudget) * 100)}% of income` : '—';
     document.getElementById('stat-period-spent').textContent = C.formatMoney(periodSpent, c);
-    document.getElementById('stat-period-spent-pct').textContent = pctOf(periodSpent);
+    document.getElementById('stat-period-spent-pct').textContent = (isCycleMode && otherWalletSpent > 0) ? `${pctOf(periodSpent)} • +${C.formatMoney(otherWalletSpent, c)} other` : pctOf(periodSpent);
     document.getElementById('stat-period-saved').textContent = C.formatMoney(periodSaved, c);
     document.getElementById('stat-period-saved-pct').textContent = pctOf(periodSaved);
     document.getElementById('stat-period-invested').textContent = C.formatMoney(periodInvested, c);
@@ -2221,7 +2265,7 @@
     if (state.periodMode === 'cycle') {
       const prevB = C.getCycleBounds(state.cycleOffset - 1, state.paydayDay, state.weekendRule);
       const prevSpent = state.transactions
-        .filter((t) => t.type === 'expense' && (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, prevB))
+        .filter((t) => t.type === 'expense' && isSalaryBudgetAccount(t.account) && (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, prevB))
         .reduce((s, t) => s + t.amountMinor, 0);
       if (prevSpent > 0) {
         const diffPct = Math.round(((periodSpent - prevSpent) / prevSpent) * 100);
@@ -2277,7 +2321,7 @@
       if (!b || b.paid) return;
       b.paid = true;
       b.lastLoggedYM = C.todayISO().slice(0, 7);
-      logTransaction({ label: `${b.kind === 'subscription' ? 'Sub' : 'Bill'}: ${b.name}`, amountMinor: getBillBaseMinor(b), category: b.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: b.account, type: 'expense', dateISO: C.todayISO() });
+      b.lastTxId = logTransaction({ label: `${b.kind === 'subscription' ? 'Sub' : 'Bill'}: ${b.name}`, amountMinor: getBillBaseMinor(b), category: b.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: b.account, type: 'expense', dateISO: C.todayISO() });
     }));
 
     // Activity Feed (show 5 newest by default to keep mobile serene)
@@ -2425,19 +2469,20 @@
         subLine = `Bill • ${util}% of ${C.formatMoney(acc.limitMinor, c)} limit${acc.accountNumber ? ` • ${escapeHtml(acc.accountNumber)}` : ''}`;
         extraBar = `<div class="progress-track" style="margin-top:10px; background:rgba(255,255,255,0.16);"><div class="progress-fill" style="width:${util}%; background:#C084FC;"></div></div>`;
         actionBtn = `<button type="button" data-pay-cc="${acc.id}" class="pay-cc-btn btn-white" style="margin-top:12px; min-height:32px; font-size:11.5px;">Pay Card Bill</button>`;
-      } else if (acc.type === 'remit_wallet') {
-        const homeVal = (C.fromMinor(acc.balanceMinor, c) * crossRate).toLocaleString('en-US', { maximumFractionDigits: 0 });
-        subLine = `${rMeta.flag} ≈ ${rMeta.code} ${homeVal} (1 ${c} = ${crossRate.toFixed(2)} ${rMeta.code})${acc.accountNumber ? ` • ${escapeHtml(acc.accountNumber)}` : ''}`;
-        actionBtn = `<button type="button" data-send-home="1" class="send-home-btn btn-primary" style="margin-top:12px; min-height:32px; font-size:11.5px; background:var(--gold-bright); color:#09090B;">Send Home (${c} / ${rMeta.code})</button>`;
+      } else if (isRemitAccount(acc)) {
+        const wInfo = getRemitWalletInfo(acc);
+        const homeVal = (C.fromMinor(acc.balanceMinor, c) * wInfo.crossRate).toLocaleString('en-US', { maximumFractionDigits: 0 });
+        subLine = `${wInfo.meta.flag} ≈ ${wInfo.meta.code} ${homeVal} (1 ${c} = ${wInfo.crossRate.toFixed(2)} ${wInfo.meta.code})${acc.accountNumber ? ` • ${escapeHtml(acc.accountNumber)}` : ''}`;
+        actionBtn = `<button type="button" data-send-home="${acc.id}" class="send-home-btn btn-primary" style="margin-top:12px; min-height:32px; font-size:11.5px; background:var(--gold-bright); color:#09090B;">Send Home (${c} / ${wInfo.meta.code})</button>`;
       }
       const delBtn = !acc.isDefault ? `<button type="button" data-del-acc="${acc.id}" aria-label="Delete account" class="del-acc-btn" style="padding:5px; border-radius:8px; background:rgba(244,63,94,0.28); color:#fff;">${C.icon('trash', 13)}</button>` : '';
       const selectedCls = state.selectedWalletId === acc.id ? 'selected-wallet' : '';
       return `<div class="wallet-card ${acc.style || 'wallet-savings'} ${selectedCls}" data-wallet-card="${acc.id}">
         <div class="flex-between">
-          <span class="text-xs fw-bold" style="color:rgba(255,255,255,0.9);">${acc.type === 'remit_wallet' ? `${rMeta.flag} ` : ''}${escapeHtml(acc.name)}</span>
+          <span class="text-xs fw-bold" style="color:rgba(255,255,255,0.9);">${isRemitAccount(acc) ? `${getRemitWalletInfo(acc).meta.flag} ` : ''}${escapeHtml(acc.name)}</span>
           <div class="flex-row" style="gap:6px;">
             <span class="badge-pill" style="background:rgba(255,255,255,0.16); color:#fff;">${escapeHtml(acc.type.replace('_', ' '))}</span>
-            <button type="button" data-edit-acc="${acc.id}" aria-label="Edit account" class="edit-acc-btn" style="padding:5px; border-radius:8px; background:rgba(255,255,255,0.14); color:#fff;">${C.icon('pencil', 13)}</button>
+            <button type="button" data-edit-acc="${acc.id}" aria-label="Edit account" class="edit-acc-btn">${C.icon('pencil', 15)}</button>
             ${delBtn}
           </div>
         </div>
@@ -2458,7 +2503,7 @@
     const insp = document.getElementById('wallet-inspector-card');
     if (state.selectedWalletId && state.accounts[state.selectedWalletId]) {
       const acc = state.accounts[state.selectedWalletId];
-      const accTx = state.transactions.filter((t) => t.account === acc.id).sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 8);
+      const accTx = state.transactions.filter((t) => t.account === acc.id || t.fromAccount === acc.id || t.toAccount === acc.id).sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 8);
       insp.classList.remove('hidden');
       document.getElementById('wallet-inspector-title').textContent = `${acc.name} — Recent Activity`;
       document.getElementById('wallet-inspector-sub').textContent = `Showing latest ${accTx.length} entries on this card`;
@@ -2527,7 +2572,7 @@
       openTransferSheet('salary', btn.dataset.payCc, 'base');
     }));
     document.querySelectorAll('.send-home-btn').forEach((btn) => btn.addEventListener('click', () => {
-      openTransferSheet('salary', 'remit', 'home');
+      openTransferSheet('salary', btn.dataset.sendHome || 'remit', 'home');
     }));
 
     // Bills & Monthly Subscriptions
@@ -2559,11 +2604,19 @@
       bill.paid = !bill.paid;
       if (bill.paid) {
         bill.lastLoggedYM = C.todayISO().slice(0, 7);
-        logTransaction({ label: `${bill.kind === 'subscription' ? 'Sub' : 'Bill'}: ${bill.name}`, amountMinor: mBase, category: bill.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: bill.account, type: 'expense', dateISO: C.todayISO() });
+        bill.lastTxId = logTransaction({ label: `${bill.kind === 'subscription' ? 'Sub' : 'Bill'}: ${bill.name}`, amountMinor: mBase, category: bill.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: bill.account, type: 'expense', dateISO: C.todayISO() });
       } else {
+        const txIdx = findBillTxIndex(bill);
         bill.lastLoggedYM = '';
-        if (bill.account === 'cc') state.accounts.cc.balanceMinor = Math.max(0, state.accounts.cc.balanceMinor - mBase);
-        else adjustAccountBalance(bill.account, mBase);
+        bill.lastTxId = '';
+        if (txIdx !== -1) {
+          const [removedBillTx] = state.transactions.splice(txIdx, 1);
+          applyTxToAccount(removedBillTx, -1);
+        } else {
+          const bAcc = state.accounts[bill.account];
+          if (bAcc && bAcc.type === 'credit_card') bAcc.balanceMinor = Math.max(0, bAcc.balanceMinor - mBase);
+          else adjustAccountBalance(bill.account, mBase);
+        }
         renderAll(); showToast(`Reversed "${bill.name}" payment`, false);
       }
     }));
@@ -2603,7 +2656,7 @@
         const addMinor = C.toMinor(parseFloat(fd.get('amount')) || 0, c), fromAcc = fd.get('fromAcc');
         if (addMinor <= 0) return;
         g.currentMinor += addMinor; adjustAccountBalance(fromAcc, -addMinor); adjustAccountBalance(g.account, addMinor);
-        logTransaction({ label: `Goal: ${g.name}`, amountMinor: addMinor, category: 'Savings', account: g.account, type: 'saving', dateISO: C.todayISO(), skipAccountAdjust: true });
+        logTransaction({ label: `Goal: ${g.name}`, amountMinor: addMinor, category: 'Savings', account: g.account, type: 'saving', dateISO: C.todayISO(), skipAccountAdjust: true, fromAccount: fromAcc, toAccount: g.account });
       }, 'Move to Goal');
     }));
     document.querySelectorAll('.edit-goal-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -3224,6 +3277,9 @@
   const quickModal = document.getElementById('quick-add-modal');
   const nlpInput = document.getElementById('nlp-input');
   let kpExpr = '';
+  let kpAccountUserPicked = false;
+  let kpEntryKind = 'expense';
+  let kpIncomeType = 'salary';
   let kpCurrency = state.currency;
 
   function setKpTyping(isTyping) {
@@ -3257,38 +3313,82 @@
     return Number.isFinite(total) && total > 0 ? Number(total.toFixed(4)) : 0;
   }
 
+  const INCOME_TYPES = [
+    { id: 'salary', name: 'Monthly Salary', icon: '💼', color: '#10B981', hint: 'Sets monthly budget & payday' },
+    { id: 'commission', name: 'Commission', icon: '🎯', color: '#38BDF8', hint: 'Sales commission or incentive' },
+    { id: 'bonus', name: 'Bonus', icon: '🎁', color: '#F59E0B', hint: 'Performance bonus or overtime' },
+    { id: 'other', name: 'Freelance & Other', icon: '💵', color: '#A78BFA', hint: 'Dividend, freelance or refund' }
+  ];
+
   function renderKpCategoryStrip() {
     const strip = document.getElementById('kp-cat-strip');
-    const catSel = document.getElementById('nlp-category');
-    if (!strip || !catSel) return;
-    const activeName = catSel.value || (state.categories[0] && state.categories[0].name) || '';
-    const cats = state.categories.filter((k) => k.name !== 'Income' && k.name !== 'Savings' && k.name !== 'Investments');
-    const list = cats.length ? cats : state.categories;
-    strip.innerHTML = list.map((cat) => {
-      const on = cat.name === activeName;
-      const bg = cat.color ? `${cat.color}22` : 'var(--bg-elevated)';
-      return `<button type="button" data-kp-cat="${escapeHtml(cat.name)}" class="kp-cat-chip ${on ? 'active' : ''}" role="option" aria-selected="${on}">
-        <span class="kp-cat-circle" style="background:${on ? '' : bg};">${escapeHtml(cat.icon || '📦')}</span>
-        <span class="kp-cat-name">${escapeHtml(cat.name)}</span>
+    const sel = document.getElementById('nlp-category');
+    if (!strip || !sel) return;
+
+    if (kpEntryKind === 'income') {
+      strip.innerHTML = INCOME_TYPES.map((item) => {
+        const active = item.id === kpIncomeType;
+        return `<button type="button" class="kp-cat-chip ${active ? 'active' : ''}" data-kp-inc="${item.id}" role="option" aria-selected="${active}">
+          <span class="kp-cat-circle" style="background:${item.color}22; border-color:${active ? 'var(--accent-bright)' : 'transparent'};">${item.icon}</span>
+          <span class="kp-cat-name">${escapeHtml(item.name)}</span>
+        </button>`;
+      }).join('');
+      strip.querySelectorAll('[data-kp-inc]').forEach((btn) => btn.addEventListener('click', () => {
+        kpIncomeType = btn.dataset.kpInc;
+        const meta = INCOME_TYPES.find((x) => x.id === kpIncomeType) || INCOME_TYPES[0];
+        if (!nlpInput.value.trim() || INCOME_TYPES.some((x) => x.name === nlpInput.value.trim())) {
+          nlpInput.value = meta.name;
+        }
+        if (kpIncomeType === 'salary' && !kpExpr && state.salaryAmountMinor > 0) {
+          kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
+        }
+        N.haptic('light');
+        renderKpCategoryStrip();
+        refreshKpUI();
+      }));
+      return;
+    }
+
+    const expCats = state.categories.filter((k) => !k.isSystem);
+    const activeCat = sel.value || (expCats[0] && expCats[0].name) || '';
+    if (!sel.value && activeCat) sel.value = activeCat;
+    strip.innerHTML = expCats.map((k) => {
+      const active = k.name === activeCat;
+      return `<button type="button" class="kp-cat-chip ${active ? 'active' : ''}" data-kp-cat="${escapeHtml(k.name)}" role="option" aria-selected="${active}">
+        <span class="kp-cat-circle" style="background:${k.color}22; border-color:${active ? 'var(--accent-bright)' : 'transparent'};">${escapeHtml(k.icon)}</span>
+        <span class="kp-cat-name">${escapeHtml(k.name)}</span>
       </button>`;
-    }).join('');
+    }).join('') + `<button type="button" id="kp-edit-cats-btn" class="kp-cat-chip" aria-label="Edit categories">
+      <span class="kp-cat-circle" style="background:rgba(255,255,255,0.06); border:1.5px dashed var(--border-strong); color:var(--accent-bright); font-size:20px; font-weight:700;">+</span>
+      <span class="kp-cat-name" style="color:var(--accent-bright);">Edit</span>
+    </button>`;
     strip.querySelectorAll('[data-kp-cat]').forEach((btn) => btn.addEventListener('click', () => {
-      catSel.value = btn.dataset.kpCat;
-      if (document.activeElement && (document.activeElement === nlpInput || document.activeElement.id === 'split-amt-2')) {
-        try { document.activeElement.blur(); } catch (_) {}
-        setKpTyping(false);
+      sel.value = btn.dataset.kpCat;
+      if (!kpAccountUserPicked) {
+        const hitRule = Object.values(state.merchantRules || {}).find((r) => r.category === sel.value && r.account && state.accounts[r.account]);
+        if (hitRule) document.getElementById('nlp-account').value = hitRule.account;
       }
       N.haptic('light');
       renderKpCategoryStrip();
     }));
+    const editCatsBtn = document.getElementById('kp-edit-cats-btn');
+    if (editCatsBtn) editCatsBtn.addEventListener('click', () => {
+      N.haptic('light');
+      closeQuickAdd();
+      setActiveView('settings');
+      openSettingsPage('categories');
+      renderAll();
+    });
   }
 
   function populateKpCurrencySelect() {
     const sel = document.getElementById('kp-curr-select');
     if (!sel) return;
+    const customRemitCurrs = Object.values(state.accounts).filter((a) => isRemitAccount(a) && a.remitCurrency).map((a) => a.remitCurrency);
     const ordered = Array.from(new Set([
       state.currency,
       ...(state.modules.homeWallet && state.remitCurrency ? [state.remitCurrency] : []),
+      ...customRemitCurrs,
       'USD',
       ...C.ALL_BILL_CURRENCIES
     ]));
@@ -3320,15 +3420,34 @@
         : 'Tap category & digits below';
     }
     if (currSel) { if (!currSel.options.length || !Array.from(currSel.options).some((o) => o.value === kpCurrency)) populateKpCurrencySelect(); currSel.value = kpCurrency; }
-    if (subBtn) subBtn.innerHTML = `${C.icon('check', 16)} <span>Save Expense</span>`;
+    if (subBtn) subBtn.innerHTML = `${C.icon('check', 16)} <span>${kpEntryKind === 'income' ? 'Save Income' : 'Save Expense'}</span>`;
+    if (exprEl && !hasOp) {
+      if (kpEntryKind === 'income') {
+        const im = INCOME_TYPES.find((x) => x.id === kpIncomeType) || INCOME_TYPES[0];
+        exprEl.textContent = im.hint;
+      } else {
+        exprEl.textContent = 'Tap category & digits below';
+      }
+    }
 
     if (chipsBox) {
+      const chips = [];
       if (evaluated > 0 && kpCurrency !== state.currency) {
         const baseMinor = C.convertAssetToBaseMinor(evaluated, kpCurrency, state.currency, buildEffectiveAssetRates());
-        chipsBox.innerHTML = `<span class="tag-chip tag-gold">≈ ${C.formatMoney(baseMinor, state.currency)}</span>`;
-      } else {
-        chipsBox.innerHTML = '';
+        chips.push(`<span class="tag-chip tag-gold">≈ ${C.formatMoney(baseMinor, state.currency)}</span>`);
       }
+      if (kpEntryKind === 'income' && state.salaryAmountMinor > 0 && evaluated !== C.fromMinor(state.salaryAmountMinor, state.currency)) {
+        const salNum = C.fromMinor(state.salaryAmountMinor, state.currency);
+        chips.push(`<button type="button" id="kp-fill-salary-chip" class="tag-chip tag-accent" style="cursor:pointer;">Use Salary (${C.formatMoney(state.salaryAmountMinor, state.currency)})</button>`);
+      }
+      chipsBox.innerHTML = chips.join('');
+      const fillSalBtn = document.getElementById('kp-fill-salary-chip');
+      if (fillSalBtn) fillSalBtn.addEventListener('click', () => {
+        kpCurrency = state.currency;
+        kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
+        N.haptic('light');
+        refreshKpUI();
+      });
     }
   }
 
@@ -3336,6 +3455,7 @@
     document.getElementById('nlp-date').value = C.todayISO();
     kpExpr = '';
     kpCurrency = state.currency;
+    kpAccountUserPicked = false;
     nlpInput.value = '';
     setKpTyping(false);
     const morePanel = document.getElementById('kp-more-panel');
@@ -3362,10 +3482,31 @@
   }
   function closeQuickAdd() { setKpTyping(false); quickModal.classList.remove('open'); syncModalBodyLock(); }
   function switchEntryMode(mode) {
-    document.getElementById('nlp-form').classList.toggle('hidden', mode !== 'nlp');
+    const isKeypad = mode === 'nlp' || mode === 'income';
+    if (isKeypad) {
+      kpEntryKind = mode === 'income' ? 'income' : 'expense';
+      if (kpEntryKind === 'income') {
+        kpIncomeType = 'salary';
+        if (!kpExpr && state.salaryAmountMinor > 0) kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
+        if (!nlpInput.value.trim()) nlpInput.value = 'Monthly Salary';
+        const accSel = document.getElementById('nlp-account');
+        if (accSel && state.accounts[state.salaryAccount]) accSel.value = state.salaryAccount;
+      } else {
+        if (INCOME_TYPES.some((x) => x.name === nlpInput.value.trim())) nlpInput.value = '';
+        if (kpExpr === String(C.fromMinor(state.salaryAmountMinor, state.currency)) && state.salaryAmountMinor > 0) kpExpr = '';
+      }
+      const splitBtn = document.getElementById('toggle-split-btn');
+      if (splitBtn) splitBtn.classList.toggle('hidden', kpEntryKind === 'income');
+      const remRow = document.getElementById('remember-merchant-chk') && document.getElementById('remember-merchant-chk').closest('label');
+      if (remRow) remRow.classList.toggle('hidden', kpEntryKind === 'income');
+      renderKpCategoryStrip();
+      refreshKpUI();
+    }
+    document.getElementById('nlp-form').classList.toggle('hidden', !isKeypad);
     document.getElementById('sms-panel').classList.toggle('hidden', mode !== 'sms');
     document.getElementById('cmd-panel').classList.toggle('hidden', mode !== 'cmd');
     document.getElementById('mode-nlp-btn').classList.toggle('active', mode === 'nlp');
+    const mInc = document.getElementById('mode-inc-btn'); if (mInc) mInc.classList.toggle('active', mode === 'income');
     document.getElementById('mode-sms-btn').classList.toggle('active', mode === 'sms');
     const mCmd = document.getElementById('mode-cmd-btn'); if (mCmd) mCmd.classList.toggle('active', mode === 'cmd');
     if (mode === 'cmd') renderCommandsList('');
@@ -3403,13 +3544,20 @@
     const p = C.parseNaturalInput(raw, state);
     if (p.amountFloat > 0) {
       kpExpr = String(p.amountFloat);
-      kpCurrency = p.origCurrency || state.currency;
-      document.getElementById('nlp-account').value = state.accounts[p.account] ? p.account : 'salary';
+      if (p.origCurrencyExplicit) kpCurrency = p.origCurrency;
+      if (p.accountExplicit && !kpAccountUserPicked && state.accounts[p.account]) {
+        document.getElementById('nlp-account').value = p.account;
+      }
       if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) document.getElementById('nlp-category').value = p.category;
       renderKpCategoryStrip();
-    } else if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) {
-      document.getElementById('nlp-category').value = p.category;
-      renderKpCategoryStrip();
+    } else {
+      if (p.accountExplicit && !kpAccountUserPicked && state.accounts[p.account]) {
+        document.getElementById('nlp-account').value = p.account;
+      }
+      if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) {
+        document.getElementById('nlp-category').value = p.category;
+        renderKpCategoryStrip();
+      }
     }
     refreshKpUI();
   }
@@ -3549,6 +3697,7 @@
     document.getElementById('close-quick-add').addEventListener('click', closeQuickAdd);
     quickModal.addEventListener('click', (e) => { if (e.target === quickModal) closeQuickAdd(); });
     document.getElementById('mode-nlp-btn').addEventListener('click', () => switchEntryMode('nlp'));
+    const mIncBtn = document.getElementById('mode-inc-btn'); if (mIncBtn) mIncBtn.addEventListener('click', () => switchEntryMode('income'));
     document.getElementById('mode-sms-btn').addEventListener('click', () => switchEntryMode('sms'));
     const mCmdBtn = document.getElementById('mode-cmd-btn'); if (mCmdBtn) mCmdBtn.addEventListener('click', () => switchEntryMode('cmd'));
     document.getElementById('cmd-search-input').addEventListener('input', (e) => renderCommandsList(e.target.value));
@@ -3608,6 +3757,11 @@
       N.haptic('light');
       refreshKpUI();
     });
+    const nlpAccSel = document.getElementById('nlp-account');
+    if (nlpAccSel) nlpAccSel.addEventListener('change', () => {
+      kpAccountUserPicked = true;
+      N.haptic('light');
+    });
     document.querySelectorAll('[data-kp]').forEach((btn) => btn.addEventListener('click', () => {
       const key = btn.dataset.kp;
       N.haptic('light');
@@ -3662,18 +3816,32 @@
       const split2Minor = C.toMinor(parseFloat(document.getElementById('split-amt-2').value) || 0, c);
       const receiptUrl = state.pendingReceiptDataUrl;
 
-      // Merchant memory
-      if (document.getElementById('remember-merchant-chk').checked && finalLabel) {
-        const key = finalLabel.toLowerCase();
-        if (key.length >= 2) state.merchantRules[key] = { category, account };
-      }
-
-      if (splitOpen && split2Minor > 0 && split2Minor < totalMinor) {
-        const cat2 = document.getElementById('split-cat-2').value;
-        logTransaction({ label: `${finalLabel} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: 'expense', dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
-        logTransaction({ label: `${finalLabel} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: 'expense', dateISO, splitNote: 'Split 2/2', receiptUrl });
+      if (kpEntryKind === 'income') {
+        const incMeta = INCOME_TYPES.find((x) => x.id === kpIncomeType) || INCOME_TYPES[0];
+        const incLabel = rawNote || incMeta.name || 'Income';
+        if (kpIncomeType === 'salary') {
+          state.salaryAmountMinor = totalMinor;
+          state.salaryAccount = account;
+          const d = parseInt(dateISO.split('-')[2], 10);
+          if (d >= 1 && d <= 31) state.paydayDay = d;
+        }
+        logTransaction({ label: incLabel, amountMinor: totalMinor, category: 'Income', account, type: 'income', dateISO, splitNote: fxNote, receiptUrl });
+        state.periodMode = 'cycle';
+        state.cycleOffset = 0;
       } else {
-        logTransaction({ label: finalLabel, amountMinor: totalMinor, category, account, type: 'expense', dateISO, splitNote: fxNote, receiptUrl });
+        // Merchant memory
+        if (document.getElementById('remember-merchant-chk').checked && finalLabel) {
+          const key = finalLabel.toLowerCase();
+          if (key.length >= 2) state.merchantRules[key] = { category, account };
+        }
+
+        if (splitOpen && split2Minor > 0 && split2Minor < totalMinor) {
+          const cat2 = document.getElementById('split-cat-2').value;
+          logTransaction({ label: `${finalLabel} (Part 1)`, amountMinor: totalMinor - split2Minor, category, account, type: 'expense', dateISO, splitNote: fxNote || 'Split 1/2', receiptUrl });
+          logTransaction({ label: `${finalLabel} (Part 2)`, amountMinor: split2Minor, category: cat2, account, type: 'expense', dateISO, splitNote: 'Split 2/2', receiptUrl });
+        } else {
+          logTransaction({ label: finalLabel, amountMinor: totalMinor, category, account, type: 'expense', dateISO, splitNote: fxNote, receiptUrl });
+        }
       }
       kpExpr = ''; kpCurrency = c; nlpInput.value = '';
       document.getElementById('nlp-preview-chips').innerHTML = '';
@@ -4430,9 +4598,9 @@
     for (let off = -5; off <= 0; off++) {
       const b = C.getCycleBounds(off, state.paydayDay, state.weekendRule);
       const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, b));
-      const inc = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
-      const exp = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
-      const sav = txs.filter((t) => t.type === 'saving' || t.type === 'investment').reduce((s, t) => s + t.amountMinor, 0);
+      const inc = txs.filter((t) => t.type === 'income' && isSalaryBudgetAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+      const exp = txs.filter((t) => t.type === 'expense' && isSalaryBudgetAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+      const sav = txs.filter((t) => isSalaryCycleSaving(t) || isSalaryCycleInvestment(t)).reduce((s, t) => s + t.amountMinor, 0);
       cycles.push({ label: b.shortMonth, inc, exp, sav });
     }
     const maxVal = Math.max(1, ...cycles.flatMap((x) => [x.inc, x.exp, x.sav]));
@@ -4874,35 +5042,117 @@
 
   // --- NATIVE-STYLE SWIPE TO GO BACK (Drill-Down Screens) ---
   (function initSwipeBack() {
-    let sx = 0, sy = 0, st = 0, skip = false;
+    let sx = 0, sy = 0, st = 0, lastDx = 0;
+    let skip = false, dragging = false, activeCtx = null, animating = false;
+
+    function getActiveDrilldown() {
+      if (state.activeView === 'settings' && activeSettingsPage) {
+        return {
+          wrap: document.getElementById('settings-drilldown-wrap'),
+          home: document.getElementById('settings-menu-home'),
+          back: () => openSettingsPage(null)
+        };
+      }
+      if (state.activeView === 'wealth' && state.wealthSub !== 'zakat' && activeAssetPage) {
+        return {
+          wrap: document.getElementById('wealth-assets-drilldown'),
+          home: document.getElementById('wealth-assets-home'),
+          back: () => openAssetPage(null)
+        };
+      }
+      if (state.activeView === 'pulse' && pulseMiddleTab) {
+        return {
+          wrap: document.getElementById('pulse-drilldown'),
+          home: document.getElementById('pulse-home'),
+          back: () => openPulsePage(null)
+        };
+      }
+      return null;
+    }
+
+    function resetWrap(el) {
+      if (!el) return;
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+      el.style.willChange = '';
+    }
+
     document.addEventListener('touchstart', (e) => {
-      if (!e.touches || e.touches.length !== 1) { skip = true; return; }
+      if (animating || !e.touches || e.touches.length !== 1) { skip = true; return; }
+      const ctx = getActiveDrilldown();
+      if (!ctx || !ctx.wrap) { skip = true; return; }
       const t = e.touches[0];
-      sx = t.clientX; sy = t.clientY; st = Date.now();
+      sx = t.clientX; sy = t.clientY; st = Date.now(); lastDx = 0;
+      dragging = false;
+      activeCtx = ctx;
       const el = e.target;
       skip = Boolean(el && el.closest && el.closest('.pills-scroll, .kp-cat-strip, .segmented, input, textarea, select, [data-no-swipe]'));
     }, { passive: true });
-    document.addEventListener('touchend', (e) => {
-      if (skip || !e.changedTouches || !e.changedTouches.length) return;
-      const t = e.changedTouches[0];
+
+    document.addEventListener('touchmove', (e) => {
+      if (skip || !activeCtx || !activeCtx.wrap || !e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
       const dx = t.clientX - sx;
       const dy = t.clientY - sy;
-      const dt = Date.now() - st;
-      if (dt > 650 || Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.7) return;
-      const isBackSwipe = (dx < -72) || (dx > 68 && sx < 70);
-      if (!isBackSwipe) return;
-
-      // Navigate back cleanly from any active drill-down screen
-      if (state.activeView === 'settings' && activeSettingsPage) {
-        openSettingsPage(null); N.haptic('light'); return;
+      if (!dragging) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { skip = true; return; }
+        const allowLeft = dx < -10;
+        const allowEdgeRight = dx > 10 && sx < 75;
+        if (allowLeft || allowEdgeRight) {
+          dragging = true;
+          activeCtx.wrap.style.transition = 'none';
+          activeCtx.wrap.style.willChange = 'transform, opacity';
+        } else {
+          return;
+        }
       }
-      if (state.activeView === 'wealth' && state.wealthSub !== 'zakat' && activeAssetPage) {
-        openAssetPage(null); N.haptic('light'); return;
-      }
-      if (state.activeView === 'pulse' && pulseMiddleTab) {
-        openPulsePage(null); N.haptic('light'); return;
-      }
+      lastDx = dx;
+      const w = Math.max(320, window.innerWidth);
+      const progress = Math.min(1, Math.abs(dx) / w);
+      activeCtx.wrap.style.transform = `translate3d(${dx}px, 0, 0)`;
+      activeCtx.wrap.style.opacity = String(Math.max(0.35, 1 - progress * 0.65));
     }, { passive: true });
+
+    function finishSwipe(cancelled) {
+      if (!dragging || !activeCtx || !activeCtx.wrap) {
+        dragging = false; activeCtx = null; return;
+      }
+      const ctx = activeCtx;
+      const wrap = ctx.wrap;
+      const dt = Math.max(1, Date.now() - st);
+      const velocity = Math.abs(lastDx) / dt;
+      const shouldGoBack = !cancelled && (Math.abs(lastDx) >= 72 || (velocity > 0.42 && Math.abs(lastDx) >= 38));
+      dragging = false;
+      activeCtx = null;
+
+      if (shouldGoBack) {
+        animating = true;
+        const dir = lastDx < 0 ? -1 : 1;
+        wrap.style.transition = 'transform 0.23s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        wrap.style.transform = `translate3d(${dir * 100}%, 0, 0)`;
+        wrap.style.opacity = '0';
+        N.haptic('light');
+        setTimeout(() => {
+          ctx.back();
+          resetWrap(wrap);
+          if (ctx.home) {
+            ctx.home.classList.remove('ios-page-reveal');
+            void ctx.home.offsetWidth;
+            ctx.home.classList.add('ios-page-reveal');
+          }
+          animating = false;
+        }, 220);
+      } else {
+        wrap.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        wrap.style.transform = 'translate3d(0, 0, 0)';
+        wrap.style.opacity = '1';
+        setTimeout(() => resetWrap(wrap), 230);
+      }
+    }
+
+    document.addEventListener('touchend', () => finishSwipe(false), { passive: true });
+    document.addEventListener('touchcancel', () => finishSwipe(true), { passive: true });
   })();
 
   const appActions = bindEvents();
