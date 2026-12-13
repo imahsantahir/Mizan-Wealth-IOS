@@ -1412,9 +1412,9 @@
   function openAddCategorySheet() {
     const c = state.currency;
     openEditModal('Add Category', `
-      <div class="grid-2">
-        <div><label class="field-label">Emoji</label><input name="icon" value="🛍️" required /></div>
-        <div><label class="field-label">Color</label><input name="color" type="color" value="#10B981" style="height:44px; padding:4px;" /></div>
+      <div style="display:grid; grid-template-columns:minmax(0, 110px) minmax(0, 1fr); gap:12px;">
+        <div><label class="field-label">Emoji</label><input name="icon" value="🛍️" maxlength="4" style="text-align:center;" required /></div>
+        <div><label class="field-label">Color</label><input name="color" type="color" value="#10B981" /></div>
       </div>
       <div class="grid-2">
         <div><label class="field-label">Category Name</label><input name="name" placeholder="e.g. Shopping" required /></div>
@@ -3189,7 +3189,7 @@
     catsList.querySelectorAll('.edit-cat-btn').forEach((b) => b.addEventListener('click', () => {
       const cat = state.categories.find((x) => x.id === b.dataset.editCat); if (!cat) return;
       openEditModal('Edit Category', `
-        <div class="grid-2"><div><label class="field-label">Emoji</label><input name="icon" value="${escapeHtml(cat.icon)}" required /></div><div><label class="field-label">Color</label><input name="color" type="color" value="${cat.color || '#10B981'}" style="height:44px; padding:4px;" /></div></div>
+        <div style="display:grid; grid-template-columns:minmax(0, 110px) minmax(0, 1fr); gap:12px;"><div><label class="field-label">Emoji</label><input name="icon" value="${escapeHtml(cat.icon)}" maxlength="4" style="text-align:center;" required /></div><div><label class="field-label">Color</label><input name="color" type="color" value="${cat.color || '#10B981'}" /></div></div>
         <div><label class="field-label">Category Name</label><input name="name" value="${escapeHtml(cat.name)}" required /></div>
         <div><label class="field-label">Monthly Budget (${c})</label><input name="budget" type="number" step="any" min="0" value="${C.fromMinor(cat.budgetMinor, c)}" class="tabular" required /></div>
       `, (fd) => {
