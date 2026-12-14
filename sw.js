@@ -1,5 +1,5 @@
 /* Mizan Wealth Service Worker — Network-First App Shell with Offline Cache */
-const CACHE_NAME = 'mizan-wealth-v78';
+const CACHE_NAME = 'mizan-wealth-v83';
 const FONT_CACHE = 'mizan-fonts-v1';
 const APP_SHELL = [
   './',

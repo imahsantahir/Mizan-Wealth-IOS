@@ -27,7 +27,7 @@
     <aside class="sidebar" aria-label="Primary Sidebar">
       <div class="sidebar-head">
         <div class="brand-mark">
-          <div class="brand-icon" id="brand-monogram">M</div>
+          <div class="brand-icon" id="brand-monogram"><img src="icon-192.png" alt="Mizan Wealth" class="brand-logo-img" /></div>
           <div style="min-width:0;">
             <div class="brand-title truncate" id="sidebar-brand-name">Mizan Wealth</div>
             <div class="brand-sub truncate" id="sidebar-currency-badge">🇶🇦 QAR • 🇵🇰 PKR</div>
@@ -63,7 +63,7 @@
       <!-- Top Bar -->
       <header class="topbar">
         <div class="brand-mark mobile-brand">
-          <div class="brand-icon" id="mobile-brand-monogram" style="width:30px;height:30px;font-size:13px;">M</div>
+          <div class="brand-icon" id="mobile-brand-monogram" style="width:32px;height:32px;"><img src="icon-192.png" alt="Mizan Wealth" class="brand-logo-img" /></div>
           <span class="brand-title truncate" id="mobile-brand-name">Mizan Wealth</span>
         </div>
 
@@ -699,8 +699,8 @@
               <button type="button" class="settings-row" data-settings-page="appearance">
                 <span class="settings-row-icon sri-emerald" data-sicon="sliders"></span>
                 <span class="settings-row-body">
-                  <div class="settings-row-title">Brand, Accent &amp; Layout</div>
-                  <div class="settings-row-sub">Workspace name, accent color &amp; density</div>
+                  <div class="settings-row-title">Accent &amp; Layout</div>
+                  <div class="settings-row-sub">Accent color &amp; layout density</div>
                 </span>
                 <span class="settings-row-chev" data-sicon="chevRight"></span>
               </button>
@@ -804,6 +804,13 @@
                 <div class="card-surface"><div class="text-xxs text-muted fw-bold">Total I Owe (Borrowed)</div><div id="loans-total-borrowed" class="sensitive tabular text-rose fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
                 <div class="card-surface"><div class="text-xxs text-muted fw-bold">Net Loan Position</div><div id="loans-net-pos" class="sensitive tabular fw-extra" style="font-size:18px; margin-top:4px;">QAR 0.00</div></div>
               </div>
+              <button type="button" id="toggle-loans-in-nw" class="card-surface flex-between loans-nw-toggle-btn" role="switch" aria-checked="true" aria-label="Include loans given in net worth">
+                <span style="min-width:0; flex:1; padding-right:12px; text-align:left;">
+                  <span class="fw-bold" style="font-size:13.5px; display:block;">Include Loans Given in Net Worth</span>
+                  <span class="text-xxs text-muted" style="display:block; margin-top:2px;">Count money lent (owed to me) as an asset in Total Net Worth</span>
+                </span>
+                <span id="switch-loans-in-nw" class="ios-switch on"></span>
+              </button>
               <div class="flex-between">
                 <span class="text-xs text-muted">Every loan &amp; repayment automatically updates your chosen account.</span>
                 <button id="open-add-loan-btn" type="button" class="btn-primary"></button>
@@ -907,11 +914,10 @@
             <div data-spane="appearance" class="hidden stack-md">
               <div class="card-surface stack-md">
                 <div class="flex-between">
-                  <h3 class="h-card">Brand, Theme &amp; Layout Density</h3>
+                  <h3 class="h-card">Accent Theme &amp; Layout Density</h3>
                   <button id="settings-design-btn" type="button" class="btn-secondary" style="font-size:12.5px;">Design System</button>
                 </div>
-                <div class="grid-3">
-                  <div><label class="field-label">Workspace Title</label><input id="set-brand-name" type="text" placeholder="Mizan Wealth" /></div>
+                <div class="grid-2">
                   <div>
                     <label class="field-label">Accent Theme</label>
                     <select id="set-accent-select">
@@ -1238,7 +1244,7 @@
   <!-- App Lock Screen Overlay (PIN + Biometrics) -->
   <div id="app-lock-overlay" class="lock-overlay hidden" role="dialog" aria-modal="true" aria-label="App Lock">
     <div class="lock-card">
-      <div class="brand-icon" id="lock-brand-mono" style="width:44px; height:44px; margin:0 auto 10px; font-size:18px;">M</div>
+      <div class="brand-icon" id="lock-brand-mono" style="width:54px; height:54px; margin:0 auto 12px; border-radius:14px;"><img src="icon-192.png" alt="Mizan Wealth" class="brand-logo-img" /></div>
       <div class="fw-bold" style="font-size:16px;" id="lock-brand-title">Mizan Wealth Locked</div>
       <div class="text-xs text-muted" id="lock-subtitle" style="margin-top:3px;">Enter your PIN or use Biometrics</div>
       <div class="pin-dots" id="lock-pin-dots"></div>
@@ -1272,28 +1278,183 @@
   <div id="toast-root" class="toast-root"></div>
 
 
-  <!-- 3-STEP LUXURY WELCOME ONBOARDING MODAL -->
+  <!-- 4-STEP ANIMATED QUICK-START GUIDE (NEW USERS ONLY) -->
   <div id="onboarding-modal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-    <div class="sheet-panel" style="max-width:520px;">
+    <div class="sheet-panel ob-panel" style="max-width:520px;">
       <div class="sheet-head">
         <div class="flex-row" style="gap:10px;">
-          <div class="brand-icon" style="width:32px; height:32px; font-size:15px;">M</div>
+          <div class="brand-icon" style="width:36px; height:36px; border-radius:10px;"><img src="icon-192.png" alt="Mizan Wealth" class="brand-logo-img" /></div>
           <div>
             <h2 id="ob-title" class="h-card" style="font-size:16px;">Welcome to Mizan Wealth</h2>
-            <div id="ob-step-label" class="text-xxs text-muted">Step 1 of 3 • GCC Region & Language</div>
+            <div id="ob-step-label" class="text-xxs text-muted">Step 1 of 4 • Your Smart Money Co-Pilot</div>
           </div>
         </div>
-        <button id="close-onboarding-btn" type="button" class="icon-btn" aria-label="Close onboarding"></button>
+        <button id="close-onboarding-btn" type="button" class="icon-btn" aria-label="Skip quick guide"></button>
       </div>
       <div class="sheet-body stack-md">
         <div class="ob-progress">
           <span class="ob-dot active" data-ob-dot="1"></span>
           <span class="ob-dot" data-ob-dot="2"></span>
           <span class="ob-dot" data-ob-dot="3"></span>
+          <span class="ob-dot" data-ob-dot="4"></span>
         </div>
 
-        <div id="ob-step-1" class="stack-md">
-          <p class="text-xs text-muted" style="margin:0;">Choose your primary GCC currency and preferred display language.</p>
+        <!-- STEP 1: MEET MIZAN & SAFE-TO-SPEND -->
+        <div id="ob-step-1" class="ob-slide stack-md">
+          <div class="ob-stage">
+            <div class="ob-glow"></div>
+            <svg class="ob-scene" viewBox="0 0 340 185" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <!-- Floating Safe-to-Spend Card -->
+              <g class="ob-float-slow">
+                <rect x="174" y="24" width="144" height="76" rx="14" fill="rgba(16,185,129,0.14)" stroke="rgba(16,185,129,0.55)" stroke-width="1.5"/>
+                <circle cx="192" cy="43" r="4.5" fill="#10B981" class="ob-pulse-dot"/>
+                <text x="203" y="47" fill="#94A3B8" font-size="9.5" font-weight="700" font-family="system-ui,sans-serif">SAFE LEFT TODAY</text>
+                <text x="188" y="75" fill="#ECFDF5" font-size="20" font-weight="800" font-family="system-ui,sans-serif">QAR 428</text>
+                <rect x="188" y="84" width="92" height="5" rx="2.5" fill="rgba(255,255,255,0.12)"/>
+                <rect x="188" y="84" width="66" height="5" rx="2.5" fill="#10B981"/>
+              </g>
+              <!-- Curved Animated Pointer Arrow -->
+              <path d="M126 88 C 142 54, 154 52, 168 58" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="60" class="ob-arrow-draw"/>
+              <path d="M161 52 L170 59 L160 64" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ob-arrow-bounce"/>
+              <!-- Friendly Fintech Character (Mizan Guide) -->
+              <g class="ob-char-bob">
+                <!-- Shadow -->
+                <ellipse cx="78" cy="168" rx="34" ry="7" fill="rgba(0,0,0,0.28)"/>
+                <!-- Body / Jacket -->
+                <path d="M48 158 C48 122, 108 122, 108 158 Z" fill="url(#obGradBody)"/>
+                <!-- Emerald Tie / Collar Accent -->
+                <path d="M72 126 L78 144 L84 126 Z" fill="#10B981"/>
+                <!-- Head -->
+                <circle cx="78" cy="96" r="24" fill="#FDE6C4"/>
+                <!-- Hair -->
+                <path d="M54 93 C54 72, 102 72, 102 93 C98 82, 86 78, 78 79 C68 79, 58 84, 54 93 Z" fill="#0F172A"/>
+                <!-- Eyes (Animated Blink) -->
+                <g class="ob-blink">
+                  <circle cx="70" cy="97" r="2.8" fill="#0F172A"/>
+                  <circle cx="86" cy="97" r="2.8" fill="#0F172A"/>
+                </g>
+                <!-- Warm Smile -->
+                <path d="M71 106 Q78 112 85 106" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                <!-- Waving Hand -->
+                <g class="ob-wave">
+                  <circle cx="112" cy="116" r="8" fill="#FDE6C4"/>
+                  <path d="M104 128 L111 119" stroke="#1E293B" stroke-width="7" stroke-linecap="round"/>
+                </g>
+              </g>
+              <!-- Floating Mini Sparkles -->
+              <circle cx="146" cy="134" r="3.5" fill="#FBBF24" class="ob-sparkle"/>
+              <circle cx="298" cy="126" r="4" fill="#34D399" class="ob-sparkle" style="animation-delay:0.6s"/>
+              <rect x="196" y="118" width="102" height="32" rx="10" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" class="ob-float-rev"/>
+              <text x="208" y="138" fill="#CBD5E1" font-size="10.5" font-weight="600" font-family="system-ui,sans-serif">✨ Payday-Synced</text>
+              <defs>
+                <linearGradient id="obGradBody" x1="48" y1="122" x2="108" y2="158" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#1E293B"/>
+                  <stop offset="1" stop-color="#0F172A"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div style="text-align:center;">
+            <h3 class="h-card" style="font-size:18px; margin-bottom:6px;">Know What&rsquo;s Safe to Spend Every Day</h3>
+            <p class="text-xs text-muted" style="margin:0; line-height:1.55;">Mizan syncs to your real monthly payday and automatically shows how much you can safely spend without touching your savings.</p>
+          </div>
+        </div>
+
+        <!-- STEP 2: 2-TAP LOGGING & ZERO DOUBLE-COUNTING -->
+        <div id="ob-step-2" class="ob-slide hidden stack-md">
+          <div class="ob-stage">
+            <div class="ob-glow"></div>
+            <svg class="ob-scene" viewBox="0 0 340 185" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <!-- Character holding phone -->
+              <g class="ob-char-bob">
+                <ellipse cx="76" cy="168" rx="32" ry="6.5" fill="rgba(0,0,0,0.28)"/>
+                <path d="M48 158 C48 124, 104 124, 104 158 Z" fill="#1E293B"/>
+                <circle cx="76" cy="96" r="22" fill="#FDE6C4"/>
+                <path d="M54 93 C55 72, 97 72, 98 93 C92 82, 82 80, 76 80 C66 80, 58 84, 54 93 Z" fill="#0F172A"/>
+                <g class="ob-blink">
+                  <circle cx="69" cy="97" r="2.6" fill="#0F172A"/>
+                  <circle cx="83" cy="97" r="2.6" fill="#0F172A"/>
+                </g>
+                <path d="M70 105 Q76 110 82 105" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+                <!-- Glowing Phone in hand -->
+                <rect x="94" y="106" width="26" height="42" rx="6" fill="#0F172A" stroke="#10B981" stroke-width="1.8"/>
+                <circle cx="107" cy="127" r="6" fill="#10B981"/>
+                <path d="M104.5 127 H109.5 M107 124.5 V129.5" stroke="#06281E" stroke-width="1.6" stroke-linecap="round"/>
+              </g>
+              <!-- Animated Arrows shooting to 3 smart expense chips -->
+              <path d="M126 118 Q154 70 176 54" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="70" class="ob-arrow-draw"/>
+              <path d="M126 126 Q152 106 176 100" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="70" class="ob-arrow-draw" style="animation-delay:0.25s"/>
+              <path d="M126 134 Q154 142 176 146" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="70" class="ob-arrow-draw" style="animation-delay:0.5s"/>
+              <!-- Floating Pills -->
+              <g class="ob-float-slow">
+                <rect x="182" y="34" width="136" height="34" rx="11" fill="rgba(16,185,129,0.14)" stroke="rgba(16,185,129,0.45)"/>
+                <text x="194" y="55" fill="#ECFDF5" font-size="11.5" font-weight="700" font-family="system-ui,sans-serif">☕ Coffee • 2 Taps</text>
+              </g>
+              <g class="ob-float-rev">
+                <rect x="182" y="80" width="136" height="34" rx="11" fill="rgba(56,189,248,0.14)" stroke="rgba(56,189,248,0.45)"/>
+                <text x="194" y="101" fill="#E0F2FE" font-size="11.5" font-weight="700" font-family="system-ui,sans-serif">💳 Card Bill • No Dupes</text>
+              </g>
+              <g class="ob-float-slow" style="animation-delay:0.4s">
+                <rect x="182" y="126" width="136" height="34" rx="11" fill="rgba(251,191,36,0.14)" stroke="rgba(251,191,36,0.45)"/>
+                <text x="194" y="147" fill="#FEF3C7" font-size="11.5" font-weight="700" font-family="system-ui,sans-serif">🌍 Home Remit Wallet</text>
+              </g>
+            </svg>
+          </div>
+          <div style="text-align:center;">
+            <h3 class="h-card" style="font-size:18px; margin-bottom:6px;">Log in 2 Taps &mdash; Zero Double Counting</h3>
+            <p class="text-xs text-muted" style="margin:0; line-height:1.55;">Use the bottom <strong>+</strong> button to log coffee, pay credit card bills, or fund your home remittance &amp; brokerage wallets accurately.</p>
+          </div>
+        </div>
+
+        <!-- STEP 3: WEALTH, GOLD, LOANS & ZAKAT -->
+        <div id="ob-step-3" class="ob-slide hidden stack-md">
+          <div class="ob-stage">
+            <div class="ob-glow"></div>
+            <svg class="ob-scene" viewBox="0 0 340 185" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <!-- Rising Wealth Bars -->
+              <rect x="172" y="124" width="24" height="36" rx="6" fill="rgba(16,185,129,0.35)" class="ob-bar-rise"/>
+              <rect x="206" y="102" width="24" height="58" rx="6" fill="rgba(16,185,129,0.58)" class="ob-bar-rise" style="animation-delay:0.15s"/>
+              <rect x="240" y="76" width="24" height="84" rx="6" fill="rgba(16,185,129,0.82)" class="ob-bar-rise" style="animation-delay:0.3s"/>
+              <rect x="274" y="46" width="24" height="114" rx="6" fill="#10B981" class="ob-bar-rise" style="animation-delay:0.45s"/>
+              <!-- Upward Curved Growth Arrow -->
+              <path d="M168 112 Q226 88 282 32" stroke="#FBBF24" stroke-width="3" stroke-linecap="round" stroke-dasharray="140" class="ob-arrow-draw"/>
+              <path d="M272 30 L284 30 L283 42" stroke="#FBBF24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="ob-arrow-bounce"/>
+              <!-- Floating Gold & Zakat Badges -->
+              <g class="ob-float-slow">
+                <rect x="158" y="18" width="96" height="28" rx="9" fill="rgba(251,191,36,0.16)" stroke="rgba(251,191,36,0.5)"/>
+                <text x="169" y="36" fill="#FEF3C7" font-size="10.5" font-weight="700" font-family="system-ui,sans-serif">🥇 Gold &amp; Zakat</text>
+              </g>
+              <!-- Celebrating Character -->
+              <g class="ob-char-bob">
+                <ellipse cx="82" cy="168" rx="34" ry="7" fill="rgba(0,0,0,0.28)"/>
+                <path d="M52 158 C52 122, 112 122, 112 158 Z" fill="#1E293B"/>
+                <path d="M76 126 L82 144 L88 126 Z" fill="#FBBF24"/>
+                <circle cx="82" cy="96" r="23" fill="#FDE6C4"/>
+                <path d="M59 93 C60 72, 104 72, 105 93 C98 82, 88 80, 82 80 C72 80, 63 84, 59 93 Z" fill="#0F172A"/>
+                <!-- Happy Star Eyes -->
+                <path d="M70 96 Q74 92 78 96" stroke="#0F172A" stroke-width="2.3" stroke-linecap="round"/>
+                <path d="M86 96 Q90 92 94 96" stroke="#0F172A" stroke-width="2.3" stroke-linecap="round"/>
+                <path d="M74 106 Q82 113 90 106" stroke="#0F172A" stroke-width="2.3" stroke-linecap="round"/>
+                <!-- Raised Coin -->
+                <g class="ob-wave">
+                  <circle cx="118" cy="108" r="11" fill="#FBBF24" stroke="#FEF3C7" stroke-width="2"/>
+                  <text x="114" y="112" fill="#78350F" font-size="12" font-weight="900" font-family="system-ui,sans-serif">✦</text>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div style="text-align:center;">
+            <h3 class="h-card" style="font-size:18px; margin-bottom:6px;">Watch Your Entire Net Worth Grow</h3>
+            <p class="text-xs text-muted" style="margin:0; line-height:1.55;">Track stocks, physical gold, loans given, and automatic 4-Madhhab Zakat &amp; Hawl &mdash; all private on your device.</p>
+          </div>
+        </div>
+
+        <!-- STEP 4: 15-SECOND PERSONAL SETUP -->
+        <div id="ob-step-4" class="ob-slide hidden stack-md">
+          <div class="flex-row" style="gap:8px; justify-content:center;">
+            <span class="ob-pill-badge">⚡ 15-Second Setup</span>
+            <span class="ob-pill-badge">🔒 100% Private On-Device</span>
+          </div>
           <div class="grid-3" id="ob-curr-grid">
             <button type="button" class="ob-choice-btn active" data-ob-curr="QAR">🇶🇦 QAR<span class="text-xxs text-muted">Qatar</span></button>
             <button type="button" class="ob-choice-btn" data-ob-curr="AED">🇦🇪 AED<span class="text-xxs text-muted">UAE</span></button>
@@ -1302,54 +1463,40 @@
             <button type="button" class="ob-choice-btn" data-ob-curr="BHD">🇧🇭 BHD<span class="text-xxs text-muted">Bahrain</span></button>
             <button type="button" class="ob-choice-btn" data-ob-curr="OMR">🇴🇲 OMR<span class="text-xxs text-muted">Oman</span></button>
           </div>
-          <div>
-            <label class="field-label">App Language</label>
-            <select id="ob-lang-select">
-              <option value="en">English (LTR)</option>
-              <option value="ar">العربية — Arabic (RTL)</option>
-              <option value="ur">اردو — Urdu (RTL)</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="ob-step-2" class="hidden stack-md">
-          <p class="text-xs text-muted" style="margin:0;">Align your Safe-to-Spend budget to your real monthly payday and optional expat Home Wallet.</p>
           <div class="grid-2">
             <div>
-              <label class="field-label">Monthly Payday (Day 1–31)</label>
-              <input id="ob-payday-input" type="number" min="1" max="31" value="25" class="tabular" />
+              <label class="field-label">App Language</label>
+              <select id="ob-lang-select">
+                <option value="en">English (LTR)</option>
+                <option value="ar">العربية — Arabic (RTL)</option>
+                <option value="ur">اردو — Urdu (RTL)</option>
+              </select>
             </div>
             <div>
-              <label class="field-label">GCC Weekend Payday Rule</label>
+              <label class="field-label">Monthly Payday (1–31)</label>
+              <input id="ob-payday-input" type="number" min="1" max="31" value="25" class="tabular" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Weekend Payday Rule</label>
               <select id="ob-weekend-select">
                 <option value="Fri/Sat → Thu">Fri/Sat → Thursday</option>
                 <option value="Sat/Sun → Fri">Sat/Sun → Friday</option>
                 <option value="Exact Date">Exact Date (No Shift)</option>
               </select>
             </div>
-          </div>
-          <div>
-            <label class="field-label">Expat Home Wallet Currency (Remittances)</label>
-            <select id="ob-remit-select">
-              <option value="PKR">🇵🇰 PKR — Pakistan</option>
-              <option value="INR">🇮🇳 INR — India</option>
-              <option value="EGP">🇪🇬 EGP — Egypt</option>
-              <option value="PHP">🇵🇭 PHP — Philippines</option>
-              <option value="BDT">🇧🇩 BDT — Bangladesh</option>
-              <option value="NONE">Hide Home Wallet (Local Only)</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="ob-step-3" class="hidden stack-md">
-          <p class="text-xs text-muted" style="margin:0;">Pick the modules you want visible now (you can toggle any module later in Settings).</p>
-          <div class="grid-2" id="ob-modules-grid">
-            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Bills & Subs</span><input type="checkbox" data-ob-mod="bills" checked style="width:auto;" /></label>
-            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Savings Goals</span><input type="checkbox" data-ob-mod="goals" checked style="width:auto;" /></label>
-            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Investments</span><input type="checkbox" data-ob-mod="investments" checked style="width:auto;" /></label>
-            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Gold Vault</span><input type="checkbox" data-ob-mod="gold" checked style="width:auto;" /></label>
-            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">4-Madhhab Zakat</span><input type="checkbox" data-ob-mod="zakat" checked style="width:auto;" /></label>
-            <label class="card-elevated flex-between" style="padding:10px 12px; cursor:pointer;"><span class="text-xs fw-bold">Household Mode</span><input type="checkbox" data-ob-mod="household" checked style="width:auto;" /></label>
+            <div>
+              <label class="field-label">Home Remit Wallet</label>
+              <select id="ob-remit-select">
+                <option value="PKR">🇵🇰 PKR — Pakistan</option>
+                <option value="INR">🇮🇳 INR — India</option>
+                <option value="EGP">🇪🇬 EGP — Egypt</option>
+                <option value="PHP">🇵🇭 PHP — Philippines</option>
+                <option value="BDT">🇧🇩 BDT — Bangladesh</option>
+                <option value="NONE">Hide Home Wallet</option>
+              </select>
+            </div>
           </div>
           <label class="flex-row text-xs" style="gap:8px; cursor:pointer;">
             <input id="ob-start-empty" type="checkbox" style="width:auto;" />
@@ -1358,9 +1505,9 @@
         </div>
 
         <div class="flex-between" style="padding-top:6px;">
-          <button id="ob-back-btn" type="button" class="btn-secondary hidden">Back</button>
+          <button id="ob-back-btn" type="button" class="btn-secondary hidden">← Back</button>
           <div style="flex:1;"></div>
-          <button id="ob-next-btn" type="button" class="btn-primary">Continue →</button>
+          <button id="ob-next-btn" type="button" class="btn-primary ob-cta-btn">Next →</button>
         </div>
       </div>
     </div>

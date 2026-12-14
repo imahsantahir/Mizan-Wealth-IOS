@@ -1745,3 +1745,267 @@ input[type="color"]::-webkit-color-swatch {
     box-sizing: border-box !important;
   }
 }
+
+/* === v5.2.0 Minimal Fintech Micro-Animations === */
+@keyframes mizanViewEnter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mizanCardRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mizanNavPop {
+  0% { transform: scale(1) translateY(0); }
+  45% { transform: scale(1.1) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes mizanKpTick {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.032); }
+  100% { transform: scale(1); }
+}
+@keyframes mizanChipPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@keyframes mizanPulseHalo {
+  0%, 100% { opacity: 0.95; box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.45); }
+  55% { opacity: 1; box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+}
+@keyframes mizanBalanceUp {
+  0% { color: #6EE7B7; }
+  100% { color: inherit; }
+}
+@keyframes mizanBalanceDown {
+  0% { color: #FDA4AF; }
+  100% { color: inherit; }
+}
+
+.view-entering {
+  animation: mizanViewEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mobile-nav-btn.active svg {
+  animation: mizanNavPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Calm live dot beside SAFE TO SPEND TODAY */
+#hero-primary-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#hero-primary-label::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #34D399;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: mizanPulseHalo 2.8s ease-out infinite;
+}
+
+/* Balance update subtle tint */
+.mizan-flash-up { animation: mizanBalanceUp 0.55s ease-out; }
+.mizan-flash-down { animation: mizanBalanceDown 0.55s ease-out; }
+
+/* Keypad amount tactile tick & category chip spring */
+.kp-amount-val.kp-tick {
+  animation: mizanKpTick 0.13s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kp-cat-chip.active .kp-cat-icon {
+  animation: mizanChipPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Satin wallet cards subtle stagger + diagonal metallic sheen */
+.wallet-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
+}
+.wallet-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.09) 48%, transparent 66%);
+  transform: translateX(-115%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.wallet-card:hover::before,
+.wallet-card:active::before {
+  transform: translateX(115%);
+}
+.wallet-card:active {
+  transform: scale(0.985) !important;
+}
+#wallet-cards-grid .wallet-card {
+  animation: mizanCardRise 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#wallet-cards-grid .wallet-card:nth-child(2) { animation-delay: 28ms; }
+#wallet-cards-grid .wallet-card:nth-child(3) { animation-delay: 56ms; }
+#wallet-cards-grid .wallet-card:nth-child(4) { animation-delay: 84ms; }
+#wallet-cards-grid .wallet-card:nth-child(5) { animation-delay: 112ms; }
+
+/* Smooth progress & paycheck flow bar glides */
+.flow-bar > *,
+.progress-fill,
+#paycheck-flow-bar > * {
+  transition: width 0.48s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-entering,
+  .mobile-nav-btn.active svg,
+  #hero-primary-label::before,
+  .mizan-flash-up,
+  .mizan-flash-down,
+  .kp-amount-val.kp-tick,
+  .kp-cat-chip.active .kp-cat-icon,
+  #wallet-cards-grid .wallet-card {
+    animation: none !important;
+  }
+  .wallet-card::before,
+  .flow-bar > *,
+  .progress-fill,
+  #paycheck-flow-bar > * {
+    transition: none !important;
+  }
+}
+
+/* ============================================================================
+   MIZAN WEALTH v5.3.0 — BRAND LOGO, TOGGLE BUTTON & ANIMATED QUICK-START GUIDE
+   ============================================================================ */
+.brand-icon {
+  padding: 0 !important;
+  overflow: hidden;
+  background: transparent !important;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+}
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+}
+
+.loans-nw-toggle-btn {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+.loans-nw-toggle-btn:active {
+  transform: scale(0.99);
+}
+
+/* Animated Quick-Start Guide Stage */
+.ob-stage {
+  position: relative;
+  border-radius: 18px;
+  background: radial-gradient(circle at 30% 20%, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.72) 70%);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  padding: 10px 8px 6px;
+  overflow: hidden;
+}
+[data-theme="light"] .ob-stage {
+  background: radial-gradient(circle at 30% 20%, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.88) 72%);
+}
+.ob-glow {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  filter: blur(36px);
+  top: -30px;
+  right: -20px;
+  pointer-events: none;
+}
+.ob-scene {
+  width: 100%;
+  height: auto;
+  max-height: 185px;
+  display: block;
+}
+.ob-slide {
+  animation: obSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ob-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+@keyframes obSlideIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes obCharBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes obFloatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes obFloatRev {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(5px); }
+}
+@keyframes obWave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(8deg); }
+}
+@keyframes obBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.12); }
+}
+@keyframes obArrowDraw {
+  0% { stroke-dashoffset: 140; opacity: 0.3; }
+  45%, 85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes obArrowBounce {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(3px, -2px); }
+}
+@keyframes obBarRise {
+  from { transform: scaleY(0.2); opacity: 0.4; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@keyframes obSparkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.ob-char-bob { animation: obCharBob 3.2s ease-in-out infinite; transform-origin: 80px 140px; }
+.ob-float-slow { animation: obFloatSlow 3.6s ease-in-out infinite; }
+.ob-float-rev { animation: obFloatRev 3.8s ease-in-out infinite; }
+.ob-wave { animation: obWave 1.9s ease-in-out infinite; transform-origin: 106px 124px; }
+.ob-blink { animation: obBlink 4.2s ease-in-out infinite; transform-origin: 78px 97px; }
+.ob-arrow-draw { animation: obArrowDraw 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.ob-arrow-bounce { animation: obArrowBounce 1.4s ease-in-out infinite; }
+.ob-bar-rise { animation: obBarRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom; }
+.ob-sparkle { animation: obSparkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-char-bob, .ob-float-slow, .ob-float-rev, .ob-wave, .ob-blink,
+  .ob-arrow-draw, .ob-arrow-bounce, .ob-bar-rise, .ob-sparkle, .ob-slide {
+    animation: none !important;
+  }
+}
