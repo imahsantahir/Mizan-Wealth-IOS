@@ -29,11 +29,23 @@ jobs:
           if [ ! -d "ios" ]; then npx cap add ios; fi
           npx cap sync ios
 
-      - name: Apply App Icon & Splash Assets
-        run: node scripts/native-assets.mjs ios
+      - name: Apply App Icon & Splash Assets (if script exists)
+        run: |
+          if [ -f "scripts/native-assets.mjs" ]; then
+            node scripts/native-assets.mjs ios
+          else
+            echo "Skipping optional scripts/native-assets.mjs (not in repo)"
+          fi
 
-      - name: Configure Face ID, file access and camera in Info.plist
-        run: python3 scripts/ios-config.py
+      - name: Configure Face ID in Info.plist
+        run: |
+          if [ -f "scripts/ios-config.py" ]; then
+            python3 scripts/ios-config.py
+          else
+            PLIST="ios/App/App/Info.plist"
+            /usr/libexec/PlistBuddy -c "Delete :NSFaceIDUsageDescription" "$PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string Unlock Mizan Wealth securely with Face ID." "$PLIST"
+          fi
 
       - name: Build Unsigned Archive & Package IPA
         run: |
