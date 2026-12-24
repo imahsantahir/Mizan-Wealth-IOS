@@ -8,17 +8,17 @@
   "ios": {
     "scrollEnabled": false,
     "contentInset": "never",
-    "backgroundColor": "#08090C"
+    "backgroundColor": "#090D19"
   },
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false,
-      "backgroundColor": "#08090C",
+      "backgroundColor": "#090D19",
       "showSpinner": false
     },
-    "StatusBar": {
-      "style": "DARK",
-      "backgroundColor": "#08090C"
+    "SystemBars": {
+      "insetsHandling": "native"
     }
-  }
+  },
+  "loggingBehavior": "none"
 }

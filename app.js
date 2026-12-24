@@ -2,7 +2,7 @@
    MIZAN WEALTH v5.0 — INTERACTIVE APPLICATION ENGINE
    Progressive Disclosure Sheets • Interactive Charts • Full Customizability
    ============================================================================ */
-(function () {
+(async function () {
   'use strict';
 
   const C = window.MizanCore;
@@ -12,6 +12,72 @@
   };
   const STORAGE_KEY = 'mizan_wealth_v5';
 
+  // A protected record replaces the plain value in one storage write.
+  let unlocked=null, ledgerKey=null, salt, revision=0, pendingWrite=false;
+  const lock=document.getElementById('ledger-lock');
+  const protect=document.getElementById('secure-ledger');
+  const readLedger=()=>localStorage.getItem(STORAGE_KEY);
+  const envelope=()=>{try{return JSON.parse(readLedger())?.ledgerVersion}catch{return null}};
+  function protectDialog(existing,ar){
+    const copy=(en,arabic)=>ar?arabic:en;
+    lock.dir=ar?'rtl':'ltr';
+    const form=lock.querySelector('form'), key=form.querySelector('#lock-key'), again=form.querySelector('#lock-again');
+    const error=form.querySelector('p'), submit=form.querySelector('[type=submit]'), cancel=form.querySelector('[type=button]');
+    form.reset();error.textContent='';
+    lock.querySelector('label').textContent=existing?copy('Enter your passphrase','أدخل عبارة المرور'):copy('Protect local records only. Receipt images and exports are separate. Save a backup first. A lost passphrase cannot be reset. Use 12 or more characters.','لحماية السجلات المحلية فقط. الصور والملفات المصدرة منفصلة. احفظ نسخة احتياطية أولاً. لا يمكن استعادة عبارة المرور. استخدم ١٢ حرفاً على الأقل.');
+    again.hidden=cancel.hidden=!!existing;
+    again.placeholder=copy('Repeat passphrase','كرر عبارة المرور');
+    submit.textContent=existing?copy('Unlock','فتح'):copy('Protect records','حماية السجلات');
+    cancel.textContent=copy('Cancel','إلغاء');
+    lock.oncancel=e=>{if(existing||submit.disabled)e.preventDefault()};
+    cancel.onclick=()=>{form.reset();lock.close()};
+    lock.showModal();
+    return new Promise(resolve=>{
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(!existing&&(key.value.trim().length<12||key.value!==again.value)){
+          error.textContent=copy('Enter the same 12+ characters twice.','أدخل عبارة متطابقة من ١٢ حرفاً على الأقل مرتين.');return;
+        }
+        cancel.disabled=submit.disabled=true;
+        try{
+          salt=existing?existing.salt:Array.from(crypto.getRandomValues(new Uint8Array(16)));
+          const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(key.value),'PBKDF2',false,['deriveKey']);
+          const derived=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new Uint8Array(salt),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+          if(existing){
+            const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(existing.iv)},derived,Uint8Array.from(atob(existing.data),c=>c.charCodeAt(0)));
+            unlocked=JSON.parse(new TextDecoder().decode(bytes));
+          }else{
+            const before=readLedger();
+            const sealed=await seal(derived,ledgerJSON(),ar);
+            if(before!==readLedger())throw Error('retry');
+            localStorage.setItem(STORAGE_KEY,sealed);
+          }
+          ledgerKey=derived;form.reset();lock.close();resolve();
+        }catch{
+          error.textContent=copy('Could not open or protect these records. Check your passphrase and storage.','تعذر فتح السجلات أو حمايتها. تحقق من عبارة المرور ومساحة التخزين.');
+        }finally{cancel.disabled=submit.disabled=false}
+      };
+    });
+  }
+  async function seal(key,json,ar){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json)));
+    let binary='';
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return JSON.stringify({ledgerVersion:1,ar,salt,iv:Array.from(iv),data:btoa(binary)});
+  }
+  function ledgerJSON(){return JSON.stringify({...state,lastDeleted:null,pendingReceiptDataUrl:null})}
+  if(envelope()){
+    N.hideSplash?.();
+    const existing=JSON.parse(readLedger());
+    await protectDialog(existing,existing.ar);
+  }
+  window.addEventListener('beforeunload',e=>{if(pendingWrite){e.preventDefault();e.returnValue=''}});
+  protect.onclick=async()=>{
+    if(ledgerKey){if(!pendingWrite)location.reload();return}
+    await protectDialog(null,state.lang==='ar');
+    renderAll();
+  };
   function buildSampleShortcuts(code) {
     return [
       { id: 'sc1', label: 'Coffee', cat: 'Dine Out', icon: '☕', amountQar: 18, account: 'salary' },
@@ -42,7 +108,7 @@
       version: 5,
       brandName: 'Mizan Wealth',
       theme: 'dark',
-      accent: 'emerald',
+      accent: 'aurora',
       density: 'comfortable',
       currency: code,
       remitCurrency: remitCode,
@@ -69,7 +135,7 @@
       weekendRule: 'Fri/Sat → Thu',
       madhhab: 'hanafi',
       nisabBasis: 'silver',
-      hawlStartDate: prev2Cycle.startISO,
+      hawlStartDate: emptyMode ? today : prev2Cycle.startISO,
       showZakatBreakdown: false,
       holdingsFilter: 'ALL',
       holdingsSort: 'value_desc',
@@ -85,28 +151,29 @@
       gdriveSyncedAt: '',
       widgets: defaultWidgets(),
       merchantRules: {},
+      smsDrafts: [],
       modules: {
         homeWallet: true, bills: true, goals: true, loans: true,
         investments: true, gold: true, zakat: true, household: true
       },
       categories: [
-        { id: 'c1', name: 'Dine Out', icon: '🍽️', color: '#10B981', budgetMinor: C.scaleMinorFromQar(1200, code) },
-        { id: 'c2', name: 'Grocery', icon: '🛒', color: '#38BDF8', budgetMinor: C.scaleMinorFromQar(2200, code) },
-        { id: 'c3', name: 'Transport', icon: '⛽', color: '#F59E0B', budgetMinor: C.scaleMinorFromQar(900, code) },
-        { id: 'c4', name: 'Rent & Housing', icon: '🏠', color: '#818CF8', budgetMinor: C.scaleMinorFromQar(4500, code) },
-        { id: 'c5', name: 'Family & Kids', icon: '👨‍👩‍👧‍👦', color: '#F472B6', budgetMinor: C.scaleMinorFromQar(1800, code) },
-        { id: 'c6', name: 'Subscriptions', icon: '📺', color: '#A78BFA', budgetMinor: C.scaleMinorFromQar(450, code) },
-        { id: 'c10', name: 'Utilities', icon: '⚡', color: '#FBBF24', budgetMinor: C.scaleMinorFromQar(450, code) },
-        { id: 'c11', name: 'Telecom', icon: '📱', color: '#60A5FA', budgetMinor: C.scaleMinorFromQar(300, code) },
-        { id: 'c12', name: 'School & Tuition', icon: '🎓', color: '#C084FC', budgetMinor: C.scaleMinorFromQar(2000, code) },
-        { id: 'c13', name: 'Domestic Help', icon: '🏡', color: '#FB7185', budgetMinor: C.scaleMinorFromQar(1800, code) },
-        { id: 'c14', name: 'Remittances', icon: '🌍', color: '#2DD4BF', budgetMinor: C.scaleMinorFromQar(2500, code) },
-        { id: 'c15', name: 'Zakat & Charity', icon: '🕌', color: '#34D399', budgetMinor: C.scaleMinorFromQar(500, code) },
+        { id: 'c1', name: 'Dine Out', icon: '🍽️', color: '#10B981', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(1200, code) },
+        { id: 'c2', name: 'Grocery', icon: '🛒', color: '#38BDF8', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(2200, code) },
+        { id: 'c3', name: 'Transport', icon: '⛽', color: '#F59E0B', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(900, code) },
+        { id: 'c4', name: 'Rent & Housing', icon: '🏠', color: '#818CF8', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(4500, code) },
+        { id: 'c5', name: 'Family & Kids', icon: '👨‍👩‍👧‍👦', color: '#F472B6', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(1800, code) },
+        { id: 'c6', name: 'Subscriptions', icon: '📺', color: '#A78BFA', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(450, code) },
+        { id: 'c10', name: 'Utilities', icon: '⚡', color: '#FBBF24', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(450, code) },
+        { id: 'c11', name: 'Telecom', icon: '📱', color: '#60A5FA', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(300, code) },
+        { id: 'c12', name: 'School & Tuition', icon: '🎓', color: '#C084FC', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(2000, code) },
+        { id: 'c13', name: 'Domestic Help', icon: '🏡', color: '#FB7185', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(1800, code) },
+        { id: 'c14', name: 'Remittances', icon: '🌍', color: '#2DD4BF', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(2500, code) },
+        { id: 'c15', name: 'Zakat & Charity', icon: '🕌', color: '#34D399', budgetMinor: emptyMode ? 0 : C.scaleMinorFromQar(500, code) },
         { id: 'c7', name: 'Income', icon: '💰', color: '#34D399', budgetMinor: 0, isSystem: true },
         { id: 'c8', name: 'Savings', icon: '🏦', color: '#10B981', budgetMinor: 0, isSystem: true },
         { id: 'c9', name: 'Investments', icon: '📈', color: '#38BDF8', budgetMinor: 0, isSystem: true }
       ],
-      shortcuts: buildSampleShortcuts(code),
+      shortcuts: emptyMode ? [] : buildSampleShortcuts(code),
       accounts: {
         salary: { id: 'salary', name: 'Salary Account', type: 'debit', balanceMinor: emptyMode ? 0 : C.scaleMinorFromQar(4120, code), accountNumber: '', style: 'wallet-salary', isDefault: true },
         savings: { id: 'savings', name: 'Cash Savings', type: 'savings', balanceMinor: emptyMode ? 0 : C.scaleMinorFromQar(38400, code), accountNumber: '', style: 'wallet-savings', isDefault: true },
@@ -441,8 +508,10 @@
     const out = {
       ...defaults,
       ...parsed,
+      lang:parsed.lang==='ar'?'ar':'en',
       modules: { ...defaults.modules, ...(parsed.modules || {}) },
       widgets: widgetsList,
+      smsDrafts: Array.isArray(parsed.smsDrafts) ? parsed.smsDrafts.filter(d => d && d.id && Number.isFinite(d.amountFloat) && d.amountFloat > 0) : [],
       merchantRules: parsed.merchantRules && typeof parsed.merchantRules === 'object' ? parsed.merchantRules : {},
       accounts: parsed.accounts && Object.keys(parsed.accounts).length ? parsed.accounts : defaults.accounts,
       categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
@@ -487,10 +556,10 @@
   function loadPersistedState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return buildInitialState('QAR', 'PKR', false);
-      return normalizeStateObject(JSON.parse(raw));
+      if (!raw) return buildInitialState('QAR', 'PKR', true);
+      return normalizeStateObject(unlocked||JSON.parse(raw));
     } catch (_) {
-      return buildInitialState('QAR', 'PKR', false);
+      return buildInitialState('QAR', 'PKR', true);
     }
   }
 
@@ -501,12 +570,13 @@
       return false;
     }
   })();
-  let state = loadPersistedState();
+  let state = loadPersistedState(); unlocked=null;
   let toastTimer = null;
   let activeEditSave = null;
   let wealthSliceHitboxes = [];
   let pulseMiddleTab = null;
   let showAllActivity = false;
+  let customRangeOpen = false;
   let txPageLimit = 50;
   let activeCatFilter = '';
   let nativeAutoSaveTimer = null;
@@ -517,9 +587,12 @@
       try {
         const passEl = document.getElementById('backup-passphrase');
         const pass = passEl ? passEl.value : '';
+        // The shared Documents folder must never receive an automatic plaintext backup.
+        if (!pass.trim()) return;
         const obj = await C.createBackupFileObject(state, pass);
+        if (!obj.encrypted) return;
         const rawPlat = (N.getPlatform && N.getPlatform()) || '';
-        const fn = `mizan-auto-backup${obj.encrypted ? '.mizan' : '.json'}`;
+        const fn = 'mizan-auto-backup.mizan';
         if (rawPlat === 'ios' && window.MizanNativeCloud.backupToICloud) {
           await window.MizanNativeCloud.backupToICloud(JSON.stringify(obj), fn);
         } else if (rawPlat === 'android' && window.MizanNativeCloud.backupToGoogleDrive) {
@@ -530,6 +603,31 @@
   }
 
   function persistState() {
+    if(Array.isArray(state.dismissedRecurring)&&state.dismissedRecurring.length){
+      const ids=new Set(state.transactions.map(t=>t.id));
+      state.dismissedRecurring=state.dismissedRecurring.filter(id=>ids.has(id));
+    }
+    if(ledgerKey){
+      const current=++revision;
+      pendingWrite=true;
+      seal(ledgerKey,ledgerJSON(),state.lang==='ar').then(value=>{
+        if(current!==revision)return;
+        try {
+          localStorage.setItem(STORAGE_KEY,value);pendingWrite=false;
+        } catch (_) {
+          state.transactions.forEach((t) => {
+            if (t.receiptUrl) { C.ReceiptDB.put(t.id, t.receiptUrl); t.hasReceipt = true; t.receiptUrl = null; }
+          });
+          return seal(ledgerKey,ledgerJSON(),state.lang==='ar').then(v2=>{
+            if(current!==revision)return;
+            localStorage.setItem(STORAGE_KEY,v2);pendingWrite=false;
+          });
+        }
+      }).catch(()=>{if(current===revision)alert(state.lang==='ar'?'لم يتم الحفظ. صدّر نسخة احتياطية.':'Save failed. Export a backup before closing.')});
+      scheduleNativeAutoBackup();return;
+    }
+    if(envelope()){location.reload();return}
+
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastDeleted: null, pendingReceiptDataUrl: null }));
     } catch (_) {
@@ -550,7 +648,7 @@
   }
 
   function escapeHtml(str) {
-    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   // --- Shared Helpers ---
@@ -575,13 +673,64 @@
       return true;
     });
   }
-  function accOptionsHtml(selected = 'salary', includeExternal = false, excludeCc = false, includeZeroBrokerage = true, showBalances = true) {
+  function canSpendFromAccount(accId, amountMinor = 1) {
+    if (!accId || accId === 'external') return { ok: true };
+    const acc = state.accounts && state.accounts[accId];
+    if (!acc) return { ok: false, reason: 'Select a valid account.' };
+    if (acc.type === 'credit_card') return { ok: true, isCard: true, acc };
+    const bal = Math.max(0, Number(acc.balanceMinor) || 0);
+    const c = state.currency || 'QAR';
+    if (bal <= 0) {
+      return { ok: false, empty: true, acc, bal, reason: `${acc.name} has ${C.formatMoney(0, c)} balance. Add funds before using this account.` };
+    }
+    if (amountMinor > 0 && amountMinor > bal) {
+      return { ok: false, insufficient: true, acc, bal, shortMinor: amountMinor - bal, reason: `Insufficient balance in ${acc.name} (${C.formatMoney(bal, c)} available).` };
+    }
+    return { ok: true, acc, bal, remainingMinor: Math.max(0, bal - Math.max(0, amountMinor || 0)) };
+  }
+
+  function formatRemainingBalanceHtml(accId, amountMinor = 0) {
+    if (!accId || accId === 'external' || !state.accounts || !state.accounts[accId]) return '';
+    const acc = state.accounts[accId];
+    const c = state.currency || 'QAR';
+    const money = (n) => C.formatMoney(n, c);
+    const amt = Math.max(0, Math.round(Number(amountMinor) || 0));
+    if (acc.type === 'credit_card') {
+      const curDebt = Number(acc.balanceMinor) || 0;
+      const afterDebt = curDebt + amt;
+      const lim = Number(acc.limitMinor) || 0;
+      const overLim = lim > 0 && afterDebt > lim;
+      return `<span class="tag-chip ${overLim ? 'tag-rose' : 'tag-purple'}" style="font-size:11px;">${escapeHtml(acc.name)}: ${money(curDebt)}${amt > 0 ? ` → ${money(afterDebt)} owed` : ''}${overLim ? ' (Over limit)' : ''}</span>`;
+    }
+    const bal = Math.max(0, Number(acc.balanceMinor) || 0);
+    if (bal <= 0) {
+      return `<span class="tag-chip tag-rose" style="font-size:11px;">⚠️ ${escapeHtml(acc.name)} has ${money(0)} — cannot spend</span>`;
+    }
+    if (amt > bal) {
+      return `<span class="tag-chip tag-rose" style="font-size:11px;">⚠️ ${escapeHtml(acc.name)}: ${money(bal)} (short by ${money(amt - bal)})</span>`;
+    }
+    if (amt > 0) {
+      return `<span class="tag-chip tag-emerald" style="font-size:11px;">${escapeHtml(acc.name)}: ${money(bal)} → Remaining: <strong>${money(bal - amt)}</strong></span>`;
+    }
+    return `<span class="tag-chip" style="font-size:11px;background:rgba(148,163,184,0.16);">${escapeHtml(acc.name)} balance: <strong>${money(bal)}</strong></span>`;
+  }
+
+  function accOptionsHtml(selected = 'salary', includeExternal = false, excludeCc = false, includeZeroBrokerage = true, showBalances = true, blockZeroDebit = false) {
     const list = getActiveAccounts(includeZeroBrokerage).filter((a) => !(excludeCc && a.type === 'credit_card'));
+    let effSelected = selected;
+    if (blockZeroDebit) {
+      const selObj = list.find((a) => a.id === selected);
+      if (!selObj || (selObj.type !== 'credit_card' && (Number(selObj.balanceMinor) || 0) <= 0)) {
+        const firstFunded = list.find((a) => a.type === 'credit_card' || (Number(a.balanceMinor) || 0) > 0);
+        if (firstFunded) effSelected = firstFunded.id;
+      }
+    }
     let html = list.map((a) => {
-      const balStr = showBalances ? ` (${C.formatMoney(a.balanceMinor, state.currency)})` : '';
-      return `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${escapeHtml(a.name)}${balStr}</option>`;
+      const isZeroDebit = blockZeroDebit && a.type !== 'credit_card' && (Number(a.balanceMinor) || 0) <= 0;
+      const balStr = showBalances ? ` (${C.formatMoney(a.balanceMinor, state.currency)}${isZeroDebit ? ' — Empty' : ''})` : (isZeroDebit ? ' (Empty)' : '');
+      return `<option value="${a.id}" ${a.id === effSelected ? 'selected' : ''} ${isZeroDebit ? 'disabled' : ''}>${escapeHtml(a.name)}${balStr}</option>`;
     }).join('');
-    if (includeExternal) html += `<option value="external" ${selected === 'external' ? 'selected' : ''}>Opening Balance / External (No account change)</option>`;
+    if (includeExternal) html += `<option value="external" ${effSelected === 'external' ? 'selected' : ''}>Opening Balance / External (No account change)</option>`;
     return html;
   }
   function accountLabel(accId) { return accId === 'external' ? 'External' : ((state.accounts[accId] && state.accounts[accId].name) || accId); }
@@ -627,9 +776,8 @@
   function isSalaryFundingOutflowAsSpend(tx) {
     if (!tx || !tx.fromAccount || !isSalaryDebitAccount(tx.fromAccount)) return false;
     const dest = tx.toAccount || tx.account;
-    if (isCreditCardAccount(dest)) return true;
+    // Transfer to a card settles a liability, not a second purchase.
     if (isRemitAccountId(dest)) return true;
-    if (isBrokerageAccountId(dest)) return true;
     return false;
   }
   function isSalaryCycleSpend(tx) {
@@ -646,7 +794,9 @@
     return true;
   }
   function isSalaryCycleInvestment(tx) {
-    if (!tx || tx.type !== 'investment') return false;
+    if (!tx) return false;
+    if (tx.fromAccount && isSalaryDebitAccount(tx.fromAccount) && isBrokerageAccountId(tx.toAccount)) return true;
+    if (tx.type !== 'investment') return false;
     if (isSalaryFundingOutflowAsSpend(tx)) return false;
     const src = tx.fromAccount || tx.account;
     return isSalaryBudgetAccount(src);
@@ -735,18 +885,14 @@
       if (tx.fromAccount && tx.fromAccount !== 'external') adjustAccountBalance(tx.fromAccount, -sign * tx.amountMinor);
       const toAcc = tx.toAccount && tx.toAccount !== 'external' ? state.accounts[tx.toAccount] : null;
       if (toAcc) {
-        if (toAcc.type === 'credit_card') toAcc.balanceMinor = Math.max(0, toAcc.balanceMinor - sign * tx.amountMinor);
-        else toAcc.balanceMinor += sign * tx.amountMinor;
+        if (toAcc.type === 'credit_card') toAcc.balanceMinor -= sign * tx.amountMinor;
+        else toAcc.balanceMinor += sign * (tx.amountMinor-(tx.feeMinor||0));
       }
       return;
     }
     const acc = state.accounts[tx.account];
     if (!acc) return;
-    if (tx.type === 'income' || tx.type === 'opening' || tx.type === 'saving') acc.balanceMinor += sign * tx.amountMinor;
-    else if (tx.type === 'expense' || tx.type === 'investment') {
-      if (acc.type === 'credit_card') acc.balanceMinor += sign * tx.amountMinor;
-      else acc.balanceMinor -= sign * tx.amountMinor;
-    }
+    acc.balanceMinor += sign * C.transactionBalanceDelta(tx.type, acc.type, tx.amountMinor);
   }
   function recalcAccountFromLogs(accId) {
     const acc = state.accounts[accId];
@@ -764,17 +910,13 @@
       if (tx.fromAccount || tx.toAccount) {
         if (tx.fromAccount === accId) bal -= tx.amountMinor;
         if (tx.toAccount === accId) {
-          if (acc.type === 'credit_card') bal = Math.max(0, bal - tx.amountMinor);
-          else bal += tx.amountMinor;
+          if (acc.type === 'credit_card') bal -= tx.amountMinor;
+          else bal += tx.amountMinor-(tx.feeMinor||0);
         }
         return;
       }
       if (tx.account !== accId) return;
-      if (tx.type === 'income' || tx.type === 'opening' || tx.type === 'saving') bal += tx.amountMinor;
-      else if (tx.type === 'expense' || tx.type === 'investment') {
-        if (acc.type === 'credit_card') bal += tx.amountMinor;
-        else bal -= tx.amountMinor;
-      }
+      bal += C.transactionBalanceDelta(tx.type, acc.type, tx.amountMinor);
     });
     return bal;
   }
@@ -784,16 +926,16 @@
     if (toastTimer) clearTimeout(toastTimer);
     root.innerHTML = `<div class="toast-pill">
       <span>${escapeHtml(message)}</span>
-      ${showUndo ? '<button id="toast-undo-btn" type="button" class="btn-primary" style="min-height:26px; padding:3px 10px; font-size:11px;">Undo</button>' : ''}
+      ${showUndo ? '<button id="toast-undo-btn" type="button" class="btn-primary" style="min-height:44px; min-width:64px; padding:8px 16px; font-size:13px;">' + (state.lang === 'ar' ? 'تراجع' : 'Undo') + '</button>' : ''}
     </div>`;
     if (showUndo) {
       const btn = document.getElementById('toast-undo-btn');
       if (btn) btn.addEventListener('click', undoLastDelete);
     }
-    toastTimer = setTimeout(() => { root.innerHTML = ''; }, 4200);
+    toastTimer = setTimeout(() => { root.innerHTML = ''; }, showUndo ? 6000 : 4200);
   }
 
-  function logTransaction({ label, amountMinor, category, account, type = 'expense', dateISO = C.todayISO(), splitNote = '', receiptUrl = null, skipAccountAdjust = false, fromAccount = null, toAccount = null }) {
+  function logTransaction({ label, amountMinor, category, account, type = 'expense', dateISO = C.todayISO(), splitNote = '', receiptUrl = null, remittance=null, skipAccountAdjust = false, fromAccount = null, toAccount = null, sfId = null, sfAction = null, goalId = null, goalAction = null }) {
     const txId = 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
     const hasReceipt = Boolean(receiptUrl);
     const tx = {
@@ -806,13 +948,64 @@
         if (!ok) { tx.receiptUrl = receiptUrl; persistState(); }
       });
     }
+    if(remittance){tx.remittance=remittance;tx.feeMinor=remittance.feeMinor}
     if (fromAccount && toAccount) { tx.fromAccount = fromAccount; tx.toAccount = toAccount; }
+    if (sfId) { tx.sfId = sfId; tx.sfAction = sfAction || (type === 'expense' ? 'spend' : 'topup'); }
+    if (goalId) { tx.goalId = goalId; tx.goalAction = goalAction || 'contribute'; }
     state.transactions.unshift(tx);
     if (!skipAccountAdjust) applyTxToAccount(tx, 1);
     renderAll();
     N.haptic('success');
     showToast(`Logged ${label} (${C.formatMoney(tx.amountMinor, state.currency)})`, false);
     return txId;
+  }
+
+  function applyLinkedFundGoalDelta(tx, direction = -1) {
+    // direction = -1 when deleting a transaction, +1 when undoing delete
+    if (!tx) return;
+    const amt = Math.max(0, Math.round(Number(tx.amountMinor) || 0));
+    if (amt <= 0) return;
+    const lbl = String(tx.label || '').trim();
+    const lblLow = lbl.toLowerCase();
+
+    // 1. Sinking Funds sync (direct sfId or label fallback)
+    const sfs = ensureSinkingFunds();
+    let sf = tx.sfId ? sfs.find((x) => x.id === tx.sfId) : null;
+    let sfAct = tx.sfAction || null;
+    if (!sf) {
+      if (lblLow.startsWith('sinking fund:')) {
+        const nm = lbl.slice('sinking fund:'.length).trim().toLowerCase();
+        sf = sfs.find((x) => String(x.name || '').trim().toLowerCase() === nm);
+        sfAct = 'topup';
+      } else if (tx.category === 'Sinking Fund') {
+        sf = sfs.find((x) => {
+          const n = String(x.name || '').trim().toLowerCase();
+          return lblLow === n || lblLow.startsWith(n + ':');
+        });
+        sfAct = tx.type === 'expense' ? 'spend' : 'topup';
+      }
+    }
+    if (sf) {
+      if (sfAct === 'spend') {
+        // Deleting a spend adds back to savedMinor; undoing deducts again
+        sf.savedMinor = Math.max(0, (sf.savedMinor || 0) - direction * amt);
+      } else {
+        // Deleting a top-up subtracts from savedMinor; undoing adds back
+        sf.savedMinor = Math.max(0, (sf.savedMinor || 0) + direction * amt);
+      }
+      return;
+    }
+
+    // 2. Savings Goals sync (direct goalId or label fallback)
+    const goals = Array.isArray(state.goals) ? state.goals : [];
+    let goal = tx.goalId ? goals.find((x) => x.id === tx.goalId) : null;
+    if (!goal && lblLow.startsWith('goal:')) {
+      const nm = lbl.slice('goal:'.length).trim().toLowerCase();
+      goal = goals.find((x) => String(x.name || '').trim().toLowerCase() === nm);
+    }
+    if (goal) {
+      goal.currentMinor = Math.max(0, (goal.currentMinor || 0) + direction * amt);
+    }
   }
 
   function findBillTxIndex(bill) {
@@ -840,6 +1033,7 @@
     const [removed] = state.transactions.splice(idx, 1);
     state.lastDeleted = { tx: removed, idx };
     applyTxToAccount(removed, -1);
+    applyLinkedFundGoalDelta(removed, -1);
     if (removed.type === 'expense' && Array.isArray(state.bills)) {
       const rLow = String(removed.label || '').trim().toLowerCase();
       state.bills.forEach((b) => {
@@ -851,6 +1045,8 @@
       });
     }
     renderAll();
+    renderSinkingFunds();
+    updateSettingsMenuMeta();
     showToast(`Removed "${removed.label}"`, true);
   }
 
@@ -859,8 +1055,11 @@
     const { tx, idx } = state.lastDeleted;
     state.transactions.splice(idx, 0, tx);
     applyTxToAccount(tx, 1);
+    applyLinkedFundGoalDelta(tx, 1);
     state.lastDeleted = null;
     renderAll();
+    renderSinkingFunds();
+    updateSettingsMenuMeta();
     showToast('Restored entry', false);
   }
 
@@ -868,10 +1067,18 @@
     const oldCode = state.currency;
     if (oldCode === newCode || !C.CURRENCIES[newCode]) return;
     const conv = (m) => C.convertBaseMinor(m, oldCode, newCode);
+if(state.strategy?.currency===oldCode){
+      for(const k of ['income','reserve','expenses'])if(Number.isFinite(state.strategy[k]))state.strategy[k]=conv(state.strategy[k]);
+      state.strategy.currency=newCode;
+    }
     state.salaryAmountMinor = conv(state.salaryAmountMinor);
     state.categories.forEach((cat) => { cat.budgetMinor = conv(cat.budgetMinor); });
     state.shortcuts.forEach((sc) => { sc.amountMinor = conv(sc.amountMinor); });
     Object.values(state.accounts).forEach((acc) => {
+      if(acc.type==='credit_card' && C.cardProgress(acc,state.transactions)){
+        acc.statement.total=conv(acc.statement.total);
+        acc.statement.minimum=conv(acc.statement.minimum);
+      }
       acc.balanceMinor = conv(acc.balanceMinor);
       if (typeof acc.limitMinor === 'number') acc.limitMinor = conv(acc.limitMinor);
     });
@@ -883,7 +1090,7 @@
     state.loans.forEach((l) => { l.amountMinor = conv(l.amountMinor); l.repaidMinor = conv(l.repaidMinor); });
     state.goldLots.forEach((g) => { if (typeof g.investedMinor === 'number') g.investedMinor = conv(g.investedMinor); });
     state.zakatPayments.forEach((z) => { z.amountMinor = conv(z.amountMinor); });
-    state.transactions.forEach((t) => { t.amountMinor = conv(t.amountMinor); });
+    state.transactions.forEach((t) => { t.amountMinor = conv(t.amountMinor); if(t.remittance)t.feeMinor=conv(t.feeMinor); });
 
     const oldMeta = C.CURRENCIES[oldCode], newMeta = C.CURRENCIES[newCode];
     const ratio = newMeta.usdRate / oldMeta.usdRate;
@@ -992,22 +1199,25 @@
     openQuickAdd('income');
   }
 
-  function openTransferSheet(defaultFrom = 'salary', defaultTo = 'savings', initialCurrMode = 'base') {
+  function openTransferSheet(defaultFrom = 'salary', defaultTo = 'savings', initialCurrMode = 'base', smsSource=null) {
     const c = state.currency;
     const getToRemitInfo = (id) => getRemitWalletInfo(state.accounts[id]);
     const initRemit = getToRemitInfo(defaultTo);
     let currMode = initialCurrMode;
 
-    openEditModal('Transfer, Remit or Pay Card', `
+    const fixedCard=state.accounts[defaultTo]?.type==='credit_card'?state.accounts[defaultTo]:null;
+    openEditModal(fixedCard?'Record a card payment':'Record a transfer', `
+      <small>Record a payment you already made. Mizan won’t move money.</small>
+      <small id="payment-guide" class="sensitive"></small>
       <div class="grid-2">
         <div>
           <label class="field-label">From Account</label>
-          <select id="tr-from-sel" name="fromAcc">${accOptionsHtml(defaultFrom, false, true, true)}</select>
+          <select id="tr-from-sel" name="fromAcc">${accOptionsHtml(defaultFrom, false, true, true, true, true)}</select>
           <div id="tr-from-bal" class="text-xxs text-muted tabular" style="margin-top:4px;"></div>
         </div>
         <div>
           <label class="field-label">To Account</label>
-          <select id="tr-to-sel" name="toAcc">${accOptionsHtml(defaultTo, false, false, true)}</select>
+          <select id="tr-to-sel" name="toAcc">${fixedCard?`<option value="${escapeHtml(fixedCard.id)}" selected>${escapeHtml(fixedCard.name)}</option>`:accOptionsHtml(defaultTo, false, false, true)}</select>
           <div id="tr-to-bal" class="text-xxs text-muted tabular" style="margin-top:4px;"></div>
         </div>
       </div>
@@ -1021,28 +1231,45 @@
         </div>
         <input id="tr-amt-in" name="amount" type="number" step="any" min="0.001" placeholder="500" class="tabular fw-bold" required />
       </div>
+      <div id="remit-options" hidden>
+        <label class="field-label" id="remit-rate-label" for="remit-rate"></label>
+        <input type="number" id="remit-rate" name="rate" step="any" min="0" inputmode="decimal">
+        <label class="field-label" for="remit-fee">${cardText('Extra fee','رسوم إضافية')} (${c})</label>
+        <input type="number" id="remit-fee" name="fee" min="0" step="any" value="0" inputmode="decimal">
+        <small>${cardText('Check your receipt rate. Enter the amount before fees.','تحقق من سعر الصرف وأدخل المبلغ قبل الرسوم.')}</small>
+      </div>
       <div id="tr-bal-warn" class="hidden tag-chip tag-rose" style="width:100%; border-radius:12px; padding:9px 12px;"></div>
       <div id="tr-fx-preview" class="hidden tag-chip tag-gold" style="width:100%; border-radius:12px; padding:9px 12px;"></div>
       <div><label class="field-label">Date</label><input name="dateISO" type="date" value="${C.todayISO()}" required /></div>
     `, (fd) => {
-      const fromId = fd.get('fromAcc'), toId = fd.get('toAcc');
+      const fromId = fd.get('fromAcc'), toId = fixedCard?.id || fd.get('toAcc');
       const rawAmt = parseFloat(fd.get('amount')) || 0;
       const dateISO = fd.get('dateISO') || C.todayISO();
-      if (fromId === toId || rawAmt <= 0) { showToast('Select two different accounts and a valid amount', false); return; }
+      if (fromId === toId || rawAmt <= 0) { showToast('Select two different accounts and a valid amount', false); return false; }
       const toAccObj = state.accounts[toId];
       const toRemitInfo = getToRemitInfo(toId);
       const isHomeInput = isRemitAccount(toAccObj) && currMode === 'home';
-      const minor = isHomeInput ? C.toMinor(rawAmt / toRemitInfo.crossRate, c) : C.toMinor(rawAmt, c);
+      const quote=isRemitAccount(toAccObj)?C.remitQuote(rawAmt,c,Number(fd.get('rate')),Number(fd.get('fee')),isHomeInput):null;
+      const minor=quote?quote.total:C.toMinor(rawAmt,c);
+      if(!toAccObj || dateISO>C.todayISO() || !Number.isSafeInteger(minor) || minor<=0 ||
+         (isRemitAccount(toAccObj)?!quote:C.fromMinor(minor,c)!==rawAmt)){
+        showToast('Check the date, amount, exchange rate and fee.');return false;
+      }
+      if(smsSource && (!smsDraftList().includes(smsSource)||state.transactions.some(t=>t.fromAccount===fromId&&t.toAccount===toId&&t.dateISO===dateISO&&t.amountMinor===minor)&&!window.confirm('A matching transfer already exists. Save a separate one?')))return false;
       const fromAcc = state.accounts[fromId];
+      if(toAccObj?.type==='credit_card' && (dateISO>C.todayISO() || !Number.isSafeInteger(minor) || minor<=0 || C.fromMinor(minor,c)!==rawAmt)){
+        showToast('Enter a valid completed payment and date.');return false;
+      }
       if (!fromAcc || minor > fromAcc.balanceMinor) {
         showToast(`Blocked: Insufficient balance in ${accountLabel(fromId)}`, false);
-        return;
+        return false;
       }
+      if(smsSource)state.smsDrafts=smsDraftList().filter(d=>d.id!==smsSource.id);
       adjustAccountBalance(fromId, -minor);
       if (toAccObj && toAccObj.type === 'credit_card') {
-        toAccObj.balanceMinor = Math.max(0, toAccObj.balanceMinor - minor);
+        toAccObj.balanceMinor -= minor;
       } else {
-        adjustAccountBalance(toId, minor);
+        adjustAccountBalance(toId, quote?quote.principal:minor);
       }
       const isSaveMove = Boolean(toAccObj && toAccObj.type === 'savings');
       const isRemitMove = Boolean(toAccObj && isRemitAccount(toAccObj));
@@ -1057,10 +1284,12 @@
       logTransaction({
         label: `Transfer: ${accountLabel(fromId)} → ${accountLabel(toId)}`,
         amountMinor: minor, category: moveCat,
+        remittance:quote?{...quote,currency:toRemitInfo.code}:null,
+        splitNote:quote?`${toRemitInfo.code} ${quote.received} · 1 ${c} = ${quote.rate} ${toRemitInfo.code} · Fee ${C.formatMoney(quote.feeMinor,c)}`:'',
         account: toId, type: moveType, dateISO, skipAccountAdjust: true,
         fromAccount: fromId, toAccount: toId
       });
-    }, 'Move Funds Now');
+    }, 'Save transfer');
 
     const fromSel = document.getElementById('tr-from-sel');
     const toSel = document.getElementById('tr-to-sel');
@@ -1073,16 +1302,34 @@
     const warn = document.getElementById('tr-bal-warn');
     const submitBtn = editForm.querySelector('button[type="submit"]');
 
+    const rate=document.getElementById('remit-rate'),fee=document.getElementById('remit-fee');
+    fromSel.value=defaultFrom;toSel.value=defaultTo;
+    if(smsSource){
+      amtIn.value=smsSource.amountFloat;
+      editForm.querySelector('[name=dateISO]').value=smsSource.dateISO;
+      const empty=document.createElement('option');empty.textContent='Choose destination';empty.value='';toSel.prepend(empty);toSel.value='';
+      toSel.required=true;
+    }
+    let previousTo;
     const refreshFx = () => {
       const fromAcc = state.accounts[fromSel.value];
       const toAcc = state.accounts[toSel.value];
       fromBalEl.textContent = fromAcc ? `Available: ${C.formatMoney(fromAcc.balanceMinor, c)}` : '';
       toBalEl.textContent = toAcc ? `${toAcc.type === 'credit_card' ? 'Owed' : 'Current'}: ${C.formatMoney(toAcc.balanceMinor, c)}` : '';
 
+      const payment=toAcc?.type==='credit_card'?C.cardProgress(toAcc,state.transactions):null;
+      document.getElementById('payment-guide').textContent=payment?'Statement left '+C.formatMoney(payment.remaining,c)+' · Minimum left '+C.formatMoney(payment.minimum,c):'';
+      submitBtn.textContent=toAcc?.type==='credit_card'?'Save card payment':'Save transfer';
       const isRemit = isRemitAccount(toAcc);
       const trInfo = getToRemitInfo(toSel.value);
       const rMeta = trInfo.meta;
-      const crossRate = trInfo.crossRate;
+      document.getElementById('remit-options').hidden=!isRemit;
+      fee.disabled=rate.disabled=!isRemit;
+      if(previousTo!==toSel.value){
+        previousTo=toSel.value;rate.value=trInfo.crossRate.toFixed(6);fee.value=0;currMode=isRemit?initialCurrMode:'base';
+      }
+      document.getElementById('remit-rate-label').textContent='1 '+c+' = ('+trInfo.code+')';
+      const crossRate = Number(rate.value);
       const homeBtn = document.getElementById('tr-curr-home-btn');
       if (homeBtn) homeBtn.textContent = rMeta.code;
       toggle.classList.toggle('hidden', !isRemit);
@@ -1090,7 +1337,8 @@
       toggle.querySelectorAll('[data-trc]').forEach((b) => b.classList.toggle('active', b.dataset.trc === currMode));
       lbl.textContent = (isRemit && currMode === 'home') ? rMeta.code : c;
       const val = parseFloat(amtIn.value) || 0;
-      const deductMinor = (isRemit && currMode === 'home') ? C.toMinor(val / crossRate, c) : C.toMinor(val, c);
+      const quote=isRemit?C.remitQuote(val,c,crossRate,Number(fee.value),currMode==='home'):null;
+      const deductMinor=quote?quote.total:C.toMinor(val,c);
 
       if (fromAcc && val > 0 && deductMinor > fromAcc.balanceMinor) {
         warn.textContent = `Insufficient balance in ${fromAcc.name} (Available: ${C.formatMoney(fromAcc.balanceMinor, c)})`;
@@ -1107,13 +1355,12 @@
 
       if (isRemit && val > 0) {
         prev.classList.remove('hidden');
-        prev.textContent = currMode === 'home'
-          ? `${rMeta.flag} ${rMeta.code} ${val.toLocaleString('en-US')} = Deducts ${C.formatMoney(deductMinor, c)} (1 ${c} = ${crossRate.toFixed(2)} ${rMeta.code})`
-          : `${rMeta.flag} ${C.formatMoney(deductMinor, c)} ≈ ${rMeta.code} ${(val * crossRate).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+        prev.textContent=quote?cardText('You pay ','تدفع ')+C.formatMoney(quote.total,c)+' · '+cardText('Recipient gets ','يستلم المستفيد ')+rMeta.code+' '+quote.received.toLocaleString('en-US',{maximumFractionDigits:2}):'Check the amount, rate and fee.';
       } else {
         prev.classList.add('hidden');
       }
     };
+    rate.oninput=fee.oninput=refreshFx;
     fromSel.addEventListener('change', refreshFx);
     toSel.addEventListener('change', refreshFx);
     amtIn.addEventListener('input', refreshFx);
@@ -1124,12 +1371,12 @@
   function openAddAccountSheet() {
     const c = state.currency;
     const remitOpts = Object.values(C.REMITTANCE_WALLETS).map((r) => `<option value="${r.code}">${r.flag} ${r.code} — ${r.country}</option>`).join('');
-    openEditModal('Add Wallet or Remittance Account', `
-      <div><label class="field-label">Wallet Name</label><input name="name" placeholder="e.g. UK Savings / India NRE / Cash Wallet" required /></div>
+    openEditModal('Add an account', `
+      <div><label class="field-label">Account name</label><input name="name" placeholder="e.g. Travel savings" required /></div>
       <div class="grid-2">
-        <div><label class="field-label">Wallet Type</label><select id="add-acc-type-sel" name="type">
+        <div><label class="field-label">Account type</label><select id="add-acc-type-sel" name="type">
           <option value="debit">Bank / Debit</option><option value="savings">Savings Vault</option>
-          <option value="remit">Remittance / Foreign Wallet</option>
+          <option value="remit">Foreign currency account</option>
           <option value="credit_card">Credit Card</option><option value="brokerage">Investment Cash</option>
         </select></div>
         <div><label class="field-label">Card Color</label><select name="style">
@@ -1139,7 +1386,7 @@
         </select></div>
       </div>
       <div id="add-acc-remit-row" class="hidden">
-        <label class="field-label">Remittance / Foreign Currency (32 Countries)</label>
+        <label class="field-label">Account currency</label>
         <select name="remitCurrency">${remitOpts}</select>
       </div>
       <div class="grid-2">
@@ -1159,8 +1406,8 @@
         accountNumber: (fd.get('accountNumber') || '').trim(),
         style: type === 'remit' ? (fd.get('style') || 'wallet-remit') : (fd.get('style') || 'wallet-savings'), isDefault: false
       };
-      showToast(`Created wallet "${state.accounts[id].name}"`, false);
-    }, 'Create Wallet');
+      showToast(`Created account "${state.accounts[id].name}"`, false);
+    }, 'Create account');
     const tSel = document.getElementById('add-acc-type-sel');
     const rRow = document.getElementById('add-acc-remit-row');
     if (tSel && rRow) {
@@ -1168,12 +1415,12 @@
     }
   }
 
-  function openAddBillSheet(existing = null) {
+  function openAddBillSheet(existing = null, defaultKind = 'subscription') {
     const c = state.currency;
     const isEdit = Boolean(existing);
     const curBillCurr = (existing && existing.currency) || c;
     const curOrigAmt = (existing && existing.origAmount) || (existing ? C.fromMinor(existing.amountMinor, c) : '');
-    const curKind = (existing && existing.kind) || 'subscription';
+    const curKind = (existing && existing.kind) || defaultKind || 'subscription';
     const currOpts = C.ALL_BILL_CURRENCIES.map((code) => `<option value="${code}" ${code === curBillCurr ? 'selected' : ''}>${code}</option>`).join('');
     const presetsHtml = isEdit ? '' : `
       <div>
@@ -1181,10 +1428,10 @@
         <div class="pills-scroll">${C.SUBSCRIPTION_PRESETS.map((p, idx) => `<button type="button" data-sub-pre="${idx}" class="shortcut-pill" style="min-height:32px; padding:4px 10px; font-size:11.5px;"><span>${p.icon}</span><span>${p.name}</span></button>`).join('')}</div>
       </div>`;
 
-    openEditModal(isEdit ? `Edit ${existing.name}` : 'Add Bill or Monthly Subscription', `
+    openEditModal(isEdit ? `Edit ${existing.name}` : 'Add Bill, Subscription or Recurring Expense', `
       ${presetsHtml}
       <div class="grid-2">
-        <div><label class="field-label">Type</label><select id="bl-kind" name="kind"><option value="subscription" ${curKind === 'subscription' ? 'selected' : ''}>🔄 Monthly Subscription</option><option value="bill" ${curKind === 'bill' ? 'selected' : ''}>🧾 Recurring Bill</option></select></div>
+        <div><label class="field-label">Type</label><select id="bl-kind" name="kind"><option value="subscription" ${curKind === 'subscription' ? 'selected' : ''}>🔄 Monthly Subscription</option><option value="bill" ${curKind === 'bill' ? 'selected' : ''}>🧾 Recurring Bill</option><option value="recurring_expense" ${curKind === 'recurring_expense' ? 'selected' : ''}>🔁 Recurring Expense</option></select></div>
         <div><label class="field-label">Name</label><input id="bl-name" name="name" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="e.g. Netflix / Adobe / Rent" required /></div>
       </div>
       <div class="grid-3">
@@ -1283,6 +1530,10 @@
       const person = (fd.get('person') || '').trim();
       const amountMinor = C.toMinor(parseFloat(fd.get('amount')) || 0, c);
       if (!person || amountMinor <= 0) return;
+      if (dir === 'given') {
+        const chk = canSpendFromAccount(account, amountMinor);
+        if (!chk.ok) { showToast(chk.reason, false); return false; }
+      }
       state.loans.push({ id: 'l_' + Date.now(), dir, account, person, amountMinor, repaidMinor: 0, dueDate: fd.get('due') || '', note: (fd.get('note') || '').trim() });
       adjustAccountBalance(account, dir === 'given' ? -amountMinor : amountMinor);
       if (account !== 'external' && state.accounts[account]) {
@@ -1355,7 +1606,13 @@
       const typed = symIn.value.trim().toUpperCase();
       const list = [...items];
       if (typed && !list.some((x) => x.s === typed)) {
-        list.push({ s: typed, y: currSel.value === 'PKR' && !typed.includes('.') ? `${typed}.KA` : typed, n: `Use custom symbol "${typed}"`, e: 'Custom', c: currSel.value, t: 'STOCK', ref: 0 });
+        if (state.customRules && typeof state.customRules === 'object') {
+      const hay = (text + ' ' + (result.label || '')).toLowerCase();
+      for (const [kw, cat] of Object.entries(state.customRules)) {
+        if (kw && hay.includes(kw.toLowerCase())) { result.category = cat; break; }
+      }
+    }
+    list.push({ s: typed, y: currSel.value === 'PKR' && !typed.includes('.') ? `${typed}.KA` : typed, n: `Use custom symbol "${typed}"`, e: 'Custom', c: currSel.value, t: 'STOCK', ref: 0 });
       }
       sugUl.innerHTML = (searching ? '<li class="text-xxs text-accent" style="padding:5px 9px;">Searching live global markets & mutual funds...</li>' : '') +
         list.map((x, idx) => `<li data-sug-idx="${idx}" class="sh-sug-row flex-between" style="padding:7px 9px; border-radius:8px; cursor:pointer;">
@@ -1445,7 +1702,7 @@
     const c = state.currency;
     const z = C.computeZakat(state, getActiveAccounts, getHoldingValueMinor, getGoldLotValueMinor, getOtherAssetValueMinor);
     openEditModal('Log Zakat Payment', `
-      <div class="text-xs text-muted">Remaining Zakat Due: <strong class="text-accent tabular">${C.formatMoney(z.remainingDue, c)}</strong></div>
+      <div class="text-xs text-muted">Estimated Remaining Zakat: <strong class="text-accent tabular">${C.formatMoney(z.remainingDue, c)}</strong></div>
       <div><label class="field-label">Recipient / Charity</label><input name="note" placeholder="e.g. Qatar Charity" required /></div>
       <div class="grid-2">
         <div><label class="field-label">Amount Paid (${c})</label><input name="amount" type="number" step="any" min="0.01" value="${z.remainingDue > 0 ? C.fromMinor(z.remainingDue, c) : ''}" class="tabular fw-bold" required /></div>
@@ -1484,7 +1741,7 @@
   function openAddShortcutSheet() {
     const c = state.currency;
     const catOpts = state.categories.map((k) => `<option value="${escapeHtml(k.name)}">${escapeHtml(k.icon)} ${escapeHtml(k.name)}</option>`).join('');
-    openEditModal('Add 1-Tap Shortcut', `
+    openEditModal('Add a shortcut', `
       <div class="grid-2">
         <div><label class="field-label">Emoji</label><input name="icon" value="☕" required /></div>
         <div><label class="field-label">Amount (${c})</label><input name="amount" type="number" step="any" min="0.01" placeholder="18" class="tabular" required /></div>
@@ -1568,7 +1825,7 @@
       }
       if (a.id === 'brokerage') return 'Uninvested Brokerage Cash';
       if (a.type === 'savings') return 'Liquid Savings Vault';
-      return 'Cash & Bank Wallet';
+      return 'Cash and bank accounts';
     };
 
     getActiveAccounts(true).forEach((a) => {
@@ -1745,7 +2002,7 @@
         </span>
         <span id="sheet-switch-loans-in-nw" class="ios-switch ${loansOn ? 'on' : ''}"></span>
       </button>` : '';
-    openEditModal('Total Net Worth Constituents', `
+    openEditModal('What you own and owe', `
       <div class="text-xs text-muted">Tap any item below to open or edit that wallet, holding, gold lot, or loan.</div>
       ${loansToggleHtml}
       <div id="sheet-nw-container" class="stack-md"></div>
@@ -1811,40 +2068,203 @@
   }
 
   // --- Shell & Navigation ---
+  const staticCopy={
+  "Which currency do you spend in?": [
+    "ما عملة مصروفاتك؟"
+  ],
+  "App Language": [
+    "لغة التطبيق"
+  ],
+  "Monthly Payday (1–31)": [
+    "يوم الراتب (١–٣١)"
+  ],
+  "Weekend pay & money sent home": [
+    "العطلات والتحويلات للوطن"
+  ],
+  "Weekend Payday Rule": [
+    "موعد الراتب في العطلة"
+  ],
+  "Currency for money sent home": [
+    "عملة التحويل للوطن"
+  ],
+  "Explore with fictional demo data instead": [
+    "تجربة ببيانات افتراضية"
+  ],
+  "Review Bank Alert": [
+    "مراجعة رسالة البنك"
+  ],
+  "Bank SMS": [
+    "رسالة البنك"
+  ],
+  "Expense": [
+    "مصروف"
+  ],
+  "Income": [
+    "دخل"
+  ],
+  "Try Sample": [
+    "تجربة مثال"
+  ],
+  "Paste a bank alert or import with iPhone Shortcuts. Review before saving. OTPs are rejected.": [
+    "الصق رسالة البنك أو استخدم اختصارات آيفون. راجعها قبل الحفظ. تُرفض رموز التحقق."
+  ],
+  "Bank alerts & pending purchases": [
+    "تنبيهات البنك والمشتريات المعلقة"
+  ],
+  "Review alerts or settle a pending purchase.": [
+    "راجع الرسائل أو أكّد عملية معلقة."
+  ],
+  "Accounts": [
+    "الحسابات"
+  ],
+  "Select a wallet to see activity.": [
+    "اختر حساباً لعرض العمليات."
+  ],
+  "Tap an account to see its payments or check its balance.": [
+    "اضغط على الحساب لمراجعة المدفوعات أو الرصيد."
+  ],
+  "Net worth & Zakat": [
+    "صافي الثروة والزكاة"
+  ],
+  "Net worth is what you own minus what you owe. You can also track investments, gold and Zakat here.": [
+    "صافي الثروة هو ما تملكه بعد خصم الديون. تابع استثماراتك والذهب والزكاة هنا."
+  ],
+  "What you own and owe": [
+    "ممتلكاتك وديونك"
+  ],
+  "Spending reports": [
+    "تقارير الإنفاق"
+  ],
+  "Spending by Category": [
+    "الإنفاق حسب الفئة"
+  ],
+  "Manage": [
+    "إدارة"
+  ],
+  "Settings": [
+    "الإعدادات"
+  ],
+  "Salary & pay date": [
+    "الراتب وموعده"
+  ],
+  "Salary and pay date": [
+    "الراتب وموعده"
+  ],
+  "Currencies and language": [
+    "العملات واللغة"
+  ],
+  "Budget": [
+    "الميزانية"
+  ],
+  "Year": [
+    "السنة"
+  ],
+  "Custom": [
+    "مخصص"
+  ],
+  "All Time": [
+    "كل الفترات"
+  ],
+  "Shortcuts": [
+    "الاختصارات"
+  ],
+  "Export or restore an encrypted backup": [
+    "تصدير نسخة مشفرة أو استعادتها"
+  ],
+  "Recent Activity": [
+    "آخر العمليات"
+  ],
+  "Close": [
+    "إغلاق"
+  ],
+  "Start with your pay": [
+    "ابدأ براتبك"
+  ],
+  "Choose your currency and usual payday. Then tap + and choose Income to record what arrived.": [
+    "حدد العملة وموعد الراتب ثم اضغط + واختر الدخل لتسجيل المبلغ."
+  ],
+  "Home": [
+    "الرئيسية"
+  ],
+  "See what you have left and how much you could spend today after bills.": [
+    "راجع المتبقي وما يمكنك إنفاقه اليوم بعد الفواتير."
+  ],
+  "Tap + to record a payment": [
+    "اضغط + لتسجيل دفعة"
+  ],
+  "Choose Expense for a purchase. Use Transfer to record money moved between accounts, sent home or paid toward a card. Mizan only records the transfer.": [
+    "اختر مصروف للمشتريات وتحويل لتسجيل تحويلاتك أو سداد بطاقة. ميزان لا يحوّل الأموال."
+  ],
+  "Plan your spending": [
+    "خطط لإنفاقك"
+  ],
+  "Open My plan to set goals, track bills and decide how to split your pay.": [
+    "افتح الخطة لتحديد أهدافك ومتابعة الفواتير وتوزيع راتبك."
+  ],
+  "Net worth": [
+    "صافي الثروة"
+  ],
+  "Review net worth, investments, gold and Zakat. Tap Accounts for an individual account’s activity.": [
+    "راجع الثروة والاستثمارات والذهب والزكاة. اختر الحسابات لمراجعة عملياتك."
+  ],
+  "Backups": [
+    "النسخ الاحتياطية"
+  ],
+  "All": [
+    "الكل"
+  ],
+  "Web": [
+    "الويب"
+  ],
+  "Protect records on this device": [
+    "حماية السجلات على هذا الجهاز"
+  ]
+};
+  // Capture original UI strings before any account or transaction is rendered.
+  const translatedLabels=Array.from(document.querySelectorAll('button,option,label,h2,h3,p,span,div,summary,strong,small')).filter(el=>!el.children.length && Object.hasOwn(staticCopy,el.textContent.trim())).map(el=>[el,el.textContent.trim()]);
+  function localizeLabels(lang,root=document){
+    for(const [el,en] of translatedLabels){
+      if(!root.contains(el))continue;
+      el.textContent=lang==='ar'?staticCopy[en][0]:en;
+    }
+  }
   function applyShellPreferences() {
     const html = document.documentElement;
     html.classList.toggle('dark', state.theme === 'dark');
     N.syncStatusBar(state.theme === 'dark');
     const themeMeta = document.getElementById('meta-theme-color');
-    if (themeMeta) themeMeta.setAttribute('content', state.theme === 'dark' ? '#08090C' : '#F2F4F7');
+    if (themeMeta) themeMeta.setAttribute('content', state.theme === 'dark' ? '#090D19' : '#F4F6FC');
     html.setAttribute('data-accent', state.accent || 'emerald');
     html.setAttribute('data-density', state.density || 'comfortable');
     document.body.classList.toggle('privacy-blur', Boolean(state.privacyBlur));
 
     const dict = C.I18N[state.lang] || C.I18N.en;
+    document.getElementById('backup-passphrase').placeholder=state.lang==='ar'?'عبارة المرور للنسخ الاحتياطية المشفرة':'Passphrase for encrypted backups';
+    protect.textContent=ledgerKey?(state.lang==='ar'?'قفل الآن':'Lock now'):(state.lang==='ar'?'حماية السجلات على هذا الجهاز':'Protect records on this device');
     html.lang = state.lang; html.dir = dict.dir;
+    localizeLabels(state.lang);
+    const quickTitle=document.getElementById('sheet-title');
+    quickTitle.textContent=state.lang==='ar'?'إضافة عملية':'Add transaction';
 
     const brand = 'Mizan Wealth';
     state.brandName = brand;
     document.getElementById('sidebar-brand-name').textContent = brand;
     document.getElementById('mobile-brand-name').textContent = brand;
 
-    document.getElementById('sidebar-quick-label').innerHTML = `${C.icon('plus', 15)} <span>${dict.quickLog}</span>`;
+    document.getElementById('sidebar-quick-label').innerHTML = `${C.icon('plus', 15)} <span>${state.lang==='en'?'Add transaction':dict.quickLog}</span>`;
     document.getElementById('dnav-pulse').innerHTML = `${C.icon('activity', 16)} <span>${dict.navPulse}</span>`;
     document.getElementById('dnav-accounts').innerHTML = `${C.icon('wallet', 16)} <span>${dict.navAccounts}</span>`;
     document.getElementById('dnav-wealth').innerHTML = `${C.icon('sparkles', 16)} <span>${dict.navWealth}</span>`;
     document.getElementById('dnav-settings').innerHTML = `${C.icon('settings', 16)} <span>${dict.navSettings}</span>`;
 
     document.getElementById('mnav-pulse').innerHTML = `${C.icon('activity', 16)}<span>${dict.mPulse || 'Pulse'}</span>`;
-    document.getElementById('mnav-accounts').innerHTML = `${C.icon('wallet', 16)}<span>${dict.mAccounts || 'Wallets'}</span>`;
-    document.getElementById('mnav-wealth').innerHTML = `${C.icon('sparkles', 16)}<span>${dict.mWealth || 'Wealth'}</span>`;
+    document.getElementById('mnav-accounts').innerHTML = `${C.icon('wallet', 16)}<span>${dict.mAccounts || 'Accounts'}</span>`;
+    document.getElementById('mnav-wealth').innerHTML = `${C.icon('sparkles', 16)}<span>${dict.mWealth || 'Net worth'}</span>`;
     document.getElementById('mnav-settings').innerHTML = `${C.icon('settings', 16)}<span>${dict.mSettings || 'Settings'}</span>`;
-    const heroInc = document.getElementById('hero-add-salary-btn');
-    if (heroInc) heroInc.innerHTML = `${C.icon('banknote', 14)} ${dict.addIncome || '+ Income'}`;
-    const heroTrf = document.getElementById('hero-transfer-btn');
-    if (heroTrf) heroTrf.innerHTML = `${C.icon('swap', 14)} ${dict.transfer || 'Transfer'}`;
-    const heroLog = document.getElementById('hero-open-quick-add');
-    if (heroLog) heroLog.innerHTML = `${C.icon('zap', 14)} ${dict.twoTapLog || '2-Tap Log'}`;
+    document.getElementById('mnav-settings').setAttribute('aria-label',dict.navSettings);
+    document.getElementById('settings-find').placeholder=state.lang==='ar'?'البحث في الإعدادات':'Find a setting';
+    document.getElementById('mode-transfer-btn').textContent=dict.transfer||'Transfer';
+
     const nlpSub = document.getElementById('nlp-submit-btn');
     if (nlpSub) nlpSub.innerHTML = `${C.icon('check', 16)} <span>${dict.saveExpense || 'Save Expense'}</span>`;
 
@@ -1854,7 +2274,7 @@
     document.getElementById('lbl-shortcuts').textContent = dict.shortcuts;
     document.getElementById('lbl-budgets').textContent = dict.budgets;
     document.getElementById('lbl-activity').textContent = dict.activity;
-    document.getElementById('hero-nw-label').textContent = dict.netWorth;
+
     document.getElementById('header-lock-btn').classList.toggle('hidden', !(state.pinHash || state.biometricCredId));
 
     const themeIcon = state.theme === 'dark' ? C.icon('sun', 14) : C.icon('moon', 14);
@@ -1872,14 +2292,10 @@
     document.getElementById('open-dashboard-customizer').innerHTML = C.icon('sliders', 15);
     document.getElementById('period-prev-btn').innerHTML = C.icon('chevLeft', 16);
     document.getElementById('period-next-btn').innerHTML = C.icon('chevRight', 16);
-    document.getElementById('hero-add-salary-btn').innerHTML = `${C.icon('banknote', 14)} + Income`;
-    document.getElementById('hero-transfer-btn').innerHTML = `${C.icon('swap', 14)} Transfer`;
-    document.getElementById('hero-open-quick-add').innerHTML = `${C.icon('zap', 14)} 2-Tap Log`;
-    document.getElementById('export-csv-btn').innerHTML = C.icon('spreadsheet', 16);
-    document.getElementById('open-transfer-sheet-btn').innerHTML = `${C.icon('swap', 15)} Transfer / Remit`;
+    document.getElementById('export-csv-btn').innerHTML=C.icon('spreadsheet',16);
     document.getElementById('add-custom-account-btn').innerHTML = `${C.icon('plus', 15)} Add Account`;
     document.getElementById('export-ics-btn').innerHTML = `${C.icon('calendar', 14)} Calendar (.ics)`;
-    document.getElementById('open-add-bill-btn').innerHTML = `${C.icon('plus', 14)} Add Bill / Sub`;
+    document.getElementById('open-add-bill-btn').innerHTML = `${C.icon('plus', 14)} Add Bill / Recurring`;
     document.getElementById('open-add-goal-btn').innerHTML = `${C.icon('plus', 14)} Add Goal`;
     document.getElementById('open-add-loan-btn').innerHTML = `${C.icon('plus', 14)} Record Loan`;
     document.getElementById('edit-brokerage-btn').innerHTML = C.icon('pencil', 14);
@@ -1920,7 +2336,7 @@
     if (wBack) wBack.innerHTML = C.icon('chevLeft', 16);
     const pBack = document.getElementById('pulse-back-icon');
     if (pBack) pBack.innerHTML = C.icon('chevLeft', 16);
-    document.querySelectorAll('[data-sicon]').forEach((el) => {
+    ;[...document.querySelectorAll('[data-sicon]'),...planning.querySelectorAll('[data-sicon]'),...categoryManager.querySelectorAll('[data-sicon]')].forEach((el) => {
       const sz = el.classList.contains('settings-row-chev') ? 15 : 17;
       el.innerHTML = C.icon(el.dataset.sicon, sz);
     });
@@ -1929,7 +2345,7 @@
   function setActiveView(viewName) {
     const changed = state.activeView !== viewName;
     state.activeView = viewName;
-    ['pulse', 'accounts', 'wealth', 'settings'].forEach((v) => {
+    ['pulse', 'accounts', 'wealth', 'strategy', 'settings'].forEach((v) => {
       const el = document.getElementById(`view-${v}`);
       if (!el) return;
       const show = v === viewName;
@@ -1940,7 +2356,12 @@
         el.classList.add('view-entering');
       }
     });
-    document.querySelectorAll('.nav-item, .mobile-nav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === viewName));
+    document.querySelectorAll('.nav-item, .mobile-nav-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nav === viewName);
+      if (btn.dataset.nav === viewName) btn.setAttribute('aria-current','page');
+      else btn.removeAttribute('aria-current');
+    });
+    if (changed) document.querySelector('.workspace').scrollTop = 0;
     N.haptic('light');
     persistState();
   }
@@ -1977,24 +2398,541 @@
     _animFrames[elId] = requestAnimationFrame(step);
   }
   const SETTINGS_PAGE_TITLES = {
-    bills: 'Bills & Subscriptions',
+    calendar: 'Payday & Bill Calendar',
+    sinking: 'Sinking Funds (Cap & Refill)',
+    rules: 'Auto-Categorization Rules',
+    bills: 'Bills, Subscriptions & Recurring',
     goals: 'Savings Goals',
     loans: 'Debts & Loans',
     categories: 'Categories & Budgets',
-    shortcuts: '1-Tap Shortcuts',
-    salary: 'Salary & Payday Cycle',
+    shortcuts: 'Shortcuts',
+    salary: 'Salary and pay date',
     currency: 'Currencies & Remittance',
     appearance: 'Brand, Accent & Layout',
     modules: 'Show or Hide Modules',
     lock: 'App Lock (PIN & Biometrics)',
-    backup: 'Backup Vault',
+    backup: 'Backups',
     csv: 'Bank Statement CSV Import',
     data: 'Workspace Data & Reset'
   };
   let activeSettingsPage = null;
 
+
+  // --- 1. Payday & Bill Cashflow Calendar (Copilot Upcoming + Monarch Forecast) ---
+  function renderCashflowCalendar() {
+    const listEl = document.getElementById('cal-forecast-list');
+    const warnEl = document.getElementById('cal-warning-banner');
+    if (!listEl) return;
+    const c = state.currency || 'QAR';
+    const money = (n) => C.formatMoney(n, c);
+    const local = (en, ar) => state.lang === 'ar' ? ar : en;
+    const range = C.getCycleBounds(0, state.paydayDay, state.weekendRule);
+    const today = C.todayISO();
+    const debitCash = getActiveAccounts(true).filter((a) => a.type === 'debit').reduce((s, a) => s + a.balanceMinor, 0);
+    const cardDebt = getActiveAccounts(true).filter((a) => a.type === 'credit_card').reduce((s, a) => s + Math.max(0, a.balanceMinor), 0);
+    const holds = heldMinor(isSalaryBudgetAccount);
+    let running = debitCash - cardDebt - holds;
+
+    const events = [];
+    if (state.modules.bills) {
+      const sched = C.paydaySchedule(
+        state.bills.filter((b) => isSalaryBudgetAccount(b.account)).map((b) => ({ ...b, amountMinor: getBillBaseMinor(b) })),
+        today,
+        range.endISO
+      );
+      sched.forEach((b) => events.push({ date: b.dueISO, name: b.name || 'Recurring Bill', delta: -b.amountMinor, kind: 'bill' }));
+    }
+    // Add credit card statement due dates if set
+    getActiveAccounts(true).filter((a) => a.type === 'credit_card' && a.statement?.due).forEach((a) => {
+      const prog = C.cardProgress(a, state.transactions, today);
+      if (prog && prog.remaining > 0 && a.statement.due >= today && a.statement.due <= range.endISO) {
+        events.push({ date: a.statement.due, name: `${a.name} Statement Due`, delta: -prog.remaining, kind: 'card' });
+      }
+    });
+    // Add next payday marker
+    events.push({ date: range.endISO, name: local('Cycle Ends / Next Payday', 'نهاية الدورة / الراتب القادم'), delta: state.salaryAmountMinor || 0, kind: 'payday' });
+    events.sort((a, b) => a.date.localeCompare(b.date));
+
+    let minBal = running;
+    let dipDate = null;
+    const rows = [`<div class="cal-row cal-today"><div><strong>${escapeHtml(local('Today (Starting Cash)', 'اليوم (الرصيد الابتدائي)'))}</strong><div class="text-xs text-muted">${escapeHtml(today)}</div></div><strong class="tabular">${escapeHtml(money(running))}</strong></div>`];
+
+    events.forEach((ev) => {
+      running += ev.delta;
+      if (running < minBal) { minBal = running; if (running < 0 && !dipDate) dipDate = ev.date; }
+      const sign = ev.delta > 0 ? '+' : '';
+      const cls = ev.kind === 'payday' ? 'pos' : (running < 0 ? 'neg' : '');
+      rows.push(`<div class="cal-row ${running < 0 ? 'cal-dip' : ''}">
+        <div>
+          <strong>${ev.kind === 'payday' ? '💰 ' : ev.kind === 'card' ? '💳 ' : '📅 '}${escapeHtml(ev.name)}</strong>
+          <div class="text-xs text-muted">${escapeHtml(ev.date)} • ${escapeHtml(local('Projected balance:', 'الرصيد المتوقع:'))} <span class="tabular ${cls}">${escapeHtml(money(running))}</span></div>
+        </div>
+        <strong class="tabular ${ev.delta > 0 ? 'text-accent' : ''}">${ev.delta !== 0 ? escapeHtml(sign + money(ev.delta)) : '—'}</strong>
+      </div>`);
+    });
+
+    const outflows = events.filter((e) => e.delta < 0);
+    const totalOutflows = outflows.reduce((s, e) => s + Math.abs(e.delta), 0);
+    const daysLeft = Math.max(1, C.diffDaysInclusive(today, range.endISO));
+    const startCash = debitCash - cardDebt - holds;
+    const cushion = startCash - totalOutflows;
+    const safeDaily = Math.max(0, Math.floor(cushion / daysLeft));
+    const salaryRef = Math.max(1, state.salaryAmountMinor || 0);
+    const fixedRatio = state.salaryAmountMinor > 0 ? Math.round((totalOutflows / salaryRef) * 100) : null;
+    const biggest = outflows.slice().sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0] || null;
+
+    const insGrid = document.getElementById('cal-insights-grid');
+    if (insGrid) {
+      insGrid.innerHTML = `
+        <div class="cal-kpi"><span>${escapeHtml(local('Upcoming Outflows', 'الالتزامات القادمة'))}</span><strong class="tabular" style="color:var(--gold,#F59E0B);">${escapeHtml(money(totalOutflows))}</strong></div>
+        <div class="cal-kpi"><span>${escapeHtml(local('Lowest Projected', 'أدنى رصيد متوقع'))}</span><strong class="tabular" style="color:${minBal < 0 ? '#FB7185' : 'var(--accent)'};">${escapeHtml(money(minBal))}</strong></div>
+        <div class="cal-kpi"><span>${escapeHtml(local('Safe Daily Burn', 'الصرف اليومي الآمن'))}</span><strong class="tabular">${escapeHtml(money(safeDaily))}${escapeHtml(local('/day', '/يوم'))}</strong></div>
+        <div class="cal-kpi"><span>${escapeHtml(local('Fixed-Cost Ratio', 'نسبة الالتزامات'))}</span><strong class="tabular" style="color:${fixedRatio !== null && fixedRatio > 50 ? '#F59E0B' : 'var(--accent)'};">${fixedRatio !== null ? fixedRatio + '%' : '—'}</strong></div>
+      `;
+    }
+    const hlEl = document.getElementById('cal-highlight-line');
+    if (hlEl) {
+      if (biggest) {
+        hlEl.classList.remove('hidden');
+        hlEl.innerHTML = `📌 <strong>${escapeHtml(local('Largest upcoming:', 'أكبر دفعة قادمة:'))}</strong> ${escapeHtml(biggest.name)} (<span class="tabular">${escapeHtml(money(Math.abs(biggest.delta)))}</span> ${escapeHtml(local('on', 'بتاريخ'))} ${escapeHtml(biggest.date)}) • ${escapeHtml(local('Post-bill cushion:', 'الفائض بعد الفواتير:'))} <strong class="tabular">${escapeHtml(money(cushion))}</strong>`;
+      } else {
+        hlEl.classList.remove('hidden');
+        hlEl.innerHTML = `✨ ${escapeHtml(local(`No unpaid recurring bills left this cycle (${daysLeft} days to payday). Full cushion: `, `لا توجد فواتير متكررة متبقية هذه الدورة (متبقي ${daysLeft} يوم). الرصيد الحر: `))}<strong class="tabular">${escapeHtml(money(startCash))}</strong>`;
+      }
+    }
+
+    if (warnEl) {
+      if (dipDate) {
+        warnEl.classList.remove('hidden');
+        warnEl.innerHTML = `⚠️ <strong>${escapeHtml(local('Cashflow Dip Alert:', 'تنبيه انخفاض السيولة:'))}</strong> ${escapeHtml(local(`Projected balance dips below zero (${money(minBal)}) on ${dipDate}.`, `الرصيد المتوقع ينخفض تحت الصفر (${money(minBal)}) بتاريخ ${dipDate}.`))}`;
+      } else {
+        warnEl.classList.add('hidden');
+      }
+    }
+    listEl.innerHTML = rows.join('');
+  }
+
+  // --- 2. Capped Sinking Funds ("Cap & Refill" Rollover Buckets) ---
+  function ensureSinkingFunds() {
+    const defSrc = state.accounts?.salary ? 'salary' : (Object.keys(state.accounts || {})[0] || 'salary');
+    const defHold = state.accounts?.savings ? 'savings' : defSrc;
+    const c = state.currency || 'QAR';
+    if (!Array.isArray(state.sinkingFunds)) {
+      state.sinkingFunds = [
+        { id: 'sf_flights', name: 'Annual Flights Home', savedMinor: 0, capMinor: C.toMinor(4000, c), monthlyMinor: C.toMinor(350, c), sourceAccount: defSrc, holdingAccount: defHold },
+        { id: 'sf_car', name: 'Car Insurance & Service', savedMinor: 0, capMinor: C.toMinor(2500, c), monthlyMinor: C.toMinor(250, c), sourceAccount: defSrc, holdingAccount: defHold },
+        { id: 'sf_eid', name: 'Eid & Ramadan Gifts', savedMinor: 0, capMinor: C.toMinor(1500, c), monthlyMinor: C.toMinor(200, c), sourceAccount: defSrc, holdingAccount: defHold }
+      ];
+    }
+    // Auto-heal old pre-seeded sample savedMinor values when holding account is QAR 0 and no sinking-fund transactions were ever logged
+    const holdBal = Math.max(0, Number(state.accounts?.[defHold]?.balanceMinor) || 0);
+    const hasSfTx = Array.isArray(state.transactions) && state.transactions.some((t) => t.sfId || String(t.label || '').toLowerCase().startsWith('sinking fund:') || t.category === 'Sinking Fund');
+    if (holdBal === 0 && !hasSfTx && !state._sfSampleHealed) {
+      const sampleIds = new Set(['sf_flights', 'sf_car', 'sf_eid']);
+      state.sinkingFunds.forEach((f) => {
+        if (sampleIds.has(f.id) && f.holdingAccount === defHold && f.savedMinor > 0) {
+          f.savedMinor = 0;
+        }
+      });
+      state._sfSampleHealed = true;
+    }
+    state.sinkingFunds.forEach((f) => {
+      if (!f.sourceAccount || !state.accounts?.[f.sourceAccount]) f.sourceAccount = defSrc;
+      if (!f.holdingAccount || !state.accounts?.[f.holdingAccount]) f.holdingAccount = defHold;
+    });
+    return state.sinkingFunds;
+  }
+
+  function computeAccountFundAlignment() {
+    const sfs = ensureSinkingFunds();
+    const goals = Array.isArray(state.goals) ? state.goals : [];
+    const byAcc = {};
+    const ensureAcc = (accId) => {
+      if (!accId || !state.accounts?.[accId]) return null;
+      if (!byAcc[accId]) {
+        const acc = state.accounts[accId];
+        byAcc[accId] = {
+          accId,
+          accName: acc.name || accId,
+          actualMinor: Math.max(0, acc.balanceMinor || 0),
+          allocatedMinor: 0,
+          sinkingAllocatedMinor: 0,
+          goalsAllocatedMinor: 0,
+          items: []
+        };
+      }
+      return byAcc[accId];
+    };
+    sfs.forEach((f) => {
+      const bucket = ensureAcc(f.holdingAccount);
+      if (!bucket) return;
+      const amt = Math.max(0, f.savedMinor || 0);
+      bucket.allocatedMinor += amt;
+      bucket.sinkingAllocatedMinor += amt;
+      bucket.items.push({ kind: 'sf', ref: f, allocatedMinor: amt });
+    });
+    goals.forEach((g) => {
+      const bucket = ensureAcc(g.account);
+      if (!bucket) return;
+      const amt = Math.max(0, g.currentMinor || 0);
+      bucket.allocatedMinor += amt;
+      bucket.goalsAllocatedMinor += amt;
+      bucket.items.push({ kind: 'goal', ref: g, allocatedMinor: amt });
+    });
+
+    const itemMap = new Map();
+    Object.values(byAcc).forEach((b) => {
+      b.shortfallMinor = Math.max(0, b.allocatedMinor - b.actualMinor);
+      b.unassignedMinor = Math.max(0, b.actualMinor - b.allocatedMinor);
+      const ratio = b.allocatedMinor > 0 ? Math.min(1, b.actualMinor / b.allocatedMinor) : 1;
+      let remaining = b.actualMinor;
+      b.items.forEach((it, idx) => {
+        let backed = it.allocatedMinor;
+        if (b.shortfallMinor > 0) {
+          if (idx === b.items.length - 1) {
+            backed = Math.min(it.allocatedMinor, Math.max(0, remaining));
+          } else {
+            backed = Math.min(it.allocatedMinor, Math.floor(it.allocatedMinor * ratio));
+            remaining -= backed;
+          }
+        }
+        itemMap.set(it.ref, {
+          accId: b.accId,
+          accName: b.accName,
+          actualAccountMinor: b.actualMinor,
+          allocatedMinor: it.allocatedMinor,
+          backedMinor: backed,
+          shortfallMinor: Math.max(0, it.allocatedMinor - backed),
+          accountShortfallMinor: b.shortfallMinor
+        });
+      });
+    });
+
+    const accounts = Object.values(byAcc);
+    const shortfalls = accounts.filter((b) => b.shortfallMinor > 0);
+    return { byAcc, accounts, itemMap, shortfalls };
+  }
+
+  function syncFundsAndGoalsToAccounts(targetAccId = null) {
+    const alignment = computeAccountFundAlignment();
+    let adjustedCount = 0;
+    alignment.itemMap.forEach((info, ref) => {
+      if (targetAccId && info.accId !== targetAccId) return;
+      if (info.shortfallMinor > 0) {
+        if ('savedMinor' in ref && 'capMinor' in ref) {
+          ref.savedMinor = info.backedMinor;
+          adjustedCount++;
+        } else if ('currentMinor' in ref && 'targetMinor' in ref) {
+          ref.currentMinor = info.backedMinor;
+          adjustedCount++;
+        }
+      }
+    });
+    if (adjustedCount > 0) {
+      persistState();
+      renderAll();
+      renderSinkingFunds();
+      updateSettingsMenuMeta();
+      showToast(state.lang === 'ar'
+        ? `تمت مزامنة ${adjustedCount} صناديق/أهداف مع الرصيد الفعلي للحساب.`
+        : `Synced ${adjustedCount} fund(s)/goal(s) to actual account balance.`, false);
+    }
+  }
+
+  function renderAccountAlignmentBanner(elId, scope) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const c = state.currency || 'QAR';
+    const money = (n) => C.formatMoney(n, c);
+    const local = (en, ar) => state.lang === 'ar' ? ar : en;
+    const align = computeAccountFundAlignment();
+    const relevant = align.accounts.filter((b) => scope === 'sf' ? b.sinkingAllocatedMinor > 0 : b.goalsAllocatedMinor > 0);
+    if (!relevant.length) { el.innerHTML = ''; return; }
+
+    const shortAccs = relevant.filter((b) => b.shortfallMinor > 0);
+    if (shortAccs.length) {
+      el.innerHTML = shortAccs.map((b) => `
+        <div style="padding:11px 13px;border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.42);margin-bottom:8px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:12.5px;line-height:1.45;">
+            <strong style="color:#b45309;">⚠️ ${escapeHtml(local('Account Shortfall', 'عجز في رصيد الحساب'))} — ${escapeHtml(b.accName)}</strong><br/>
+            <span>${escapeHtml(local(
+              `${b.accName} currently holds ${money(b.actualMinor)}, while ${money(b.allocatedMinor)} is allocated across your linked Sinking Funds & Savings Goals (short by ${money(b.shortfallMinor)}). Balances below show your real available cash.`,
+              `رصيد ${b.accName} الفعلي هو ${money(b.actualMinor)} بينما المخصص للصناديق والأهداف ${money(b.allocatedMinor)} (عجز ${money(b.shortfallMinor)}). الأرصدة أدناه تعرض المتاح فعلياً.`
+            ))}</span>
+          </div>
+          <div class="flex-row" style="gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary sync-acc-align-btn" data-acc-id="${escapeHtml(b.accId)}" style="min-height:34px;padding:5px 12px;font-size:12px;">${escapeHtml(local(`Sync Allocations to ${money(b.actualMinor)}`, `مزامنة المخصص مع ${money(b.actualMinor)}`))}</button>
+          </div>
+        </div>`).join('');
+      el.querySelectorAll('.sync-acc-align-btn').forEach((btn) => {
+        btn.onclick = () => syncFundsAndGoalsToAccounts(btn.dataset.accId);
+      });
+    } else {
+      const summary = relevant.map((b) => `${b.accName}: ${money(b.actualMinor)} (${money(b.allocatedMinor)} ${local('reserved', 'محجوز')})`).join(' · ');
+      el.innerHTML = `<div style="padding:9px 12px;border-radius:11px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.28);font-size:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="color:var(--accent);font-weight:700;">✓ ${escapeHtml(local('Aligned with accounts', 'متطابق مع الحسابات'))}</span>
+        <span class="text-muted tabular">${escapeHtml(summary)}</span>
+      </div>`;
+    }
+  }
+
+  function renderSinkingFunds() {
+    const listEl = document.getElementById('sf-list');
+    if (!listEl) return;
+    const c = state.currency || 'QAR';
+    const money = (n) => C.formatMoney(n, c);
+    const local = (en, ar) => state.lang === 'ar' ? ar : en;
+    const funds = ensureSinkingFunds();
+    const alignment = computeAccountFundAlignment();
+    renderAccountAlignmentBanner('sf-alignment-banner', 'sf');
+
+    // Populate Add Sinking Fund account pickers
+    const srcSel = document.getElementById('sf-source-acc');
+    const holdSel = document.getElementById('sf-hold-acc');
+    const accOptsAll = (selId) => getActiveAccounts(true).map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === selId ? 'selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(money(a.balanceMinor || 0))})</option>`).join('');
+    if (srcSel) srcSel.innerHTML = accOptsAll(srcSel.value || (state.accounts?.salary ? 'salary' : ''));
+    if (holdSel) holdSel.innerHTML = accOptsAll(holdSel.value || (state.accounts?.savings ? 'savings' : 'salary'));
+
+    if (!funds.length) {
+      listEl.innerHTML = `<p class="text-xs text-muted">${escapeHtml(local('No sinking funds yet. Add one below for annual expenses.', 'لا توجد صناديق ادخار متجددة بعد.'))}</p>`;
+      return;
+    }
+
+    listEl.innerHTML = funds.map((f) => {
+      const info = alignment.itemMap.get(f) || { backedMinor: f.savedMinor, shortfallMinor: 0, allocatedMinor: f.savedMinor };
+      const realSaved = info.backedMinor;
+      const isShort = info.shortfallMinor > 0;
+      const cap = Math.max(1, f.capMinor || 1);
+      const pct = Math.min(100, Math.round((realSaved / cap) * 100));
+      const full = !isShort && realSaved >= cap;
+      const srcName = state.accounts?.[f.sourceAccount]?.name || 'Salary Account';
+      const holdName = state.accounts?.[f.holdingAccount]?.name || srcName;
+      const linkTxt = f.sourceAccount === f.holdingAccount
+        ? local(`Held in ${holdName}`, `محفوظ في ${holdName}`)
+        : `${srcName} → ${holdName}`;
+      const status = isShort
+        ? `<span class="tag-chip" style="background:rgba(245,158,11,0.16);color:#b45309;">⚠️ ${escapeHtml(local('Short', 'عجز'))} ${escapeHtml(money(info.shortfallMinor))}</span>`
+        : (full
+          ? `<span class="tag-chip tag-emerald">✓ ${escapeHtml(local('Capped & Ready', 'مكتمل وجاهز'))}</span>`
+          : `<span class="tag-chip tag-gold">${escapeHtml(local('Top up', 'أضف'))} <span class="tabular">${escapeHtml(money(f.monthlyMinor))}</span>${escapeHtml(local('/mo', '/شهر'))}</span>`);
+      const amountLine = isShort
+        ? `<span class="tabular"><strong>${escapeHtml(money(realSaved))}</strong> ${escapeHtml(local('available', 'متاح'))} <span style="opacity:0.75;">(${escapeHtml(local('allocated', 'مخصص'))} ${escapeHtml(money(f.savedMinor))})</span> / ${escapeHtml(money(cap))}</span>`
+        : `<span class="tabular">${escapeHtml(money(realSaved))} / ${escapeHtml(money(cap))}</span>`;
+      const defaultTopup = Math.min(Math.max(0, cap - f.savedMinor), f.monthlyMinor) || f.monthlyMinor;
+      const defaultSpend = Math.min(realSaved, f.monthlyMinor) || realSaved;
+      return `<div class="sf-card" style="${isShort ? 'border-color:rgba(245,158,11,0.45);' : ''}">
+        <div class="flex-between" style="gap:8px;margin-bottom:4px;">
+          <div>
+            <strong>${escapeHtml(f.name)}</strong>
+            <div class="text-xs text-muted" style="margin-top:1px;">🔗 ${escapeHtml(linkTxt)}</div>
+          </div>
+          ${status}
+        </div>
+        <div class="flex-between text-xs text-muted" style="margin:6px 0 5px;">
+          ${amountLine}
+          <span class="tabular">${pct}%</span>
+        </div>
+        <div class="pace-track" style="height:7px;background:rgba(148,163,184,0.22);border-radius:999px;overflow:hidden;margin-bottom:9px;">
+          <div style="height:100%;width:${pct}%;background:${isShort ? '#f59e0b' : (full ? 'var(--accent)' : 'var(--gold,#F59E0B)')};border-radius:999px;"></div>
+        </div>
+        <div class="flex-row" style="gap:6px;flex-wrap:wrap;">
+          ${!full ? `<button type="button" class="btn-primary sf-topup-btn" data-sf-id="${escapeHtml(f.id)}" style="min-height:36px;padding:5px 11px;font-size:12px;">＋ ${escapeHtml(local('Top Up', 'إيداع'))}</button>` : ''}
+          <button type="button" class="btn-secondary sf-spend-btn" data-sf-id="${escapeHtml(f.id)}" style="min-height:36px;padding:5px 11px;font-size:12px;">− ${escapeHtml(local('Use Fund', 'سحب'))}</button>
+          <button type="button" class="btn-ghost sf-del-btn" data-sf-id="${escapeHtml(f.id)}" style="min-height:36px;padding:5px 10px;font-size:12px;">✕</button>
+        </div>
+        <div class="sf-topup-form hidden" data-sf-topup-form="${escapeHtml(f.id)}" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px;">
+          <div class="text-xs fw-bold">${escapeHtml(local(`Top up "${f.name}" → ${holdName}`, `إيداع في "${f.name}" ← ${holdName}`))}</div>
+          <div class="grid-2" style="gap:6px;">
+            <input type="number" step="any" min="0.01" class="sf-topup-input" value="${defaultTopup > 0 ? C.fromMinor(defaultTopup, c) : ''}" placeholder="Amount (${escapeHtml(c)})" style="padding:6px 10px;" />
+            <select class="sf-topup-acc" style="padding:6px 10px;">${accOptionsHtml(f.sourceAccount, false, true, true, true, true)}</select>
+          </div>
+          <div class="sf-topup-preview" style="min-height:20px;"></div>
+          <div class="flex-row" style="gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary sf-topup-confirm" data-sf-id="${escapeHtml(f.id)}" style="min-height:38px;padding:6px 12px;font-size:12px;">${escapeHtml(local('Confirm Top Up', 'تأكيد الإيداع'))}</button>
+            <button type="button" class="btn-ghost sf-topup-cancel" data-sf-id="${escapeHtml(f.id)}" style="min-height:38px;padding:6px 10px;font-size:12px;">${escapeHtml(local('Cancel', 'إلغاء'))}</button>
+          </div>
+        </div>
+        <div class="sf-spend-form hidden" data-sf-form="${escapeHtml(f.id)}" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px;">
+          <div class="grid-2" style="gap:6px;">
+            <input type="number" step="any" min="0.01" class="sf-spend-input" value="${defaultSpend > 0 ? C.fromMinor(defaultSpend, c) : ''}" placeholder="Amount (${escapeHtml(c)})" style="padding:6px 10px;" />
+            <input type="text" class="sf-spend-note" placeholder="${escapeHtml(local('Note / Merchant (optional)', 'ملاحظة / التاجر (اختياري)'))}" style="padding:6px 10px;" />
+          </div>
+          <div class="sf-spend-preview" style="min-height:20px;"></div>
+          <div class="flex-row" style="gap:6px;flex-wrap:wrap;align-items:center;">
+            <select class="sf-spend-acc" style="flex:1;min-width:130px;padding:6px 10px;">${accOptionsHtml(f.holdingAccount, false, false, true, true, true)}</select>
+            <button type="button" class="btn-primary sf-spend-confirm" data-sf-id="${escapeHtml(f.id)}" style="min-height:38px;padding:6px 12px;font-size:12px;">${escapeHtml(local('Spend & Deduct', 'صرف وخصم'))}</button>
+            <button type="button" class="btn-ghost sf-spend-cancel" data-sf-id="${escapeHtml(f.id)}" style="min-height:38px;padding:6px 10px;font-size:12px;">${escapeHtml(local('Cancel', 'إلغاء'))}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    const bindPreview = (form, inpSel, accSel, prevSel) => {
+      if (!form) return;
+      const inp = form.querySelector(inpSel);
+      const sel = form.querySelector(accSel);
+      const prev = form.querySelector(prevSel);
+      if (!inp || !sel || !prev) return;
+      const update = () => {
+        const val = parseFloat(inp.value) || 0;
+        const minor = val > 0 ? C.toMinor(val, c) : 0;
+        prev.innerHTML = formatRemainingBalanceHtml(sel.value, minor);
+      };
+      inp.addEventListener('input', update);
+      sel.addEventListener('change', update);
+      update();
+    };
+
+    listEl.querySelectorAll('.sf-topup-form').forEach((form) => bindPreview(form, '.sf-topup-input', '.sf-topup-acc', '.sf-topup-preview'));
+    listEl.querySelectorAll('.sf-spend-form').forEach((form) => bindPreview(form, '.sf-spend-input', '.sf-spend-acc', '.sf-spend-preview'));
+
+    listEl.querySelectorAll('.sf-topup-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const tForm = listEl.querySelector(`[data-sf-topup-form="${btn.dataset.sfId}"]`);
+        const sForm = listEl.querySelector(`[data-sf-form="${btn.dataset.sfId}"]`);
+        if (sForm) sForm.classList.add('hidden');
+        if (tForm) {
+          tForm.classList.toggle('hidden');
+          const inp = tForm.querySelector('.sf-topup-input');
+          if (inp && !tForm.classList.contains('hidden')) inp.focus();
+        }
+      };
+    });
+    listEl.querySelectorAll('.sf-topup-cancel').forEach((btn) => {
+      btn.onclick = () => {
+        const form = listEl.querySelector(`[data-sf-topup-form="${btn.dataset.sfId}"]`);
+        if (form) form.classList.add('hidden');
+      };
+    });
+    listEl.querySelectorAll('.sf-topup-confirm').forEach((btn) => {
+      btn.onclick = () => {
+        const f = funds.find((x) => x.id === btn.dataset.sfId);
+        const form = listEl.querySelector(`[data-sf-topup-form="${btn.dataset.sfId}"]`);
+        const inp = form ? form.querySelector('.sf-topup-input') : null;
+        const accIn = form ? form.querySelector('.sf-topup-acc') : null;
+        if (!f || !inp || !accIn) return;
+        const val = parseFloat(inp.value);
+        if (!Number.isFinite(val) || val <= 0) { showToast(local('Enter a valid top-up amount.', 'أدخل مبلغ إيداع صحيحاً.'), false); return; }
+        const addAmt = C.toMinor(val, c);
+        const fromAccId = accIn.value;
+        const chk = canSpendFromAccount(fromAccId, addAmt);
+        if (!chk.ok) { showToast(chk.reason, false); return; }
+        const holdAccId = f.holdingAccount || fromAccId;
+        const srcName = state.accounts?.[fromAccId]?.name || fromAccId;
+        const holdName = state.accounts?.[holdAccId]?.name || holdAccId;
+        f.savedMinor += addAmt;
+        if (fromAccId !== holdAccId) {
+          logTransaction({
+            label: `Sinking Fund: ${f.name}`,
+            amountMinor: addAmt,
+            category: 'Savings',
+            account: fromAccId,
+            type: 'transfer',
+            fromAccount: fromAccId,
+            toAccount: holdAccId,
+            sfId: f.id,
+            sfAction: 'topup'
+          });
+          showToast(local(`Moved ${money(addAmt)} from ${srcName} → ${holdName} (${f.name})`, `تم تحويل ${money(addAmt)} من ${srcName} ← ${holdName}`), false);
+        } else {
+          logTransaction({
+            label: `Sinking Fund: ${f.name}`,
+            amountMinor: addAmt,
+            category: 'Savings',
+            account: holdAccId,
+            type: 'saving',
+            skipAccountAdjust: true,
+            sfId: f.id,
+            sfAction: 'topup'
+          });
+          showToast(local(`Reserved ${money(addAmt)} in ${holdName} for ${f.name}`, `تم حجز ${money(addAmt)} في ${holdName}`), false);
+        }
+        persistState(); renderAll(); renderSinkingFunds(); updateSettingsMenuMeta();
+      };
+    });
+    listEl.querySelectorAll('.sf-spend-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const sForm = listEl.querySelector(`[data-sf-form="${btn.dataset.sfId}"]`);
+        const tForm = listEl.querySelector(`[data-sf-topup-form="${btn.dataset.sfId}"]`);
+        if (tForm) tForm.classList.add('hidden');
+        if (sForm) {
+          sForm.classList.toggle('hidden');
+          const inp = sForm.querySelector('.sf-spend-input');
+          if (inp && !sForm.classList.contains('hidden')) inp.focus();
+        }
+      };
+    });
+    listEl.querySelectorAll('.sf-spend-cancel').forEach((btn) => {
+      btn.onclick = () => {
+        const form = listEl.querySelector(`[data-sf-form="${btn.dataset.sfId}"]`);
+        if (form) form.classList.add('hidden');
+      };
+    });
+    listEl.querySelectorAll('.sf-spend-confirm').forEach((btn) => {
+      btn.onclick = () => {
+        const f = funds.find((x) => x.id === btn.dataset.sfId);
+        const form = listEl.querySelector(`[data-sf-form="${btn.dataset.sfId}"]`);
+        const inp = form ? form.querySelector('.sf-spend-input') : null;
+        const noteIn = form ? form.querySelector('.sf-spend-note') : null;
+        const accIn = form ? form.querySelector('.sf-spend-acc') : null;
+        if (!f || !inp) return;
+        const val = parseFloat(inp.value);
+        if (!Number.isFinite(val) || val <= 0) { showToast(local('Enter a valid amount to deduct.', 'أدخل مبلغاً صحيحاً.'), false); return; }
+        const deduct = C.toMinor(val, c);
+        const payAcc = (accIn && accIn.value) || f.holdingAccount || 'salary';
+        const chk = canSpendFromAccount(payAcc, deduct);
+        if (!chk.ok) { showToast(chk.reason, false); return; }
+        const payAccName = state.accounts?.[payAcc]?.name || payAcc;
+        const label = (noteIn && noteIn.value.trim()) ? `${f.name}: ${noteIn.value.trim()}` : f.name;
+        f.savedMinor = Math.max(0, f.savedMinor - deduct);
+        logTransaction({
+          label,
+          amountMinor: deduct,
+          category: 'Sinking Fund',
+          account: payAcc,
+          type: 'expense',
+          sfId: f.id,
+          sfAction: 'spend'
+        });
+        showToast(local(`Spent ${money(deduct)} from ${payAccName} & deducted ${f.name}`, `تم صرف ${money(deduct)} من ${payAccName} وخصمها من ${f.name}`), false);
+        persistState(); renderAll(); renderSinkingFunds(); updateSettingsMenuMeta();
+      };
+    });
+    listEl.querySelectorAll('.sf-del-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.sinkingFunds = funds.filter((x) => x.id !== btn.dataset.sfId);
+        persistState(); renderAll(); renderSinkingFunds(); updateSettingsMenuMeta();
+      };
+    });
+  }
+
+  // --- 3. Transparent Auto-Categorization Rules Manager ---
+  function renderRulesManager() {
+    const listEl = document.getElementById('rules-list');
+    if (!listEl) return;
+    const local = (en, ar) => state.lang === 'ar' ? ar : en;
+    if (!state.customRules || typeof state.customRules !== 'object') state.customRules = {};
+    const entries = Object.entries(state.customRules);
+    if (!entries.length) {
+      listEl.innerHTML = `<p class="text-xs text-muted">${escapeHtml(local('No custom rules yet. Add a merchant keyword above to auto-categorize expenses and Bank SMS.', 'لا توجد قواعد مخصصة بعد. أضف كلمة مفتاحية للتاجر أعلاه.'))}</p>`;
+      return;
+    }
+    listEl.innerHTML = entries.map(([kw, cat]) => `<div class="cal-row">
+      <div><strong>${escapeHtml(kw)}</strong> <span class="text-xs text-muted">→ ${escapeHtml(cat)}</span></div>
+      <button type="button" class="btn-ghost rule-del-btn" data-kw="${escapeHtml(kw)}" style="min-height:36px;padding:5px 10px;font-size:12px;">✕</button>
+    </div>`).join('');
+    listEl.querySelectorAll('.rule-del-btn').forEach((btn) => {
+      btn.onclick = () => {
+        delete state.customRules[btn.dataset.kw];
+        persistState(); renderRulesManager(); updateSettingsMenuMeta();
+      };
+    });
+  }
+
   function openSettingsPage(pageKey) {
     activeSettingsPage = pageKey || null;
+    const dest = state.lang === 'ar' ? 'الإعدادات' : 'Settings';
+    document.getElementById('settings-drilldown-back').lastElementChild.textContent=dest;
     const home = document.getElementById('settings-menu-home');
     const wrap = document.getElementById('settings-drilldown-wrap');
     const titleEl = document.getElementById('settings-drilldown-title');
@@ -2012,6 +2950,9 @@
       el.classList.toggle('hidden', el.dataset.spane !== activeSettingsPage);
     });
     if (['bills', 'goals', 'loans'].includes(activeSettingsPage)) renderAccounts();
+    else if (activeSettingsPage === 'calendar') renderCashflowCalendar();
+    else if (activeSettingsPage === 'sinking') renderSinkingFunds();
+    else if (activeSettingsPage === 'rules') renderRulesManager();
     else renderSettings();
     const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -2027,18 +2968,32 @@
     const bEl = document.getElementById('menu-sub-bills');
     if (bEl) bEl.textContent = unpaid.length ? `${unpaid.length} unpaid • ${C.formatMoney(unpaid.reduce((s, b) => s + (b.amountMinor || 0), 0), c)}` : `${bills.length} recurring bills tracked`;
     const gEl = document.getElementById('menu-sub-goals');
-    if (gEl) gEl.textContent = `${goals.length} active savings ${goals.length === 1 ? 'goal' : 'goals'}`;
+    const _al = computeAccountFundAlignment();
+    const _goalShort = _al.accounts.filter((b) => b.items.some((i) => i.kind === 'goal') && b.shortfallMinor > 0).reduce((s, b) => s + b.shortfallMinor, 0);
+    if (gEl) gEl.textContent = _goalShort > 0 ? `⚠️ Shortfall ${C.formatMoney(_goalShort, c)} • ${goals.length} savings ${goals.length === 1 ? 'goal' : 'goals'}` : `${goals.length} active savings ${goals.length === 1 ? 'goal' : 'goals'}`;
     const lEl = document.getElementById('menu-sub-loans');
     if (lEl) lEl.textContent = `${loans.length} active ${loans.length === 1 ? 'record' : 'records'}`;
     const cEl = document.getElementById('menu-sub-categories');
     if (cEl) cEl.textContent = `${cats.length} spending categories`;
     const sEl = document.getElementById('menu-sub-shortcuts');
     if (sEl) sEl.textContent = `${pills.length} instant-log shortcuts`;
+    const sfEl = document.getElementById('menu-sub-sinking');
+    if (sfEl) {
+      const sfs = ensureSinkingFunds();
+      const _sfShort = _al.accounts.filter((b) => b.items.some((i) => i.kind === 'sf') && b.shortfallMinor > 0).reduce((s, b) => s + b.shortfallMinor, 0);
+      const readyCount = sfs.filter((f) => { const info = _al.itemMap.get(f); return (info ? info.backedMinor : f.savedMinor) >= f.capMinor; }).length;
+      sfEl.textContent = _sfShort > 0 ? `⚠️ Shortfall ${C.formatMoney(_sfShort, c)} • ${sfs.length} buckets` : `${sfs.length} buckets • ${readyCount} capped & ready`;
+    }
+    const rEl = document.getElementById('menu-sub-rules');
+    if (rEl) {
+      const rc = state.customRules ? Object.keys(state.customRules).length : 0;
+      rEl.textContent = rc ? `${rc} active merchant rule${rc === 1 ? '' : 's'}` : 'Auto-categorize merchants & Bank SMS';
+    }
     const salEl = document.getElementById('menu-sub-salary');
     if (salEl) salEl.textContent = `${C.formatMoney(state.salaryMinor || 0, c)} • Payday ${state.paydayDay || 25} (${state.weekendRule || 'Fri/Sat → Thu'})`;
     const curEl = document.getElementById('menu-sub-currency');
     const rm = C.REMITTANCE_WALLETS[state.remitCurrency] || C.REMITTANCE_WALLETS.PKR;
-    if (curEl) curEl.textContent = `${c} base • ${state.modules && state.modules.homeWallet ? `${rm.flag} ${rm.code} home wallet` : 'Local only'} • 32 countries`;
+    if (curEl) curEl.textContent = `${c} base • ${state.modules && state.modules.homeWallet ? `${rm.flag} ${rm.code} home currency` : 'Local only'} • 32 countries`;
     const lkEl = document.getElementById('menu-sub-lock');
     if (lkEl) lkEl.textContent = state.pinHash ? 'PIN Protection Active' : 'Off — tap to set PIN or FaceID';
     const thEl = document.getElementById('menu-sub-theme');
@@ -2050,7 +3005,7 @@
   }
 
   const PULSE_PAGE_TITLES = {
-    summary: 'Insights & Analytics',
+    summary: 'Spending reports',
     budgets: 'Monthly Budgets',
     bills: 'Upcoming Bills'
   };
@@ -2081,7 +3036,7 @@
     }
   }
   const ASSET_PAGE_TITLES = {
-    networth: 'Net Worth Breakdown',
+    networth: 'What you own and owe',
     portfolio: 'Investments & Portfolio',
     gold: 'Gold Vault',
     other: 'Other Assets'
@@ -2192,7 +3147,142 @@
   }
 
   // --- VIEW 1: PULSE RENDER (With Widget Order & Paycheck Flow Bar) ---
+  let lastCardDay=C.todayISO();
+  function refreshCardDay(){
+    if(document.hidden||lastCardDay===C.todayISO())return;
+    lastCardDay=C.todayISO();
+    renderCardAlerts();
+    if(state.activeView==='accounts')renderAccounts();
+  }
+  document.addEventListener('visibilitychange',refreshCardDay);
+  setInterval(refreshCardDay,60000);
+
+  // --- On-Device Mizan AI Spending Leakage & Savings Coach ---
+  function analyzeSpendingAI() {
+    const c = state.currency;
+    const range = getActivePeriodRange();
+    const prevRange = state.periodMode === 'cycle'
+      ? C.getCycleBounds((state.cycleOffset || 0) - 1, state.paydayDay, state.weekendRule)
+      : null;
+    const money = (n) => C.formatMoney(n, c);
+    const isAr = state.lang === 'ar';
+    const local = (en, ar) => isAr ? ar : en;
+
+    const curTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range) && isSalaryCycleSpend(t));
+    const prevTx = prevRange ? state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, prevRange) && isSalaryCycleSpend(t)) : [];
+    const totalSpent = curTx.reduce((s, t) => s + t.amountMinor, 0);
+    const prevTotal = prevTx.reduce((s, t) => s + t.amountMinor, 0);
+
+    const byCat = {};
+    curTx.forEach((t) => { const k = t.category || 'Other'; byCat[k] = (byCat[k] || 0) + t.amountMinor; });
+    const prevByCat = {};
+    prevTx.forEach((t) => { const k = t.category || 'Other'; prevByCat[k] = (prevByCat[k] || 0) + t.amountMinor; });
+
+    const sortedCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    const topCat = sortedCats[0] || null;
+
+    // Small "drip" expenses (<= 60 base units, e.g., coffee, karak, snacks, small delivery)
+    const dripThresh = C.toMinor(60, c);
+    const drips = curTx.filter((t) => t.amountMinor > 0 && t.amountMinor <= dripThresh);
+    const dripMinor = drips.reduce((s, t) => s + t.amountMinor, 0);
+
+    // Biggest category jump vs previous cycle
+    let biggestJump = null;
+    sortedCats.forEach(([cat, val]) => {
+      const prev = prevByCat[cat] || 0;
+      const diff = val - prev;
+      if (diff > 0 && (!biggestJump || diff > biggestJump.diff)) {
+        biggestJump = { cat, val, prev, diff };
+      }
+    });
+
+    // Recurring bills load
+    const billsMinor = state.modules.bills
+      ? state.bills.filter((b) => isSalaryBudgetAccount(b.account)).reduce((s, b) => s + getBillBaseMinor(b), 0)
+      : 0;
+
+    return { c, money, local, curTx, totalSpent, prevTotal, sortedCats, topCat, drips, dripMinor, biggestJump, billsMinor };
+  }
+
+  function renderAiCoach() {
+    const listEl = document.getElementById('ai-leakage-list');
+    if (!listEl) return;
+    const d = analyzeSpendingAI();
+    const titleEl = document.getElementById('ai-coach-title');
+    const subEl = document.getElementById('ai-coach-sub');
+    const toggleBtn = document.getElementById('ai-coach-toggle');
+    if (titleEl) titleEl.textContent = d.local('Spending Leakage & Savings Coach', 'مدرب كشف تسرب المصروفات والادخار');
+    if (subEl) subEl.textContent = d.local('On-device analysis of your spending pattern', 'تحليل ذكي محلي لنمط مصروفاتك');
+    if (toggleBtn) {
+      const panel = document.getElementById('ai-chat-panel');
+      const isOpen = panel && !panel.classList.contains('hidden');
+      toggleBtn.textContent = isOpen ? d.local('Hide AI', 'إخفاء') : d.local('Ask AI', 'اسأل الذكاء');
+    }
+
+    if (d.totalSpent <= 0) {
+      listEl.innerHTML = `<div class="ai-insight-row"><span>💡</span><span>${escapeHtml(d.local('Log a few expenses or paste a bank SMS to detect spending leaks and personalized saving tips.', 'سجّل بعض المصروفات أو الصق رسالة بنكية لاكتشاف تسرب المصروفات ونصائح التوفير.'))}</span></div>`;
+      return;
+    }
+
+    const items = [];
+    if (d.topCat) {
+      const [cat, amt] = d.topCat;
+      const share = Math.round((amt / d.totalSpent) * 100);
+      const save20 = Math.round(amt * 0.20);
+      items.push(`<div class="ai-insight-row"><span class="ai-dot rose"></span><span><strong>${escapeHtml(d.local('Top leak:', 'أكبر تسرب:'))} ${escapeHtml(cat)}</strong> (${share}% · <span class="tabular">${escapeHtml(d.money(amt))}</span>). ${escapeHtml(d.local('Trimming 20% saves', 'خفض 20% يوفّر'))} <strong class="tabular">${escapeHtml(d.money(save20))}${escapeHtml(d.local('/cycle', '/دورة'))}</strong>.</span></div>`);
+    }
+    if (d.drips.length >= 3) {
+      const yearly = d.dripMinor * 12;
+      items.push(`<div class="ai-insight-row"><span class="ai-dot amber"></span><span><strong>${escapeHtml(d.local('Small-spend drip:', 'تسرب المشتريات الصغيرة:'))}</strong> ${d.drips.length} ${escapeHtml(d.local('small purchases total', 'عمليات صغيرة بقيمة'))} <strong class="tabular">${escapeHtml(d.money(d.dripMinor))}</strong> (${escapeHtml(d.local('~', 'حوالي '))}<span class="tabular">${escapeHtml(d.money(yearly))}</span>${escapeHtml(d.local('/yr', '/سنة'))}).</span></div>`);
+    }
+    if (d.biggestJump && d.prevTotal > 0) {
+      items.push(`<div class="ai-insight-row"><span class="ai-dot sky"></span><span><strong>${escapeHtml(d.local('Up vs last cycle:', 'ارتفاع عن الدورة السابقة:'))}</strong> ${escapeHtml(d.biggestJump.cat)} +<span class="tabular">${escapeHtml(d.money(d.biggestJump.diff))}</span>.</span></div>`);
+    }
+    if (items.length === 1 && d.billsMinor > 0) {
+      items.push(`<div class="ai-insight-row"><span class="ai-dot emerald"></span><span><strong>${escapeHtml(d.local('Recurring bills:', 'الفواتير المتكررة:'))}</strong> <span class="tabular">${escapeHtml(d.money(d.billsMinor))}</span> ${escapeHtml(d.local('reserved each cycle. Review unused subscriptions in Settings → Bills.', 'محجوزة كل دورة. راجع الاشتراكات غير المستخدمة في الإعدادات ← الفواتير.'))}</span></div>`);
+    }
+    listEl.innerHTML = items.join('');
+  }
+
+  function answerAiQuestion(qText) {
+    const box = document.getElementById('ai-answer-box');
+    if (!box) return;
+    const d = analyzeSpendingAI();
+    const q = String(qText || '').toLowerCase();
+    let ans = '';
+
+    if (d.totalSpent <= 0) {
+      ans = d.local('You have no expenses logged in this period yet. Add expenses or import a bank SMS and ask again!', 'لا توجد مصروفات مسجلة في هذه الفترة بعد. أضف بعض العمليات ثم اسألني مجدداً!');
+    } else if (q.includes('drip') || q.includes('small') || q.includes('صغير')) {
+      ans = d.drips.length
+        ? d.local(`You made ${d.drips.length} small purchases totaling ${d.money(d.dripMinor)} this period (~${d.money(d.dripMinor * 12)}/year). Cutting just half of these saves ${d.money(Math.round(d.dripMinor / 2))} every cycle.`, `لديك ${d.drips.length} عمليات صغيرة بإجمالي ${d.money(d.dripMinor)} هذه الفترة (~${d.money(d.dripMinor * 12)} سنوياً). تقليل نصفها يوفّر ${d.money(Math.round(d.dripMinor / 2))} كل دورة.`)
+        : d.local('Nice discipline — no small-spend drip detected in this period.', 'انضباط ممتاز — لم يتم رصد تسرب من المشتريات الصغيرة في هذه الفترة.');
+    } else if (q.includes('compare') || q.includes('last') || q.includes('السابق')) {
+      if (d.prevTotal <= 0) {
+        ans = d.local('No prior cycle expenses found yet to compare against.', 'لا توجد مصروفات في الدورة السابقة للمقارنة بعد.');
+      } else {
+        const delta = d.totalSpent - d.prevTotal;
+        const pct = Math.round((Math.abs(delta) / d.prevTotal) * 100);
+        ans = delta > 0
+          ? d.local(`Spending is UP by ${d.money(delta)} (+${pct}%) vs last cycle (${d.money(d.prevTotal)}). Biggest driver: ${d.biggestJump ? d.biggestJump.cat + ' (+' + d.money(d.biggestJump.diff) + ')' : 'general spend'}.`, `مصروفاتك ارتفعت بمقدار ${d.money(delta)} (+${pct}%) مقارنة بالدورة السابقة (${d.money(d.prevTotal)}).`)
+          : d.local(`Great job — spending is DOWN by ${d.money(Math.abs(delta))} (-${pct}%) compared to last cycle (${d.money(d.prevTotal)}).`, `عمل رائع — مصروفاتك أقل بمقدار ${d.money(Math.abs(delta))} (-${pct}%) مقارنة بالدورة السابقة.`);
+      }
+    } else if (q.includes('save') || q.includes('توفير') || q.includes('ادخار')) {
+      const top2 = d.sortedCats.slice(0, 2);
+      const savePlan = top2.map(([cat, amt]) => `${cat}: -20% saves ${d.money(Math.round(amt * 0.2))}`).join(' • ');
+      const totalSave = Math.round(top2.reduce((s, [, amt]) => s + amt * 0.2, 0));
+      ans = d.local(`Fastest savings plan (${d.money(totalSave)}/cycle = ${d.money(totalSave * 12)}/year): ${savePlan}. Plus keep recurring bills (${d.money(d.billsMinor)}) audited monthly.`, `أسرع خطة توفير (${d.money(totalSave)}/دورة = ${d.money(totalSave * 12)}/سنة): ${savePlan}.`);
+    } else {
+      // Default: biggest leak summary
+      const top3 = d.sortedCats.slice(0, 3).map(([cat, amt]) => `${cat} (${d.money(amt)}, ${Math.round((amt / d.totalSpent) * 100)}%)`).join(' · ');
+      ans = d.local(`Your top spending areas this period: ${top3}. Small purchases under 60 added ${d.money(d.dripMinor)} across ${d.drips.length} transactions.`, `أكبر مجالات الصرف لديك: ${top3}. المشتريات الصغيرة أضافت ${d.money(d.dripMinor)} عبر ${d.drips.length} عمليات.`);
+    }
+    box.textContent = ans;
+    box.classList.remove('hidden');
+  }
+
   function renderPulse() {
+    renderCardAlerts();
     const c = state.currency;
     const range = getActivePeriodRange();
     const dict = C.I18N[state.lang] || C.I18N.en;
@@ -2200,7 +3290,7 @@
     document.getElementById('period-label-pill').textContent = range.label;
     document.getElementById('period-prev-btn').classList.toggle('invisible', state.periodMode !== 'cycle');
     document.getElementById('period-next-btn').classList.toggle('invisible', state.periodMode !== 'cycle');
-    document.getElementById('custom-range-bar').classList.toggle('hidden', state.periodMode !== 'custom');
+    document.getElementById('custom-range-bar').classList.toggle('hidden', !(state.periodMode === 'custom' && customRangeOpen));
     document.getElementById('custom-start-date').value = state.customStart;
     document.getElementById('custom-end-date').value = state.customEnd;
     document.getElementById('period-mode-select').value = state.periodMode || 'cycle';
@@ -2214,47 +3304,133 @@
       wCont.appendChild(el);
     });
 
+    wCont.classList.toggle('custom-layout',state.widgets.filter(w=>w.visible).map(w=>w.id).join(',')!=='shortcuts,insights,activity');
     const scopeTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
     const isCycleMode = state.periodMode === 'cycle';
-    const allPeriodIncome = scopeTx.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0);
-    const salaryPeriodIncome = scopeTx.filter((t) => t.type === 'income' && isSalaryBudgetAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+    const allPeriodIncome = scopeTx.filter((t) => t.type === 'income' && !isCreditCardAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+    const salaryPeriodIncome = scopeTx.filter((t) => t.type === 'income' && isSalaryDebitAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
     const periodIncome = isCycleMode ? salaryPeriodIncome : allPeriodIncome;
 
-    const periodSpent = scopeTx.filter((t) => isSalaryCycleSpend(t)).reduce((s, t) => s + t.amountMinor, 0);
+    const cardRefundsMinor = scopeTx.filter(t => t.type === 'income' && isCreditCardAccount(t.account)).reduce((s,t)=>s+t.amountMinor,0);
+    const periodSpent = Math.max(0, scopeTx.filter((t) => isSalaryCycleSpend(t)).reduce((s, t) => s + t.amountMinor, 0) - cardRefundsMinor);
 
     const periodSaved = scopeTx.filter((t) => isSalaryCycleSaving(t)).reduce((s, t) => s + t.amountMinor, 0);
     const periodInvested = scopeTx.filter((t) => isSalaryCycleInvestment(t)).reduce((s, t) => s + t.amountMinor, 0);
 
     const effectiveBudget = periodIncome > 0 ? periodIncome : (isCycleMode ? state.salaryAmountMinor : 0);
     const isCurrentCycle = isCycleMode && state.cycleOffset === 0;
-    const unpaidBillsMinor = (isCurrentCycle && state.modules.bills)
-      ? state.bills.filter((b) => !b.paid && isSalaryBudgetAccount(b.account)).reduce((s, b) => s + getBillBaseMinor(b), 0) : 0;
-
-    const rawLeft = effectiveBudget - periodSpent - periodSaved - periodInvested - unpaidBillsMinor;
+    const schedule=isCurrentCycle&&state.modules.bills
+      ? C.paydaySchedule(state.bills.filter(b=>isSalaryBudgetAccount(b.account))
+        .map(b=>({...b,amountMinor:getBillBaseMinor(b)})),C.todayISO(),range.endISO) : [];
+    const unpaidBillsMinor=schedule.reduce((sum,b)=>sum+b.amountMinor,0);
+    const holds=isCurrentCycle?heldMinor(isSalaryBudgetAccount):0;
+    const rawLeft = effectiveBudget - holds - periodSpent - periodSaved - periodInvested - unpaidBillsMinor;
     const nw = computeNetWorthBreakdown(c);
     const remainingBudget = Math.max(0, rawLeft);
+    const debitCashMinor=getActiveAccounts(true).filter(a=>a.type==='debit').reduce((s,a)=>s+a.balanceMinor,0);
+    const cardDebtMinor = getActiveAccounts(true).filter(a => a.type === 'credit_card').reduce((sum,a)=>sum + Math.max(0,a.balanceMinor),0);
+    const spendLimit = C.computeDailySpendLimit(remainingBudget, Math.max(1, C.diffDaysInclusive(C.todayISO(), range.endISO)), debitCashMinor, cardDebtMinor, unpaidBillsMinor+holds);
     const netWorthMinor = nw.netWorthMinor;
 
+    const local = (en,ar) => state.lang === 'ar' ? ar : en;
+document.getElementById('flow-label').textContent=local('Where my money went','أين ذهبت أموالي');
+    document.getElementById('home-totals').hidden=!isCurrentCycle;
+    document.getElementById('hero-days-left').hidden=false;
+    const paceWrap = document.getElementById('home-pace-wrap');
+    if (paceWrap) paceWrap.classList.toggle('hidden', !isCurrentCycle);
     if (isCurrentCycle) {
-      const daysLeft = Math.max(1, C.diffDaysInclusive(C.todayISO(), range.endISO));
-      document.getElementById('hero-primary-label').textContent = dict.safeToSpend;
-      document.getElementById('hero-days-left').textContent = `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
-      animateMoneyText('hero-safe-daily', Math.round(remainingBudget / daysLeft), c);
-      document.getElementById('hero-subline').innerHTML = rawLeft >= 0
-        ? `Income: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(effectiveBudget, c)}</span> • Safe left: <span class="sensitive tabular fw-bold" style="color:#6EE7B7;">${C.formatMoney(rawLeft, c)}</span>`
-        : `Income: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(effectiveBudget, c)}</span> • Over by: <span class="sensitive tabular fw-bold" style="color:#FDA4AF;">${C.formatMoney(Math.abs(rawLeft), c)}</span>`;
+      const set=(id,value)=>{ const el=document.getElementById(id); if(el) el.textContent=value; };
+      const money=n=>C.formatMoney(n,c);
+      const cashBeforeBills=debitCashMinor-cardDebtMinor-holds;
+      const safeAfterBills=cashBeforeBills-unpaidBillsMinor;
+      const gap=unpaidBillsMinor-cashBeforeBills;
+      const daysLeft=Math.max(1, C.diffDaysInclusive(C.todayISO(), range.endISO));
+      const totalCycleDays=Math.max(1, C.diffDaysInclusive(range.startISO, range.endISO));
+      const elapsedDays=Math.min(totalCycleDays, Math.max(1, C.diffDaysInclusive(range.startISO, C.todayISO())));
+      const elapsedPct=Math.min(100, Math.round((elapsedDays / totalCycleDays) * 100));
+      const spendBase=Math.max(1, effectiveBudget - unpaidBillsMinor, effectiveBudget);
+      const spentPct=effectiveBudget > 0 ? Math.min(100, Math.round((periodSpent / spendBase) * 100)) : 0;
+
+      set('hero-days-left', local(`${daysLeft} ${daysLeft===1?'day':'days'} left`, `متبقي ${daysLeft} يوم`));
+      set('hero-primary-label', local('Safe to spend','المتاح للصرف بأمان'));
+      set('hero-balance', money(Math.max(0, safeAfterBills)));
+
+      const dailyTag = `${money(spendLimit.dailyMinor)}${local('/day','/يوم')}`;
+      const note = gap > 0
+        ? local(`Short ${money(gap)} for upcoming recurring bills & payments.`, `تحتاج إلى ${money(gap)} إضافية لتغطية الفواتير المتكررة.`)
+        : !effectiveBudget && !cashBeforeBills && !periodSpent
+          ? local('Tap + and choose Income to get started.','اضغط + واختر الدخل للبدء.')
+          : local(`After recurring bills, card debt & holds • ${dailyTag}`, `بعد الفواتير المتكررة والبطاقات والمبالغ المعلقة • ${dailyTag}`);
+      set('hero-subline', note);
+
+      // Payday Pace Bar
+      const paceFill = document.getElementById('home-pace-fill');
+      const paceMarker = document.getElementById('home-pace-marker');
+      const paceStatus = spentPct <= elapsedPct + 5
+        ? local('On track','ضمن المسار')
+        : spentPct <= 92
+          ? local('Ahead of pace','أسرع من الوتيرة')
+          : local('Near limit','قريب من الحد');
+      set('home-pace-label', effectiveBudget > 0
+        ? local(`${spentPct}% spent • ${paceStatus}`, `تم صرف ${spentPct}% • ${paceStatus}`)
+        : local('Add salary/income to track pace', 'أضف الراتب لتتبع وتيرة الصرف'));
+      set('home-pace-day', local(`Day ${elapsedDays} of ${totalCycleDays}`, `اليوم ${elapsedDays} من ${totalCycleDays}`));
+      if (paceFill) {
+        paceFill.style.width = `${spentPct}%`;
+        paceFill.style.background = spentPct > 92 ? 'var(--rose, #FB7185)' : (spentPct > elapsedPct + 5 ? 'var(--amber, #F59E0B)' : 'var(--accent)');
+      }
+      if (paceMarker) paceMarker.style.insetInlineStart = `${elapsedPct}%`;
+
+      const row=(key,title,n)=>{
+        set('home-'+key+'-label',title);
+        set('home-'+key,money(n));
+      };
+      row('income',local('In','الدخل'),periodIncome);
+      row('expenses',local('Out','المصروف'),periodSpent);
+      row('savings',local('Saved','المدخرات'),periodSaved);
+      row('bills',local('Recurring bills','الفواتير المتكررة'),unpaidBillsMinor);
+      row('daily',local('Daily budget','المتاح اليوم'),spendLimit.dailyMinor);
+
+      // Render Upcoming Recurring Bills strip directly on Home
+      const upWrap = document.getElementById('home-upcoming-wrap');
+      const upStrip = document.getElementById('home-upcoming-strip');
+      const upTitle = document.getElementById('lbl-home-upcoming');
+      const upBtn = document.getElementById('home-upcoming-plan-btn');
+      if (upTitle) upTitle.textContent = local('Upcoming Recurring Bills', 'الفواتير المتكررة القادمة');
+      if (upBtn) upBtn.textContent = local('Manage Bills →', 'إدارة الفواتير ←');
+      if (upWrap && upStrip) {
+        if (schedule.length > 0) {
+          upWrap.classList.remove('hidden');
+          upStrip.innerHTML = schedule.slice(0, 5).map((b) => {
+            const dLeft = Math.max(0, C.diffDaysInclusive(C.todayISO(), b.dueISO) - 1);
+            const dueLbl = dLeft === 0 ? local('Due today', 'تستحق اليوم') : local(`In ${dLeft}d`, `خلال ${dLeft} يوم`);
+            return `<div class="home-bill-pill">
+              <div class="hbp-top"><span>${escapeHtml(dueLbl)}</span><span>📅</span></div>
+              <div class="hbp-name">${escapeHtml(b.name || 'Recurring Bill')}</div>
+              <div class="hbp-amt tabular">${escapeHtml(money(b.amountMinor))}</div>
+            </div>`;
+          }).join('');
+        } else {
+          upWrap.classList.add('hidden');
+          upStrip.innerHTML = '';
+        }
+      }
     } else if (state.periodMode === 'all') {
-      document.getElementById('hero-primary-label').textContent = 'All-Time Total Expenses';
+      const upWrap = document.getElementById('home-upcoming-wrap');
+      if (upWrap) upWrap.classList.add('hidden');
+      document.getElementById('hero-primary-label').textContent = 'Total spent';
       document.getElementById('hero-days-left').textContent = 'All Time';
-      animateMoneyText('hero-safe-daily', periodSpent, c);
-      document.getElementById('hero-subline').innerHTML = `All-Time Income: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span> • Net Retained: <span class="sensitive tabular fw-bold" style="color:#6EE7B7;">${C.formatMoney(periodIncome - periodSpent, c)}</span>`;
+      document.getElementById('hero-balance').textContent=C.formatMoney(periodSpent,c);
+      document.getElementById('hero-subline').innerHTML = `All-Time Income: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span> • Money left: <span class="sensitive tabular fw-bold" style="color:#6EE7B7;">${C.formatMoney(periodIncome - periodSpent, c)}</span>`;
     } else {
-      document.getElementById('hero-primary-label').textContent = state.periodMode === 'year' ? 'Year Net Retained' : 'Period Net Retained';
+      const upWrap = document.getElementById('home-upcoming-wrap');
+      if (upWrap) upWrap.classList.add('hidden');
+      document.getElementById('hero-primary-label').textContent = state.periodMode === 'year' ? 'Income minus spending this year' : 'Income minus spending';
       document.getElementById('hero-days-left').textContent = range.label;
-      animateMoneyText('hero-safe-daily', periodIncome - periodSpent, c);
+      document.getElementById('hero-balance').textContent=C.formatMoney(periodIncome-periodSpent,c);
       document.getElementById('hero-subline').innerHTML = `Income in period: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span>`;
     }
-    animateMoneyText('hero-net-worth', netWorthMinor, c);
+
 
     // Paycheck Flow Proportional Bar
     const flowTotal = Math.max(1, effectiveBudget, periodSpent + periodSaved + periodInvested + unpaidBillsMinor);
@@ -2267,7 +3443,7 @@
     ].filter((s) => s.val > 0);
     const track = document.getElementById('alloc-track');
     const readout = document.getElementById('alloc-hover-readout');
-    readout.textContent = effectiveBudget > 0 ? `${Math.round(((periodSaved + periodInvested) / effectiveBudget) * 100)}% wealth rate` : 'No income yet';
+    readout.textContent = effectiveBudget > 0 ? `${Math.round(((periodSaved + periodInvested) / effectiveBudget) * 100)}% saved or invested` : 'No income yet';
     track.innerHTML = segs.map((s, idx) => {
       const wPct = Math.max(3, (s.val / flowTotal) * 100);
       return `<div class="alloc-seg" data-seg-idx="${idx}" style="width:${wPct}%; background:${s.color};" title="${s.label}: ${C.formatMoney(s.val, c)}"></div>`;
@@ -2280,6 +3456,7 @@
     });
 
     const pctOf = (val) => effectiveBudget > 0 ? `${Math.round((val / effectiveBudget) * 100)}% of income` : '—';
+    renderAiCoach();
     document.getElementById('stat-period-spent').textContent = C.formatMoney(periodSpent, c);
     document.getElementById('stat-period-spent-pct').textContent = pctOf(periodSpent);
     document.getElementById('stat-period-saved').textContent = C.formatMoney(periodSaved, c);
@@ -2294,11 +3471,14 @@
     const pillsRow = document.getElementById('quick-pills-row');
     pillsRow.innerHTML = state.shortcuts.length
       ? state.shortcuts.map((p) => `<button type="button" data-pill-id="${p.id}" class="shortcut-pill"><span>${escapeHtml(p.icon)}</span><span>${escapeHtml(p.label)}</span><span class="tabular text-accent">${C.formatMoney(p.amountMinor, c)}</span></button>`).join('')
-      : '<span class="text-xs text-muted">No shortcuts yet — click + Customize Shortcuts.</span>';
+      : '<span class="text-xs text-muted">Use Manage to pin frequent payments.</span>';
     pillsRow.querySelectorAll('.shortcut-pill').forEach((btn) => btn.addEventListener('click', () => {
       const sc = state.shortcuts.find((x) => x.id === btn.dataset.pillId);
       if (!sc) return;
-      logTransaction({ label: sc.label, amountMinor: sc.amountMinor, category: sc.cat, account: state.accounts[sc.account] ? sc.account : 'salary', type: 'expense', dateISO: C.todayISO() });
+      const pillAcc = state.accounts[sc.account] ? sc.account : 'salary';
+      const chk = canSpendFromAccount(pillAcc, sc.amountMinor);
+      if (!chk.ok) { showToast(chk.reason, false); return; }
+      logTransaction({ label: sc.label, amountMinor: sc.amountMinor, category: sc.cat, account: pillAcc, type: 'expense', dateISO: C.todayISO() });
     }));
 
     // Budgets (Sorted from Most Spent → Lowest, with Remaining/Over & Tap-to-Filter)
@@ -2338,28 +3518,28 @@
     const pSubSum = document.getElementById('pulse-row-sub-summary');
     const pValSum = document.getElementById('pulse-row-val-summary');
     const wealthRate = periodIncome > 0 ? Math.round(((periodSaved + periodInvested) / periodIncome) * 100) : 0;
-    if (pSubSum) pSubSum.textContent = `Spending donut, 6-cycle cash flow & monthly insights`;
+    if (pSubSum) pSubSum.textContent = `See what you spent and compare recent months`;
     if (pValSum) pValSum.textContent = `${wealthRate}% saved`;
 
     const budgetedCats = state.categories.filter((k) => k.budgetMinor > 0);
     const overCats = budgetedCats.filter((k) => (spentByCat[k.name] || 0) > k.budgetMinor).length;
     const pSubBud = document.getElementById('pulse-row-sub-budgets');
     const pValBud = document.getElementById('pulse-row-val-budgets');
-    if (pSubBud) pSubBud.textContent = `${budgetedCats.length} categories with monthly caps`;
+    if (pSubBud) pSubBud.textContent = !budgetedCats.length ? 'Set a monthly limit for a category' : `${budgetedCats.length} categories with monthly caps`;
     if (pValBud) {
-      pValBud.textContent = overCats > 0 ? `${overCats} over cap` : 'All on track';
+      pValBud.textContent = !budgetedCats.length ? 'Set up' : overCats > 0 ? `${overCats} over cap` : 'All on track';
       pValBud.className = `text-xs fw-bold ${overCats > 0 ? 'text-rose' : 'text-accent'}`;
     }
 
     const pSubBill = document.getElementById('pulse-row-sub-bills');
     const pValBill = document.getElementById('pulse-row-val-bills');
     const unpaidMinor = unpaid.reduce((s, b) => s + (b.amountMinor || 0), 0);
-    if (pSubBill) pSubBill.textContent = unpaid.length ? `${unpaid.length} unpaid bill${unpaid.length === 1 ? '' : 's'} due this cycle` : 'All bills paid this cycle';
-    if (pValBill) pValBill.textContent = unpaid.length ? C.formatMoney(unpaidMinor, c) : 'Paid';
+    if (pSubBill) pSubBill.textContent = !state.bills.length ? 'Add your first upcoming bill' : unpaid.length ? `${unpaid.length} unpaid bill${unpaid.length === 1 ? '' : 's'} due this cycle` : 'All bills paid this cycle';
+    if (pValBill) pValBill.textContent = !state.bills.length ? 'Set up' : unpaid.length ? C.formatMoney(unpaidMinor, c) : 'Paid';
 
     document.getElementById('pulse-panel-summary').classList.toggle('hidden', pulseMiddleTab !== 'summary');
-    document.getElementById('pulse-panel-budgets').classList.toggle('hidden', pulseMiddleTab !== 'budgets');
-    document.getElementById('pulse-panel-bills').classList.toggle('hidden', pulseMiddleTab !== 'bills');
+    document.getElementById('pulse-panel-budgets').classList.toggle('hidden', !['summary','budgets'].includes(pulseMiddleTab));
+    document.getElementById('pulse-panel-bills').classList.toggle('hidden', !state.modules.bills||!['summary','bills'].includes(pulseMiddleTab));
     if (pulseMiddleTab === 'summary') renderPulseAnalytics(scopeTx, c);
     document.getElementById('edit-cats-shortcut').textContent = pulseMiddleTab === 'budgets' ? 'Edit Budgets ›' : (pulseMiddleTab === 'bills' ? 'All Bills ›' : '');
 
@@ -2381,7 +3561,7 @@
     const elapsedDays = state.periodMode === 'cycle' ? Math.max(1, C.diffDaysInclusive(range.startISO, C.todayISO())) : 30;
     const daysLeft = state.periodMode === 'cycle' ? Math.max(1, C.diffDaysInclusive(C.todayISO(), range.endISO)) : 1;
     const actualDaily = Math.round(periodSpent / elapsedDays);
-    const safeDaily = Math.round(remainingBudget / daysLeft);
+    const safeDaily = isCurrentCycle ? spendLimit.dailyMinor : Math.round(remainingBudget / daysLeft);
 
     let cycleCompNote = `Limit: <strong class="sensitive">${C.formatMoney(safeDaily, c)}/d</strong>`;
     if (state.periodMode === 'cycle') {
@@ -2404,7 +3584,7 @@
     intelBody.innerHTML = `
       <div class="intel-grid">
         <div class="intel-tile">
-          <div class="text-xxs text-muted fw-bold">Backup Savings</div>
+          <div class="text-xxs text-muted fw-bold">Months of spending covered</div>
           <div class="sensitive tabular fw-extra text-accent" style="font-size:17px; margin-top:3px;">${runwayMonths.toFixed(1)} mo</div>
           <div class="text-xxs text-muted" style="margin-top:2px;">${C.formatMoney(liquidCash, c)} in cash</div>
         </div>
@@ -2416,7 +3596,7 @@
         <div class="intel-tile">
           <div class="text-xxs text-muted fw-bold">Left After Bills</div>
           <div class="sensitive tabular fw-extra ${rawLeft >= 0 ? 'text-accent' : 'text-rose'}" style="font-size:17px; margin-top:3px;">${rawLeft >= 0 ? C.formatMoney(rawLeft, c) : '-' + C.formatMoney(Math.abs(rawLeft), c)}</div>
-          <div class="text-xxs text-muted" style="margin-top:2px;">${unpaidList.length ? `${unpaidList.length} unpaid (${C.formatMoney(unpaidBillsMinor, c)})` : 'All bills paid ✓'}</div>
+          <div class="text-xxs text-muted" style="margin-top:2px;">${unpaidList.length ? `${unpaidList.length} unpaid (${C.formatMoney(unpaidList.reduce((sum,b)=>sum+getBillBaseMinor(b),0), c)})` : 'All bills paid ✓'}</div>
         </div>
         <div class="intel-tile">
           <div class="text-xxs text-muted fw-bold">Spent Most On</div>
@@ -2469,7 +3649,7 @@
     }
     listEl.innerHTML = visibleTx.length
       ? renderTxRowsHtml(visibleTx) + moreBtnHtml
-      : `<div class="empty-state-box"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="8" stroke="var(--accent)" stroke-width="2" stroke-opacity="0.65"/><path d="M14 22h20M14 29h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/><circle cx="34" cy="29" r="3" fill="var(--accent)"/></svg><div class="text-xs text-muted">No entries match this period/filter. Tap <strong>2-Tap Log</strong> to record one.</div></div>`;
+      : `<div class="empty-state-box"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="8" stroke="var(--accent)" stroke-width="2" stroke-opacity="0.65"/><path d="M14 22h20M14 29h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/><circle cx="34" cy="29" r="3" fill="var(--accent)"/></svg><div class="text-xs text-muted">No matching entries. Use <strong>+</strong> to add a transaction.</div></div>`;
     const toggleTxBtn = document.getElementById('toggle-all-tx-btn');
     if (toggleTxBtn) toggleTxBtn.addEventListener('click', () => {
       if (!showAllActivity) { showAllActivity = true; txPageLimit = 50; }
@@ -2553,6 +3733,9 @@
             return false;
           }
         }
+        if(tx.remittance && (C.toMinor(newAmt,c)!==tx.amountMinor||fd.get('fromAccount')!==tx.fromAccount||fd.get('toAccount')!==tx.toAccount)){
+          showToast('To change a transfer rate or amount, delete and record it again.');return false;
+        }
         const prevAutoLabel = hasTransferEnds ? `Transfer: ${accountLabel(tx.fromAccount)} → ${accountLabel(tx.toAccount)}` : '';
         applyTxToAccount(tx, -1);
         const enteredLabel = (fd.get('label') || '').trim();
@@ -2594,20 +3777,127 @@
   }
 
   // --- VIEW 2: WALLETS & PLANS RENDER ---
+  const cardText=(en,ar)=>state.lang==='ar'?ar:en;
+  function cardDate(iso){
+    return C.parseISO(iso).toLocaleDateString({ar:'ar-QA'}[state.lang]||'en-GB',{day:'numeric',month:'short',year:'numeric'});
+  }
+  function cardStatus(acc,p){
+    const t=cardText, due=acc.statement.due,today=C.todayISO();
+    if(!p.remaining)return t('Statement paid','تم سداد الكشف');
+    if(due<today)return p.minimum?t('Minimum overdue','تأخر الحد الأدنى'):t('Due date','تاريخ الاستحقاق')+' · '+cardDate(due);
+    return due===today?t('Due today','مستحق اليوم'):t('Due ','موعد الدفع ')+cardDate(due);
+  }
+  function renderCardAlerts(){
+    const root=document.getElementById('card-alerts');
+    root.replaceChildren();
+    for(const acc of getActiveAccounts().filter(a=>a.type==='credit_card')){
+      const p=C.cardProgress(acc,state.transactions);
+      if(!p?.remind)continue;
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='card-surface sensitive card-alert';
+      btn.textContent=acc.name+' · '+cardStatus(acc,p)+' · '+(p.minimum?cardText('Minimum ','الحد الأدنى ')+C.formatMoney(p.minimum,state.currency):cardText('Minimum covered','تمت تغطية الحد الأدنى'));
+      btn.onclick=()=>{
+        state.selectedWalletId=acc.id;
+        setActiveView('accounts');renderAccounts();
+        document.querySelector('#wallet-cards-grid .selected-wallet')?.scrollIntoView?.({block:'nearest'});
+      };
+      root.append(btn);
+    }
+  }
+  function statementPanel(acc){
+    const t=cardText,p=C.cardProgress(acc,state.transactions),s=acc.statement;
+    const money=n=>C.formatMoney(n,state.currency);
+    const button=(action,label)=>`<button type="button" class="btn-secondary" data-stmt="${action}">${label}</button>`;
+    const calendar=p?.remaining && s.lead>=0 && s.due>=C.todayISO();
+    return `<div class="card-statement">
+      ${p?`<strong class="sensitive">${cardStatus(acc,p)}</strong>
+        <div class="sensitive">${t('Statement left to pay','المتبقي من الكشف')} · ${money(p.remaining)}</div>
+        ${p.remaining?`<div class="sensitive">${p.minimum?t('Minimum left','الحد الأدنى المتبقي')+' · '+money(p.minimum):t('Minimum covered','تمت تغطية الحد الأدنى')}</div>`:''}
+        <small class="sensitive">${cardDate(s.issued)} · ${money(s.total)} · ${t('Paid','المدفوع')} ${money(p.paid)}</small>`:''}
+      <div class="statement-actions">
+        ${button('edit',p?t('Edit statement','تعديل الكشف'):t('Add statement','إضافة كشف'))}
+        ${(acc.balanceMinor>0||p?.remaining)?button('pay',t('Record payment','تسجيل دفعة')):''}
+        ${calendar?button('calendar',t('Add to calendar','أضف للتقويم')):''}
+      </div></div>`;
+  }
+  function editStatement(acc){
+    const t=cardText,c=state.currency,p=C.cardProgress(acc,state.transactions),s=p?acc.statement:null;
+    const field=(key,label,type,value,attrs='')=>`<label class="field-label">${label}<input required name="${key}" type="${type}" value="${value}" ${attrs}></label>`;
+    const amount=(key,label)=>field(key,label+' ('+c+')','number',s?C.fromMinor(s[key],c):'','min="0" step="any" inputmode="decimal"');
+    openEditModal(t('Latest card statement','آخر كشف للبطاقة'),`
+      <p>${t('Copy the original amounts from your bank statement. Saving replaces the previous statement for this card. It does not change your balance.','أدخل المبالغ الأصلية من كشف البنك. يحل الكشف الجديد محل السابق دون تغيير الرصيد.')}</p>
+      ${field('issued',t('Statement date','تاريخ الكشف'),'date',s?.issued||'','max="'+C.todayISO()+'"')}
+      ${field('due',t('Payment due date','آخر موعد للدفع'),'date',s?.due||'')}
+      ${amount('total',t('Full statement amount','إجمالي الكشف'))}
+      ${amount('minimum',t('Minimum payment','الحد الأدنى للدفع'))}
+      <label class="field-label">${t('Remind me in Mizan','ذكّرني في ميزان')}
+      <select name="lead">${[7,3,1,0,-1].map(n=>`<option value="${n}" ${(s?.lead??3)===n?'selected':''}>${n===-1?t('Off','إيقاف'):n===0?t('On the due date','يوم الاستحقاق'):t(n===1?'1 day before':n+' days before','قبل '+n+' أيام',n+' دن پہلے')}</option>`).join('')}</select></label>
+      <small>${t('Only recorded transfers to this card after the statement date count as payments. Check same-day payments and refunds with your bank.','نحسب التحويلات المسجلة للبطاقة بعد تاريخ الكشف فقط. راجع البنك للدفعات في نفس اليوم والمبالغ المستردة.')}</small>
+      <p id="stmt-error" role="alert"></p>
+      ${s?'<button type="button" class="btn-secondary" id="stmt-remove">'+t('Remove statement','حذف الكشف')+'</button>':''}`,fd=>{
+        const read=k=>{
+          const x=Number(fd.get(k)),n=C.toMinor(x,c);
+          return fd.get(k)!==''&&C.fromMinor(n,c)===x?n:NaN;
+        };
+        const statement={issued:fd.get('issued'),due:fd.get('due'),total:read('total'),minimum:read('minimum'),lead:Number(fd.get('lead'))};
+        if(!C.cardProgress({statement},[])){
+          document.getElementById('stmt-error').textContent=t('Check the dates and amounts. The due date must follow the statement date. The minimum cannot exceed the full amount.','تحقق من التواريخ والمبالغ. يجب أن يكون الاستحقاق بعد الكشف وألا يتجاوز الحد الأدنى الإجمالي.');
+          return false;
+        }
+        acc.statement=statement;
+      },t('Save statement','حفظ الكشف'));
+    if(s)document.getElementById('stmt-remove').onclick=()=>{
+      if(!window.confirm(t('Remove this statement and its in-app reminder? Recorded payments stay.','حذف الكشف والتذكير مع إبقاء المدفوعات؟')))return;
+      delete acc.statement;closeEditModal();renderAll();
+    };
+  }
+
   function renderAccounts() {
     const c = state.currency;
     const cMeta = C.CURRENCIES[c];
     const rMeta = C.REMITTANCE_WALLETS[state.remitCurrency] || C.REMITTANCE_WALLETS.PKR;
     const crossRate = Number(state.customRemitRate) || (rMeta.usdRate / cMeta.usdRate);
 
-    document.getElementById('wallet-cards-grid').innerHTML = getActiveAccounts(true).map((acc) => {
+    const liveAccounts=getActiveAccounts(true);
+    const totalFor=types=>liveAccounts.filter(a=>types.includes(a.type)).reduce((sum,a)=>sum+a.balanceMinor,0);
+    const names=state.lang==='ar'?['النقد','المدخرات','بطاقات الائتمان']:['Debit','Savings','Card balance'];
+    document.getElementById('wallet-summary').innerHTML=['debit','savings','credit_card'].map((type,i)=>`<div><span>${names[i]}</span><strong class="sensitive tabular">${C.formatMoney(totalFor([type]),c)}</strong></div>`).join('');
+    const grid=document.getElementById('wallet-cards-grid');
+    grid.after(document.getElementById('wallet-inspector-card'));
+    const accAlignment = computeAccountFundAlignment();
+    grid.innerHTML = getActiveAccounts(true).map((acc) => {
       let subLine = acc.accountNumber ? `Acct: ${escapeHtml(acc.accountNumber)}` : '';
       let extraBar = '', actionBtn = '';
+      if (acc.type !== 'credit_card') {
+        const b = accAlignment.byAcc[acc.id];
+        const totalAlloc = b ? b.allocatedMinor : 0;
+        if (totalAlloc > 0) {
+          const bal = Math.max(0, acc.balanceMinor || 0);
+          const freeMinor = Math.max(0, bal - totalAlloc);
+          const shortMinor = b ? b.shortfallMinor : 0;
+          const pctRes = bal > 0 ? Math.min(100, Math.round((totalAlloc / bal) * 100)) : 100;
+          extraBar = `<div class="wallet-alloc-strip">
+            <div class="wallet-alloc-bar"><div class="wallet-alloc-fill${shortMinor > 0 ? ' is-short' : ''}" style="width:${pctRes}%;"></div></div>
+            <div class="wallet-alloc-row">
+              <span class="wallet-alloc-item"><span class="wallet-alloc-lbl">Reserved</span><span class="wallet-alloc-val sensitive">${C.formatMoney(totalAlloc, c)}</span></span>
+              <span class="wallet-alloc-item">
+                ${shortMinor > 0
+                  ? `<span class="wallet-alloc-val is-short sensitive">Short ${C.formatMoney(shortMinor, c)}</span>`
+                  : `<span class="wallet-alloc-lbl">Free</span><span class="wallet-alloc-val${freeMinor > 0 ? ' is-free' : ''} sensitive">${C.formatMoney(freeMinor, c)}</span>`}
+                <span class="wallet-alloc-chev">›</span>
+              </span>
+            </div>
+          </div>`;
+        }
+      }
       if (acc.type === 'credit_card') {
-        const util = acc.limitMinor > 0 ? Math.min(100, Math.round((acc.balanceMinor / acc.limitMinor) * 100)) : 0;
-        subLine = `Bill • ${util}% of ${C.formatMoney(acc.limitMinor, c)} limit${acc.accountNumber ? ` • ${escapeHtml(acc.accountNumber)}` : ''}`;
+        const pending=heldMinor(id=>id===acc.id);
+        const used=acc.balanceMinor+pending;
+        const util=acc.limitMinor>0?Math.max(0,Math.min(100,Math.round(used*100/acc.limitMinor))):0;
+        subLine = `${C.formatMoney(Math.max(0,acc.limitMinor-used),c)} available of ${C.formatMoney(acc.limitMinor, c)} limit${pending?` · ${C.formatMoney(pending,c)} pending`:''}${acc.accountNumber ? ` • ${escapeHtml(acc.accountNumber)}` : ''}`;
         extraBar = `<div class="progress-track" style="margin-top:10px; background:rgba(255,255,255,0.16);"><div class="progress-fill" style="width:${util}%; background:#C084FC;"></div></div>`;
-        actionBtn = `<button type="button" data-pay-cc="${acc.id}" class="pay-cc-btn btn-white" style="margin-top:12px; min-height:32px; font-size:11.5px;">Pay Card Bill</button>`;
+        actionBtn = statementPanel(acc);
       } else if (isRemitAccount(acc)) {
         const wInfo = getRemitWalletInfo(acc);
         const homeVal = (C.fromMinor(acc.balanceMinor, c) * wInfo.crossRate).toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -2616,7 +3906,7 @@
       }
       const delBtn = !acc.isDefault ? `<button type="button" data-del-acc="${acc.id}" aria-label="Delete account" class="del-acc-btn" style="padding:5px; border-radius:8px; background:rgba(244,63,94,0.28); color:#fff;">${C.icon('trash', 13)}</button>` : '';
       const selectedCls = state.selectedWalletId === acc.id ? 'selected-wallet' : '';
-      return `<div class="wallet-card ${acc.style || 'wallet-savings'} ${selectedCls}" data-wallet-card="${acc.id}">
+      return `<div tabindex="0" class="wallet-card ${acc.style || 'wallet-savings'} ${selectedCls}" data-wallet-card="${acc.id}">
         <div class="flex-between">
           <span class="text-xs fw-bold" style="color:rgba(255,255,255,0.9);">${isRemitAccount(acc) ? `${getRemitWalletInfo(acc).meta.flag} ` : ''}${escapeHtml(acc.name)}</span>
           <div class="flex-row" style="gap:6px;">
@@ -2625,29 +3915,71 @@
             ${delBtn}
           </div>
         </div>
-        <div class="sensitive tabular fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:14px;">${C.formatMoney(acc.balanceMinor, c)}</div>
-        <div class="text-xs" style="color:rgba(255,255,255,0.78); margin-top:4px;">${subLine}</div>
+        <div class="sensitive tabular fw-extra" style="font-size:26px; letter-spacing:-0.02em; margin-top:14px;">${acc.type==='credit_card'?(acc.balanceMinor<0?cardText('In credit','رصيد دائن'):cardText('You owe','عليك'))+' · ':''}${C.formatMoney(acc.type==='credit_card'?Math.abs(acc.balanceMinor):acc.balanceMinor, c)}</div>
+        <div class="text-xs sensitive" style="color:rgba(255,255,255,0.78); margin-top:4px;">${subLine}</div>
         ${extraBar}${actionBtn}
       </div>`;
     }).join('');
 
+    document.querySelectorAll('[data-wallet-card]').forEach(card=>card.addEventListener('keydown',e=>{
+      if(e.target===card && (e.key==='Enter'||e.key===' ')){e.preventDefault();card.click()}
+    }));
     // Tactile card click opens Wallet Inspector
     document.querySelectorAll('[data-wallet-card]').forEach((card) => card.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
       const id = card.dataset.walletCard;
       state.selectedWalletId = state.selectedWalletId === id ? null : id;
       renderAccounts();
+      if(state.selectedWalletId) document.getElementById('wallet-inspector-card').scrollIntoView?.({block:'nearest'});
     }));
 
     const insp = document.getElementById('wallet-inspector-card');
     if (state.selectedWalletId && state.accounts[state.selectedWalletId]) {
       const acc = state.accounts[state.selectedWalletId];
+      walletCheck(acc,c);
       const accTx = state.transactions.filter((t) => t.account === acc.id || t.fromAccount === acc.id || t.toAccount === acc.id).sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 8);
-      insp.classList.remove('hidden');
-      document.getElementById('wallet-inspector-title').textContent = `${acc.name} — Recent Activity`;
-      document.getElementById('wallet-inspector-sub').textContent = `Showing latest ${accTx.length} entries on this card`;
+      grid.querySelector('.selected-wallet')?.after(insp);insp.classList.remove('hidden');
+      document.getElementById('wallet-inspector-title').textContent = `${acc.name}`;
+      document.getElementById('wallet-inspector-sub').textContent = `Allocation breakdown & latest ${accTx.length} entries`;
+      const allocBox = document.getElementById('wallet-inspector-alloc');
+      if (allocBox) {
+        if (acc.type === 'credit_card') {
+          allocBox.innerHTML = '';
+        } else {
+          const b = accAlignment.byAcc[acc.id];
+          const sfItems = b ? b.items.filter((i) => i.kind === 'sf') : [];
+          const gItems = b ? b.items.filter((i) => i.kind === 'goal') : [];
+          const sfAlloc = b ? b.sinkingAllocatedMinor : 0;
+          const gAlloc = b ? b.goalsAllocatedMinor : 0;
+          const freeMinor = Math.max(0, (acc.balanceMinor || 0) - sfAlloc - gAlloc);
+          const shortMinor = b ? b.shortfallMinor : 0;
+          allocBox.innerHTML = `<div style="padding:11px 13px;border-radius:12px;background:var(--bg-elevated);border:1px solid ${shortMinor > 0 ? 'rgba(245,158,11,0.42)' : 'var(--border)'};display:flex;flex-direction:column;gap:8px;">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+              <div>
+                <div class="text-xxs text-muted">Sinking Funds</div>
+                <div class="sensitive tabular fw-bold" style="font-size:13.5px;margin-top:2px;">${C.formatMoney(sfAlloc, c)}</div>
+              </div>
+              <div>
+                <div class="text-xxs text-muted">Savings Goals</div>
+                <div class="sensitive tabular fw-bold" style="font-size:13.5px;margin-top:2px;">${C.formatMoney(gAlloc, c)}</div>
+              </div>
+              <div>
+                <div class="text-xxs" style="color:${shortMinor > 0 ? '#b45309' : 'var(--accent)'};font-weight:700;">${shortMinor > 0 ? '⚠️ Shortfall' : 'Free Cash'}</div>
+                <div class="sensitive tabular fw-bold" style="font-size:13.5px;margin-top:2px;color:${shortMinor > 0 ? '#b45309' : 'var(--accent)'};">${C.formatMoney(shortMinor > 0 ? shortMinor : freeMinor, c)}</div>
+              </div>
+            </div>
+            ${(sfItems.length || gItems.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
+              ${sfItems.map((i) => `<span class="tag-chip tag-gold" style="font-size:11px;">🪣 ${escapeHtml(i.ref.name)}: ${C.formatMoney(i.allocatedMinor, c)}</span>`).join('')}
+              ${gItems.map((i) => `<span class="tag-chip tag-emerald" style="font-size:11px;">🎯 ${escapeHtml(i.ref.name)}: ${C.formatMoney(i.allocatedMinor, c)}</span>`).join('')}
+            </div>` : '<div class="text-xxs text-muted">No Sinking Funds or Savings Goals linked to this account yet.</div>'}
+            ${shortMinor > 0 ? `<button type="button" id="insp-sync-acc-btn" class="btn-primary" style="align-self:flex-start;min-height:32px;padding:4px 11px;font-size:11.5px;">Sync Allocations to ${C.formatMoney(Math.max(0, acc.balanceMinor || 0), c)}</button>` : ''}
+          </div>`;
+          const syncBtn = document.getElementById('insp-sync-acc-btn');
+          if (syncBtn) syncBtn.onclick = () => syncFundsAndGoalsToAccounts(acc.id);
+        }
+      }
       const txBox = document.getElementById('wallet-inspector-tx');
-      txBox.innerHTML = accTx.length ? renderTxRowsHtml(accTx) : '<div class="text-xs text-muted">No entries on this card yet.</div>';
+      txBox.innerHTML = accTx.length ? renderTxRowsHtml(accTx) : '<div class="text-xs text-muted">No entries in this account yet.</div>';
       bindTxRowActions(txBox);
     } else {
       insp.classList.add('hidden');
@@ -2672,7 +4004,7 @@
         </div>
         <div>
           <div class="flex-between" style="margin-bottom:4px;">
-            <label class="field-label" style="margin:0;">${acc.type === 'credit_card' ? 'Current Bill Owed' : 'Balance'} (${c})</label>
+            <label class="field-label" style="margin:0;">${acc.type === 'credit_card' ? 'Total owed today' : 'Balance'} (${c})</label>
             <button type="button" id="acc-sync-logs-btn" class="text-xxs fw-bold text-accent">Sync from Logs (${C.formatMoney(logMinor, c)})</button>
           </div>
           <input id="edit-acc-bal-in" name="balance" type="number" step="any" value="${C.fromMinor(acc.balanceMinor, c)}" class="tabular" required />
@@ -2697,6 +4029,7 @@
     document.querySelectorAll('.del-acc-btn').forEach((btn) => btn.addEventListener('click', () => {
       const id = btn.dataset.delAcc, acc = state.accounts[id];
       if (!acc || acc.isDefault) return;
+      if(smsDraftList().some(d=>d.pending&&d.account===id))return showToast('Resolve pending purchases before deleting this account.',false);
       state.transactions.forEach((t) => { if (t.account === id) t.account = 'salary'; });
       state.bills.forEach((b) => { if (b.account === id) b.account = 'salary'; });
       state.goals.forEach((g) => { if (g.account === id) g.account = 'savings'; });
@@ -2707,9 +4040,17 @@
       showToast(`Deleted "${acc.name}" & reassigned linked items`, false);
     }));
 
-    document.querySelectorAll('.pay-cc-btn').forEach((btn) => btn.addEventListener('click', () => {
-      openTransferSheet('salary', btn.dataset.payCc, 'base');
-    }));
+    grid.querySelectorAll('[data-stmt]').forEach(btn=>btn.onclick=()=>{
+      const acc=state.accounts[btn.closest('[data-wallet-card]').dataset.walletCard];
+      if(btn.dataset.stmt==='edit')return editStatement(acc);
+      if(btn.dataset.stmt==='pay')return openTransferSheet('salary',acc.id);
+      const s=acc.statement;
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([C.cardCalendar(s.due,s.lead,crypto.randomUUID())],{type:'text/calendar'}));
+      a.download='payment.ics';a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      showToast(cardText('Import the file in Calendar. Later changes won’t sync.','استورد الملف في التقويم. لا تتم مزامنة التعديلات.'));
+    });
     document.querySelectorAll('.send-home-btn').forEach((btn) => btn.addEventListener('click', () => {
       openTransferSheet('salary', btn.dataset.sendHome || 'remit', 'home');
     }));
@@ -2740,11 +4081,19 @@
       const bill = state.bills.find((x) => x.id === btn.dataset.billId);
       if (!bill) return;
       const mBase = getBillBaseMinor(bill);
+      if (!bill.paid) {
+        const chk = canSpendFromAccount(bill.account, mBase);
+        if (!chk.ok) { showToast(chk.reason, false); return; }
+      }
       bill.paid = !bill.paid;
       if (bill.paid) {
         bill.lastLoggedYM = C.todayISO().slice(0, 7);
         bill.lastTxId = logTransaction({ label: `${bill.kind === 'subscription' ? 'Sub' : 'Bill'}: ${bill.name}`, amountMinor: mBase, category: bill.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: bill.account, type: 'expense', dateISO: C.todayISO() });
       } else {
+        if(bill.observedMonth && bill.observedMonth===bill.lastLoggedYM && !bill.lastTxId){
+          bill.lastLoggedYM='';bill.observedMonth='';
+          renderAll();showToast('Reminder reopened. Payment history unchanged.',false);return;
+        }
         const txIdx = findBillTxIndex(bill);
         bill.lastLoggedYM = '';
         bill.lastTxId = '';
@@ -2765,21 +4114,32 @@
     }));
     document.querySelectorAll('.del-bill-btn').forEach((btn) => btn.addEventListener('click', () => { state.bills = state.bills.filter((x) => x.id !== btn.dataset.delBill); renderAll(); showToast('Deleted item', false); }));
 
-    // Goals
+    // Goals (account-aligned)
+    const goalAlign = computeAccountFundAlignment();
+    renderAccountAlignmentBanner('goals-alignment-banner', 'goal');
     document.getElementById('goals-grid').innerHTML = state.goals.length ? state.goals.map((g) => {
-      const pct = g.targetMinor > 0 ? Math.min(100, Math.round((g.currentMinor / g.targetMinor) * 100)) : 0;
-      return `<div class="card-surface stack-md">
+      const info = goalAlign.itemMap.get(g) || { backedMinor: g.currentMinor, shortfallMinor: 0 };
+      const realSaved = info.backedMinor;
+      const isShort = info.shortfallMinor > 0;
+      const pct = g.targetMinor > 0 ? Math.min(100, Math.round((realSaved / g.targetMinor) * 100)) : 0;
+      const amtLine = isShort
+        ? `<span class="sensitive tabular text-xs"><strong>${C.formatMoney(realSaved, c)}</strong> available <span class="text-muted">(allocated ${C.formatMoney(g.currentMinor, c)})</span> / ${C.formatMoney(g.targetMinor, c)}</span>`
+        : `<span class="sensitive tabular text-xs text-muted">${C.formatMoney(realSaved, c)} / ${C.formatMoney(g.targetMinor, c)}</span>`;
+      return `<div class="card-surface stack-md" style="${isShort ? 'border-color:rgba(245,158,11,0.45);' : ''}">
         <div class="flex-between">
-          <div><div class="fw-bold" style="font-size:14px;">${escapeHtml(g.name)}</div><div class="text-xxs text-muted">Linked to ${escapeHtml(accountLabel(g.account))}</div></div>
+          <div>
+            <div class="fw-bold" style="font-size:14px;">${escapeHtml(g.name)}</div>
+            <div class="text-xxs text-muted">🔗 Linked to ${escapeHtml(accountLabel(g.account))}${isShort ? ` · <span style="color:#b45309;font-weight:700;">⚠️ ${C.formatMoney(info.shortfallMinor, c)} short</span>` : ''}</div>
+          </div>
           <div class="flex-row">
-            <span class="tabular text-xs fw-extra text-accent">${pct}%</span>
+            <span class="tabular text-xs fw-extra ${isShort ? '' : 'text-accent'}" style="${isShort ? 'color:#b45309;' : ''}">${pct}%</span>
             <button type="button" data-edit-goal="${g.id}" aria-label="Edit goal" class="edit-goal-btn icon-btn">${C.icon('pencil', 13)}</button>
             <button type="button" data-del-goal="${g.id}" aria-label="Delete goal" class="del-goal-btn icon-btn">${C.icon('trash', 13)}</button>
           </div>
         </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:var(--accent-bright);"></div></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${isShort ? '#f59e0b' : 'var(--accent-bright)'};"></div></div>
         <div class="flex-between">
-          <span class="sensitive tabular text-xs text-muted">${C.formatMoney(g.currentMinor, c)} / ${C.formatMoney(g.targetMinor, c)}</span>
+          ${amtLine}
           <button type="button" data-contrib-goal="${g.id}" class="contrib-goal-btn btn-primary" style="min-height:32px; padding:5px 12px; font-size:11.5px;">+ Contribute</button>
         </div>
       </div>`;
@@ -2789,14 +4149,30 @@
       const g = state.goals.find((x) => x.id === btn.dataset.contribGoal);
       if (!g) return;
       openEditModal(`Contribute to ${g.name}`, `
-        <div><label class="field-label">Amount (${c})</label><input name="amount" type="number" step="any" min="0.01" placeholder="500" class="tabular" required /></div>
-        <div><label class="field-label">Transfer From</label><select name="fromAcc">${accOptionsHtml('salary', true, true)}</select></div>
+        <div><label class="field-label">Amount (${c})</label><input id="goal-contrib-amt" name="amount" type="number" step="any" min="0.01" placeholder="500" class="tabular" required /></div>
+        <div><label class="field-label">Transfer From</label><select id="goal-contrib-from" name="fromAcc">${accOptionsHtml('salary', true, true, true, true, true)}</select></div>
+        <div id="goal-contrib-preview" style="min-height:20px;"></div>
       `, (fd) => {
         const addMinor = C.toMinor(parseFloat(fd.get('amount')) || 0, c), fromAcc = fd.get('fromAcc');
-        if (addMinor <= 0) return;
+        if (addMinor <= 0) return false;
+        const chk = canSpendFromAccount(fromAcc, addMinor);
+        if (!chk.ok) { showToast(chk.reason, false); return false; }
         g.currentMinor += addMinor; adjustAccountBalance(fromAcc, -addMinor); adjustAccountBalance(g.account, addMinor);
-        logTransaction({ label: `Goal: ${g.name}`, amountMinor: addMinor, category: 'Savings', account: g.account, type: 'saving', dateISO: C.todayISO(), skipAccountAdjust: true, fromAccount: fromAcc, toAccount: g.account });
+        logTransaction({ label: `Goal: ${g.name}`, amountMinor: addMinor, category: 'Savings', account: g.account, type: 'saving', dateISO: C.todayISO(), skipAccountAdjust: true, fromAccount: fromAcc, toAccount: g.account, goalId: g.id, goalAction: 'contribute' });
       }, 'Move to Goal');
+      setTimeout(() => {
+        const amtIn = document.getElementById('goal-contrib-amt');
+        const fromSel = document.getElementById('goal-contrib-from');
+        const prev = document.getElementById('goal-contrib-preview');
+        if (!amtIn || !fromSel || !prev) return;
+        const upd = () => {
+          const val = parseFloat(amtIn.value) || 0;
+          prev.innerHTML = formatRemainingBalanceHtml(fromSel.value, val > 0 ? C.toMinor(val, c) : 0);
+        };
+        amtIn.addEventListener('input', upd);
+        fromSel.addEventListener('change', upd);
+        upd();
+      }, 20);
     }));
     document.querySelectorAll('.edit-goal-btn').forEach((btn) => btn.addEventListener('click', () => {
       const g = state.goals.find((x) => x.id === btn.dataset.editGoal);
@@ -3150,7 +4526,7 @@
       editForm.querySelectorAll('.sell-pct-btn').forEach((pb) => pb.addEventListener('click', () => { document.getElementById('sell-shares-in').value = Number((h.shares * parseFloat(pb.dataset.pct)).toFixed(4)); updateSellPreview(); }));
     }));
 
-    // Net Worth Constituents inside Wealth & Zakat
+    // Net Worth Constituents inside Net worth & Zakat
     const nwContainer = document.getElementById('wealth-nw-breakdown');
     if (nwContainer) {
       nwContainer.innerHTML = renderNetWorthHtml(computeNetWorthBreakdown(c), c);
@@ -3270,7 +4646,7 @@
     document.getElementById('zakat-eligible-val').textContent = C.formatMoney(z.netZakatable, c);
     document.getElementById('zakat-nisab-val').textContent = C.formatMoney(z.nisabMinor, c);
     document.getElementById('zakat-due-val').textContent = C.formatMoney(z.remainingDue, c);
-    document.getElementById('zakat-rule-note').textContent = z.ruleNote;
+    document.getElementById('zakat-rule-note').textContent = z.ruleNote + ' This is an estimate; review your school-specific rules, asset values and liabilities with a qualified scholar. The long-term stock percentage is a proxy only.';
     const zkNudge = document.getElementById('zakat-assets-nudge');
     const zkNudgeTxt = document.getElementById('zakat-assets-nudge-text');
     if (zkNudge && zkNudgeTxt) {
@@ -3382,7 +4758,7 @@
       showToast(`${C.MODULE_META.find((x) => x.key === k).title} ${state.modules[k] ? 'enabled' : 'hidden'}`, false);
     }));
 
-    // Security & Backup Vault UI sync
+    // Security & Backups UI sync
     const hasPin = Boolean(state.pinHash);
     const hasBio = Boolean(state.biometricCredId);
     const lockActive = hasPin || hasBio;
@@ -3410,11 +4786,11 @@
     const isNativeIos = rawPlat === 'ios' && Boolean(window.MizanNativeCloud);
     const isNativeAnd = rawPlat === 'android' && Boolean(window.MizanNativeCloud);
     document.getElementById('icloud-sync-sub').textContent = state.icloudSyncedAt
-      ? `Last iCloud backup: ${state.icloudSyncedAt}`
-      : (isNativeIos ? 'Auto-saves silently to iPhone iCloud-backed Documents' : 'Saves encrypted .mizan backup cleanly (no popup)');
+      ? `Last iPhone export: ${state.icloudSyncedAt}`
+      : (isNativeIos ? 'Encrypted auto-backup while a passphrase is entered' : 'Enter a passphrase to export an encrypted file');
     document.getElementById('gdrive-sync-sub').textContent = state.gdriveSyncedAt
-      ? `Last Google backup: ${state.gdriveSyncedAt}`
-      : (isNativeAnd ? 'Auto-saves quietly to MizanWealth Documents' : 'Saves encrypted .mizan backup cleanly (no popup)');
+      ? `Last Android export: ${state.gdriveSyncedAt}`
+      : (isNativeAnd ? 'Encrypted auto-backup while a passphrase is entered' : 'Enter a passphrase to export an encrypted file');
   }
 
   // --- Command Palette & Native Calculator Keypad 2-Tap Sheet ---
@@ -3458,7 +4834,7 @@
   }
 
   const INCOME_TYPES = [
-    { id: 'salary', name: 'Monthly Salary', icon: '💼', color: '#10B981', hint: 'Sets monthly budget & payday' },
+    { id: 'salary', name: 'Monthly Salary', icon: '💼', color: '#10B981', hint: 'Updates salary amount, keeps your payday' },
     { id: 'commission', name: 'Commission', icon: '🎯', color: '#38BDF8', hint: 'Sales commission or incentive' },
     { id: 'bonus', name: 'Bonus', icon: '🎁', color: '#F59E0B', hint: 'Performance bonus or overtime' },
     { id: 'other', name: 'Freelance & Other', icon: '💵', color: '#A78BFA', hint: 'Dividend, freelance or refund' }
@@ -3483,9 +4859,7 @@
         if (!nlpInput.value.trim() || INCOME_TYPES.some((x) => x.name === nlpInput.value.trim())) {
           nlpInput.value = meta.name;
         }
-        if (kpIncomeType === 'salary' && !kpExpr && state.salaryAmountMinor > 0) {
-          kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
-        }
+
         N.haptic('light');
         renderKpCategoryStrip();
         refreshKpUI();
@@ -3507,11 +4881,9 @@
       <span class="kp-cat-name" style="color:var(--accent-bright);">Edit</span>
     </button>`;
     strip.querySelectorAll('[data-kp-cat]').forEach((btn) => btn.addEventListener('click', () => {
+      document.getElementById('apply-suggestion').hidden=true;
       sel.value = btn.dataset.kpCat;
-      if (!kpAccountUserPicked) {
-        const hitRule = Object.values(state.merchantRules || {}).find((r) => r.category === sel.value && r.account && state.accounts[r.account]);
-        if (hitRule) document.getElementById('nlp-account').value = hitRule.account;
-      }
+
       N.haptic('light');
       renderKpCategoryStrip();
     }));
@@ -3582,11 +4954,18 @@
 
     if (chipsBox) {
       const chips = [];
+      const evalBaseMinor = evaluated > 0 ? C.convertAssetToBaseMinor(evaluated, kpCurrency || state.currency, state.currency, buildEffectiveAssetRates()) : 0;
       if (evaluated > 0 && kpCurrency !== state.currency) {
-        const baseMinor = C.convertAssetToBaseMinor(evaluated, kpCurrency, state.currency, buildEffectiveAssetRates());
-        chips.push(`<span class="tag-chip tag-gold">≈ ${C.formatMoney(baseMinor, state.currency)}</span>`);
+        chips.push(`<span class="tag-chip tag-gold">≈ ${C.formatMoney(evalBaseMinor, state.currency)}</span>`);
       }
-      if (kpEntryKind === 'income' && state.salaryAmountMinor > 0 && evaluated !== C.fromMinor(state.salaryAmountMinor, state.currency)) {
+      if (kpEntryKind !== 'income') {
+        const accEl = document.getElementById('nlp-account');
+        if (accEl && accEl.value) {
+          const remHtml = formatRemainingBalanceHtml(accEl.value, evalBaseMinor);
+          if (remHtml) chips.push(remHtml);
+        }
+      }
+      if (kpEntryKind === 'income' && kpIncomeType==='salary' && state.salaryAmountMinor > 0 && evaluated !== C.fromMinor(state.salaryAmountMinor, state.currency)) {
         const salNum = C.fromMinor(state.salaryAmountMinor, state.currency);
         chips.push(`<button type="button" id="kp-fill-salary-chip" class="tag-chip tag-accent" style="cursor:pointer;">Use Salary (${C.formatMoney(state.salaryAmountMinor, state.currency)})</button>`);
       }
@@ -3594,7 +4973,7 @@
       const fillSalBtn = document.getElementById('kp-fill-salary-chip');
       if (fillSalBtn) fillSalBtn.addEventListener('click', () => {
         kpCurrency = state.currency;
-        kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
+        kpCurrency=state.currency; kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
         N.haptic('light');
         refreshKpUI();
       });
@@ -3626,24 +5005,290 @@
     if (!isTouchPhone && mode !== 'nlp') {
       setTimeout(() => {
         if (mode === 'sms') document.getElementById('sms-textarea').focus();
-        else document.getElementById('cmd-search-input').focus();
+        else if(mode==='cmd')document.getElementById('cmd-search-input').focus();
       }, 60);
     }
   }
-  function closeQuickAdd() { setKpTyping(false); quickModal.classList.remove('open'); syncModalBodyLock(); }
+function closeQuickAdd(){ document.getElementById('sms-textarea').value='';state.pendingReceiptDataUrl=null;document.getElementById('receipt-btn-label').textContent='Receipt';setKpTyping(false);quickModal.classList.remove('open');syncModalBodyLock(); }
+  // Bank alerts are drafts until the user explicitly confirms. Store only parsed
+  // transaction details locally, not the full SMS, sender address or security codes.
+  let recentSmsPayload = '';
+  let recentSmsAt = 0;
+  let autoReviewSms = false;
+
+  function smsDraftList() {
+    if (!Array.isArray(state.smsDrafts)) state.smsDrafts = [];
+    return state.smsDrafts;
+  }
+
+  function heldMinor(predicate) {
+    const rates=buildEffectiveAssetRates();
+    return smsDraftList().reduce((sum,d)=>{
+      if(!d.pending || d.type!=='expense'||!predicate(d.account))return sum;
+      const n=C.convertAssetToBaseMinor(d.amountFloat,d.origCurrency,state.currency,rates);
+      return Number.isSafeInteger(n)&&n>0?sum+n:sum;
+    },0);
+  }
+
+  function walletCheck(acc,c){
+    const box=document.getElementById('wallet-check');
+    const hold=heldMinor(id=>id===acc.id);
+    const card=acc.type==='credit_card';
+    const money=n=>C.formatMoney(n,c);
+    box.innerHTML=`<summary>Match my balance</summary>
+      <p class="sensitive">In Mizan · ${card?'Amount owed':'Balance'} · ${money(acc.balanceMinor)}</p>
+      ${hold?`<p class="sensitive">Pending · ${money(hold)} — ${card?'Total if completed':'After pending payments'} · ${money(acc.balanceMinor+(card?hold:-hold))}</p>`:''}
+      <label for="bank-posted">Enter ${card?'what you owe on this card':'your bank balance'} (${c}). Leave out pending payments.</label>
+      <input type="number" class="sensitive" id="bank-posted" step="any" autocomplete="off">
+      <output class="sensitive" id="bank-difference" aria-live="polite"></output>
+      <small>Check for missing payments first. This only updates Mizan.</small>
+      <button type="button" id="match-wallet" class="btn-primary" hidden>Review correction</button>`;
+    const input=box.querySelector('input');
+    const button=box.querySelector('#match-wallet');
+    const before=acc.balanceMinor;
+    function compare(){
+      const value=Number(input.value), n=C.toMinor(value,c), delta=n-before;
+      const valid=input.value!=='' && Number.isSafeInteger(n) && Number.isSafeInteger(delta)
+        && C.fromMinor(n,c)===value && (!card || n>=0);
+      button.hidden=!valid || !delta;
+      box.querySelector('#bank-difference').textContent=input.value===''?'':!valid?'Check the amount':
+        delta===0?'Balances match':('Bank is '+money(Math.abs(delta))+(delta>0?' higher':' lower')+'.');
+      return valid && delta ? n : null;
+    }
+    input.oninput=compare;
+    button.onclick=()=>{
+      const target=compare();
+      if(target===null || !button.isConnected || state.accounts[acc.id]!==acc || acc.balanceMinor!==before) return;
+      if(!window.confirm(`Change ${acc.name} ${card?'debt':'balance'} from ${money(before)} to ${money(target)} in Mizan? Pending payments stay separate. No income or expense will be recorded.`)) return;
+      acc.balanceMinor=target;
+      renderAll();
+      showToast('Balance updated in Mizan');
+    };
+  }
+
+  function renderSmsInboxCount() {
+    const count = smsDraftList().length;
+    const home = document.getElementById('sms-inbox-home');
+    const homeCount = document.getElementById('sms-inbox-home-count');
+
+    if (home) home.classList.toggle('hidden', count === 0);
+    if (homeCount) homeCount.textContent = String(count);
+
+  }
+
+  function queueBankSms(raw, incoming = false) {
+    const text = String(raw || '').trim();
+    if (!text) return { error: 'Paste a bank alert first.' };
+    const result = C.parseBankSms(text, state);
+    if (!result || result.error) return { error: result?.error || 'No transaction detected in this alert.' };
+    if (incoming && recentSmsPayload === text && Date.now() - recentSmsAt < 2500) return { duplicateEvent: true };
+    if (incoming) {
+      recentSmsPayload = text; recentSmsAt = Date.now();
+      setTimeout(() => { if (Date.now() - recentSmsAt >= 2400) recentSmsPayload = ''; }, 2600);
+    }
+    const list = smsDraftList();
+    if (list.length >= 100) return { error: 'Review existing drafts before importing more bank alerts.' };
+    const normLabel = String(result.label || '').trim().toLowerCase();
+    const isDupDraft = list.some((d) =>
+      String(d.label || '').trim().toLowerCase() === normLabel &&
+      Number(d.amountFloat) === Number(result.amountFloat) &&
+      String(d.origCurrency || '') === String(result.origCurrency || '') &&
+      String(d.dateISO || '') === C.todayISO()
+    );
+    if (isDupDraft) return { error: state.lang === 'ar' ? 'هذه الرسالة موجودة بالفعل في مسودات المراجعة.' : 'This bank alert is already waiting in your review drafts.' };
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'sms_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    list.push({
+      id, isTransfer:result.isTransfer, label: result.label, amountFloat: result.amountFloat, origCurrency: result.origCurrency,
+      type: result.type, account: result.account, category: result.category, dateISO: C.todayISO()
+    });
+    renderSmsInboxCount();
+    persistState();
+    if (incoming) { autoReviewSms = true; maybeAutoOpenSmsReview(); }
+    return { id };
+  }
+
+  function removeSmsDraft(id) {
+    state.smsDrafts = smsDraftList().filter(d => d.id !== id);
+    renderSmsInboxCount();
+    persistState();
+  }
+
+  function showSmsInbox() {
+    const drafts = smsDraftList();
+    if (!drafts.length) { showToast('No bank alerts waiting for review', false); return; }
+    closeQuickAdd();
+    openEditModal('Bank alerts & pending purchases', `
+      <p class="text-xs text-muted">Pending purchases reserve money until you settle or release them. Unreviewed alerts have no effect.</p>
+      <div class="stack-sm">${drafts.map(d => `
+        <button type="button" data-review-draft="${escapeHtml(d.id)}" class="sensitive card-elevated flex-between" style="width:100%;padding:12px;text-align:start;">
+          <span><strong>${d.pending?'Pending · ':''}${escapeHtml(d.label)}</strong><br><span class="text-xs text-muted">${escapeHtml(d.dateISO)} · ${d.type === 'income' ? 'Money in' : 'Money out'}</span></span>
+          <strong class="tabular">${escapeHtml(d.origCurrency)} ${escapeHtml(d.amountFloat)}</strong>
+        </button>`).join('')}</div>
+      `, null, '', true);
+    editForm.querySelectorAll('[data-review-draft]').forEach(btn => btn.addEventListener('click', () => reviewSmsDraft(btn.dataset.reviewDraft)));
+  }
+
+  function reviewSmsDraft(id) {
+    const draft = smsDraftList().find(d => d.id === id);
+    if (!draft) return;
+    const c = state.currency;
+    const currencies = Object.keys(C.ASSET_USD_RATES);
+    const options = currencies.map(cur => `<option value="${escapeHtml(cur)}" ${cur === draft.origCurrency ? 'selected' : ''}>${escapeHtml(cur)}</option>`).join('');
+    const categories = [...new Set(['Income', draft.category, ...state.categories.map(k => k.name)])].filter(Boolean);
+    const categoryOptions = categories.map(k => `<option value="${escapeHtml(k)}" ${k === draft.category ? 'selected' : ''}>${escapeHtml(k)}</option>`).join('');
+    // A changed merchant description should never bypass review.
+    const matchSaved = (account,type,date,minor) => state.transactions.find(t =>
+      t.owner !== 'spouse' && t.account===account && t.type===type &&
+      t.dateISO===date && t.amountMinor===minor);
+    let displayedMatch = '';
+    closeQuickAdd();
+    const tr = (en,ar) => state.lang === 'ar' ? ar : en;
+    openEditModal(tr('Review bank transaction','مراجعة العملية'), `
+      <p class="text-xs text-muted">${tr('Check the detected details against your bank alert. Nothing is saved until you confirm.','راجع التفاصيل قبل التأكيد. لم تُسجّل العملية بعد.')}</p>
+      ${draft.isTransfer&&draft.origCurrency===state.currency&&!draft.pending?'<button type="button" class="btn-secondary" id="sms-transfer">'+tr('Between your accounts? Review as transfer','بين حساباتك؟ راجع التحويل')+'</button>':''}
+      <div id="sms-match" class="card-elevated stack-sm" hidden style="padding:12px">
+        <strong>${tr('Already recorded?','مسجلة من قبل؟')}</strong>
+        <p id="sms-match-detail" class="sensitive" aria-live="polite"></p>
+        <label class="flex-row"><input type="checkbox" id="sms-separate" style="width:auto">
+          ${tr('This is a separate transaction','هذه عملية منفصلة')}</label>
+      </div>
+      <div><label class="field-label" for="sms-review-label">${tr('Merchant / description','المتجر أو الوصف')}</label><input id="sms-review-label" name="label" value="${escapeHtml(draft.label)}" required maxlength="120" /></div>
+      <div class="grid-2">
+        <div><label class="field-label" for="sms-review-amount">${tr('Amount','المبلغ')}</label><input id="sms-review-amount" name="amount" type="number" inputmode="decimal" step="any" min="0.001" value="${escapeHtml(draft.amountFloat)}" required /></div>
+        <div><label class="field-label" for="sms-review-currency">${tr('Currency','العملة')}</label><select id="sms-review-currency" name="currency">${options}</select></div>
+      </div>
+      <div class="grid-2">
+        <div><label class="field-label" for="sms-review-type">${tr('Transaction type','نوع العملية')}</label><select id="sms-review-type" name="type"><option value="expense" ${draft.type !== 'income' ? 'selected' : ''}>${tr('Money out / expense','مصروف')}</option><option value="income" ${draft.type === 'income' ? 'selected' : ''}>${tr('Money in / refund','إيداع أو استرداد')}</option></select></div>
+        <div><label class="field-label" for="sms-review-date">${tr('Date','التاريخ')}</label><input id="sms-review-date" name="date" type="date" value="${escapeHtml(draft.dateISO)}" required /></div>
+      </div>
+      <div><label class="field-label" for="sms-review-account">${tr('Account or card','المحفظة أو البطاقة')}</label><select id="sms-review-account" name="account">${accOptionsHtml(state.accounts[draft.account] ? draft.account : 'salary')}</select></div>
+      <div><label class="field-label" for="sms-review-cat">${tr('Category','الفئة')}</label><select id="sms-review-cat" name="category">${categoryOptions}</select></div>
+      <div id="hold-options">
+        <label for="purchase-status">${tr('Purchase status','حالة الشراء')}</label>
+        <select name="status" id="purchase-status">
+          <option value="posted">${tr('Completed','تم القيد')}</option>
+          <option value="pending" ${draft.pending?'selected':''}>${tr('Pending — set money aside','معلقة — حجز فقط')}</option>
+        </select>
+      </div>
+      <div id="sms-review-base" aria-live="polite" class="text-xs text-muted"></div>
+      <button id="sms-review-dismiss" type="button" class="btn-secondary" style="width:100%;">${draft.pending?tr('Cancel pending purchase in Mizan','إلغاء الحجز دون تسجيل'):tr('Dismiss alert (do not save)','تجاهل دون تسجيل')}</button>
+    `, fd => {
+      if (!smsDraftList().some(d => d.id === id)) return false;
+      const label = String(fd.get('label') || '').trim();
+      const amount = Number(fd.get('amount'));
+      const curr = String(fd.get('currency') || '');
+      const account = String(fd.get('account') || '');
+      const dateISO = String(fd.get('date') || '');
+      const type = fd.get('type') === 'income' ? 'income' : 'expense';
+      if (!label || !Number.isFinite(amount) || amount <= 0 || !currencies.includes(curr) || !state.accounts[account] || !dateISO || dateISO>C.todayISO() || C.fromMinor(C.toMinor(amount,curr),curr)!==amount) {
+        showToast('Check all transaction details before saving.', false); return false;
+      }
+      const minor = C.convertAssetToBaseMinor(amount, curr, state.currency, buildEffectiveAssetRates());
+      if (!Number.isSafeInteger(minor) || minor <= 0) { showToast('Amount is too small or invalid.', false); return false; }
+      if(type==='expense'&&smsDraftList().some(d=>d.id!==id&&d.pending&&d.account===account&&d.dateISO===dateISO&&d.origCurrency===curr&&d.amountFloat===amount)&&!document.getElementById('sms-separate').checked){
+        updateReview();showToast('Check the pending purchase on Home first.',false);return false;
+      }
+      const match=matchSaved(account,type,dateISO,minor);
+      if(match && (displayedMatch!==JSON.stringify([match.id,account,type,dateISO,minor,curr,amount]) ||
+          !document.getElementById('sms-separate').checked)){
+        updateReview();
+        document.getElementById('sms-separate').focus();
+        showToast(tr('Check the matching entry first','راجع العملية المطابقة أولاً'),false);
+        return false;
+      }
+      if(type==='expense'&&fd.get('status')==='pending'){
+        Object.assign(draft,{pending:true,label,account,dateISO,type,origCurrency:curr,amountFloat:amount,category:fd.get('category')});
+        showToast('Reserved. Settle or release from Home.',false);
+        return;
+      }
+      state.smsDrafts = smsDraftList().filter(d => d.id !== id);
+      logTransaction({label,amountMinor:minor,category:type === 'income' ? 'Income' : (fd.get('category') || 'Dine Out'),account,type,dateISO,splitNote:curr !== state.currency ? curr+' '+amount : ''});
+      renderSmsInboxCount();
+    }, tr('Confirm & save transaction','تأكيد وتسجيل'));
+    const transfer=document.getElementById('sms-transfer');
+    if(transfer)transfer.onclick=()=>openTransferSheet('salary','savings','base',draft);
+    document.getElementById('sms-review-currency').value = draft.origCurrency;
+    document.getElementById('sms-review-account').value = state.accounts[draft.account] ? draft.account : 'salary';
+    document.getElementById('sms-review-type').value = draft.type === 'income' ? 'income' : 'expense';
+    document.getElementById('sms-review-cat').value = draft.category;
+    document.getElementById('sms-review-dismiss').addEventListener('click', () => {
+      removeSmsDraft(id); closeEditModal();renderAll(); showToast('Alert dismissed. No transaction recorded.', false);
+    });
+    const updateReview = () => {
+      const amount=Number(document.getElementById('sms-review-amount').value);
+      const curr=document.getElementById('sms-review-currency').value;
+      const minor=C.convertAssetToBaseMinor(amount,curr,state.currency,buildEffectiveAssetRates());
+      const account=document.getElementById('sms-review-account').value;
+      const type=document.getElementById('sms-review-type').value;
+      const date=document.getElementById('sms-review-date').value;
+      document.getElementById('hold-options').hidden=type!=='expense';
+      const pending=type==='expense'&&document.getElementById('purchase-status').value==='pending';
+      editForm.querySelector('button[type=submit]').textContent=pending?tr('Confirm pending purchase','تأكيد الحجز'):tr('Confirm & save transaction','تأكيد وتسجيل');
+      const other=type==='expense'&&smsDraftList().find(d=>d.id!==id&&d.pending&&d.account===account&&d.dateISO===date&&d.origCurrency===curr&&d.amountFloat===amount);
+      const match=matchSaved(account,type,date,minor)||(other?{id:other.id,label:'Pending · '+other.label+' — settle from Home instead if this is the same purchase'}:null);
+      displayedMatch=match?JSON.stringify([match.id,account,type,date,minor,curr,amount]):'';
+      document.getElementById('sms-match').hidden=!match;
+      document.getElementById('sms-separate').checked=false;
+      document.getElementById('sms-match-detail').textContent=match?
+        [match.label,C.formatMoney(minor,state.currency),state.accounts[account]?.name,date].join(' · '):'';
+      document.getElementById('sms-review-base').textContent=curr===state.currency?'': 'Estimated in your base currency: '+C.formatMoney(minor,state.currency);
+    };
+    document.getElementById('sms-review-amount').addEventListener('input',updateReview);
+    document.getElementById('purchase-status').onchange=updateReview;
+    for(const field of ['currency','account','type','date'])document.getElementById('sms-review-'+field).addEventListener('change',updateReview);
+    updateReview();
+  }
+
+  function maybeAutoOpenSmsReview() {
+    if (!autoReviewSms || !smsDraftList().length) return;
+    const lock = document.getElementById('app-lock-overlay');
+    if (lock && !lock.classList.contains('hidden')) return;
+    if (document.getElementById('onboarding-modal')?.classList.contains('open') || editModal.classList.contains('open') || quickModal.classList.contains('open')) return;
+    autoReviewSms = false;
+    if (smsDraftList().length === 1) reviewSmsDraft(smsDraftList()[0].id);
+    else showSmsInbox();
+  }
+
+  function intakeBankSmsUrl(url) {
+    const payload = C.extractBankSmsFromUrl(url);
+    if (!payload) return;
+    const result = queueBankSms(payload, true);
+    if (result.error) showToast(result.error, false);
+    else if (!result.duplicateEvent) showToast('Bank alert ready for review',false);
+  }
+
+  function consumeBrowserSmsLink() {
+    const raw = window.location.href;
+    if (!C.extractBankSmsFromUrl(raw)) return;
+    // Remove sensitive parameters before further navigation; prefer #sms links
+    // instead of legacy query parameters, which can already appear in server logs.
+    try {
+      const url = new URL(raw);
+      url.searchParams.delete('sms'); url.searchParams.delete('share_text'); url.hash = '';
+      window.history.replaceState(null,'',url.pathname+url.search);
+    } catch (_) {}
+    intakeBankSmsUrl(raw);
+  }
+
   function switchEntryMode(mode) {
+    document.getElementById('apply-suggestion').hidden=true;
     const isKeypad = mode === 'nlp' || mode === 'income';
-    if (isKeypad) {
+if(isKeypad){
+      if(kpEntryKind!==(mode==='income'?'income':'expense')){
+        kpExpr='';kpCurrency=state.currency;nlpInput.value='';kpAccountUserPicked=false;
+        document.getElementById('split-panel').classList.add('hidden');
+        document.getElementById('split-amt-2').value='';
+        state.pendingReceiptDataUrl=null;
+      }
       kpEntryKind = mode === 'income' ? 'income' : 'expense';
+      const accSel = document.getElementById('nlp-account');
       if (kpEntryKind === 'income') {
         kpIncomeType = 'salary';
-        if (!kpExpr && state.salaryAmountMinor > 0) kpExpr = String(C.fromMinor(state.salaryAmountMinor, state.currency));
         if (!nlpInput.value.trim()) nlpInput.value = 'Monthly Salary';
-        const accSel = document.getElementById('nlp-account');
-        if (accSel && state.accounts[state.salaryAccount]) accSel.value = state.salaryAccount;
+        if (accSel) accSel.innerHTML = accOptionsHtml(state.accounts[state.salaryAccount] ? state.salaryAccount : 'salary', false, false, true, true, false);
       } else {
         if (INCOME_TYPES.some((x) => x.name === nlpInput.value.trim())) nlpInput.value = '';
-        if (kpExpr === String(C.fromMinor(state.salaryAmountMinor, state.currency)) && state.salaryAmountMinor > 0) kpExpr = '';
+        if (accSel) accSel.innerHTML = accOptionsHtml(accSel.value || 'salary', false, false, true, true, true);
       }
       const splitBtn = document.getElementById('toggle-split-btn');
       if (splitBtn) splitBtn.classList.toggle('hidden', kpEntryKind === 'income');
@@ -3659,16 +5304,17 @@
     const mInc = document.getElementById('mode-inc-btn'); if (mInc) mInc.classList.toggle('active', mode === 'income');
     document.getElementById('mode-sms-btn').classList.toggle('active', mode === 'sms');
     const mCmd = document.getElementById('mode-cmd-btn'); if (mCmd) mCmd.classList.toggle('active', mode === 'cmd');
+    if(mode!=='sms')document.getElementById('sms-textarea').value='';
     if (mode === 'cmd') renderCommandsList('');
   }
 
   function renderCommandsList(query) {
     const q = (query || '').toLowerCase().trim();
     const cmds = [
-      { id: 'salary', title: 'Add Salary, Commission or Bonus', sub: 'Income & cycle payday', run: () => openLogSalaryModal() },
-      { id: 'transfer', title: 'Transfer, Remit Home or Pay Card', sub: 'Move funds between wallets', run: () => openTransferSheet() },
+      { id: 'salary', title: 'Add Salary, Commission or Bonus', sub: 'Income', run: () => openQuickAdd('income') },
+      { id: 'transfer', title: 'Record a transfer', sub: 'Between accounts, to family or to a card', run: () => openTransferSheet() },
       { id: 'dash', title: 'Customize Pulse Dashboard', sub: 'Reorder or hide home widgets', run: () => openDashboardCustomizerSheet() },
-      { id: 'addAcc', title: 'Add Custom Wallet / Account', sub: 'Create bank, savings, or card', run: () => openAddAccountSheet() },
+      { id: 'addAcc', title: 'Add an account', sub: 'Create bank, savings, or card', run: () => openAddAccountSheet() },
       { id: 'buyStock', title: 'Buy Stock, ETF, Fund or Crypto', sub: 'Search global catalog', run: () => openBuyHoldingSheet() },
       { id: 'addGold', title: 'Add Physical Gold Lot', sub: '24K/22K/21K/18K vault', run: () => openAddGoldSheet() },
       { id: 'payZakat', title: 'Log Zakat Payment', sub: '4-Madhhab Zakat & Hawl', run: () => openPayZakatSheet() },
@@ -3688,30 +5334,50 @@
     }));
   }
 
-  function updateNlpPreview() {
-    const raw = nlpInput.value.trim();
-    if (!raw) { refreshKpUI(); return; }
-    const p = C.parseNaturalInput(raw, state);
-    if (p.amountFloat > 0) {
-      kpExpr = String(p.amountFloat);
-      if (p.origCurrencyExplicit) kpCurrency = p.origCurrency;
-      if (p.accountExplicit && !kpAccountUserPicked && state.accounts[p.account]) {
-        document.getElementById('nlp-account').value = p.account;
-      }
-      if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) document.getElementById('nlp-category').value = p.category;
-      renderKpCategoryStrip();
-    } else {
-      if (p.accountExplicit && !kpAccountUserPicked && state.accounts[p.account]) {
-        document.getElementById('nlp-account').value = p.account;
-      }
-      if (p.category !== 'Income' && state.categories.some((k) => k.name === p.category)) {
-        document.getElementById('nlp-category').value = p.category;
-        renderKpCategoryStrip();
-      }
+  // Nearest matching confirmed merchants vote for a category. Do not train on other people's records.
+  function similarCategory(note) {
+    const split=s=>new Set((s||'').toLowerCase().match(/[\p{L}]{3,}/gu)||[]);
+    const words=split(note);
+    if(!words.size)return '';
+    const votes=new Map();
+    for(const t of state.transactions.slice(0,500)){
+      if(t.type!=='expense'||t.owner==='spouse'||!t.label)continue;
+      const old=split(t.label);
+      if(!old.size)continue;
+      const score=[...words].filter(w=>old.has(w)).length/Math.sqrt(old.size*words.size);
+      if(score>=.65)votes.set(t.category,(votes.get(t.category)||0)+score);
     }
-    refreshKpUI();
+    const [best,next]=[...votes].sort((a,b)=>b[1]-a[1]);
+    return best&&best[1]>(next?.[1]||0)*1.5?best[0]:'';
   }
 
+  function updateNlpPreview() {
+    const hint=document.getElementById('apply-suggestion');
+    hint.hidden=true;
+    const raw=nlpInput.value.trim();
+    if(!raw)return;
+    const p=C.parseNaturalInput(raw,state);
+    const category=document.getElementById('nlp-category');
+    const wallet=document.getElementById('nlp-account');
+    const useAmount=!kpExpr&&p.amountFloat>0;
+    const predicted=kpEntryKind==='expense'&&(state.merchantRules?.[p.label.toLowerCase()]?.category||similarCategory(p.label)||p.category);
+    const useCategory=predicted&&predicted!==category.value&&state.categories.some(k=>k.name===predicted&&!k.isSystem);
+    const useWallet=p.accountExplicit&&!kpAccountUserPicked&&p.account!==wallet.value&&Array.from(wallet.options).some(o=>o.value===p.account);
+    const parts=[];
+    if(useAmount)parts.push((p.origCurrencyExplicit?p.origCurrency:kpCurrency)+' '+p.amountFloat);
+    if(useCategory)parts.push(predicted);
+    if(useWallet)parts.push(state.accounts[p.account].name);
+    if(!parts.length)return;
+    hint.hidden=false;
+    hint.textContent='Use '+parts.join(' · ');
+    hint.onclick=()=>{
+      if(useAmount&&!kpExpr){kpExpr=String(p.amountFloat);if(p.origCurrencyExplicit)kpCurrency=p.origCurrency;}
+      if(useCategory)category.value=predicted;
+      if(useWallet)wallet.value=p.account;
+      hint.hidden=true;
+      renderKpCategoryStrip();refreshKpUI();
+    };
+  }
   function renderStateSim(simState) {
     const stage = document.getElementById('state-simulator-stage');
     document.querySelectorAll('.sim-state-btn').forEach((b) => {
@@ -3728,10 +5394,27 @@
   // --- Wire All Events ---
   function bindEvents() {
     initStaticIcons();
+    const finder=document.getElementById('settings-find');
+    finder.addEventListener('input',()=>{
+      const query=finder.value.trim().toLowerCase();
+      let count=0;
+      document.querySelectorAll('#settings-menu-home .settings-menu-card').forEach(group=>{
+        let matches=0;
+        group.querySelectorAll('.settings-row').forEach(row=>{
+          const hit=row.textContent.toLowerCase().includes(query);
+          row.classList.toggle('filtered-out',!hit);
+          if(hit && !row.classList.contains('hidden')) matches++;
+        });
+        count+=matches;
+        group.classList.toggle('filtered-out',!matches&&!!query);
+        if(group.previousElementSibling?.classList.contains('settings-group-label')) group.previousElementSibling.classList.toggle('filtered-out',!matches&&!!query);
+      });
+      document.getElementById('settings-empty').hidden=count>0||!query;
+    });
 
     document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => {
       if (btn.dataset.nav === 'pulse') openPulsePage(null);
-      if (btn.dataset.nav === 'settings') openSettingsPage(null);
+      if (btn.dataset.nav === 'settings') { openSettingsPage(null); finder.value=''; finder.dispatchEvent(new Event('input')); }
       if (btn.dataset.nav === 'wealth' && state.wealthSub !== 'zakat') openAssetPage(null);
       setActiveView(btn.dataset.nav);
       renderAll();
@@ -3748,10 +5431,10 @@
     if (wBackBtn) wBackBtn.addEventListener('click', () => openAssetPage(null));
     document.querySelectorAll('[data-wealth-sub]').forEach((btn) => btn.addEventListener('click', () => { setWealthSub(btn.dataset.wealthSub); renderWealth(); persistState(); }));
     document.querySelectorAll('[data-settings-page]').forEach((btn) => btn.addEventListener('click', () => {
-      openSettingsPage(btn.dataset.settingsPage);
+      setActiveView('settings');openSettingsPage(btn.dataset.settingsPage);renderAll();
     }));
     const sBackBtn = document.getElementById('settings-drilldown-back');
-    if (sBackBtn) sBackBtn.addEventListener('click', () => openSettingsPage(null));
+    if (sBackBtn) sBackBtn.addEventListener('click', returnFromSettings);
     const mPriv = document.getElementById('menu-toggle-privacy');
     if (mPriv) mPriv.addEventListener('click', () => { state.privacyBlur = !state.privacyBlur; renderAll(); });
     const mTheme = document.getElementById('menu-toggle-theme');
@@ -3766,7 +5449,7 @@
 
     document.getElementById('household-scope-btn').addEventListener('click', () => { state.householdJoint = !state.householdJoint; renderAll(); showToast(state.householdJoint ? 'Joint Household view' : 'Personal view', false); });
     document.getElementById('cycle-pill-header').addEventListener('click', () => { setActiveView('settings'); setSettingsTab('general'); renderAll(); });
-    document.getElementById('customize-pills-btn').addEventListener('click', openAddShortcutSheet);
+    document.getElementById('customize-pills-btn').onclick=()=>{setActiveView('settings');openSettingsPage('shortcuts');renderAll()};
     document.getElementById('edit-cats-shortcut').addEventListener('click', () => {
       setActiveView('settings');
       openSettingsPage(pulseMiddleTab === 'bills' ? 'bills' : 'categories');
@@ -3776,13 +5459,13 @@
     document.getElementById('open-dashboard-customizer').addEventListener('click', openDashboardCustomizerSheet);
 
     // Period & Middle Focus Tabs
-    document.getElementById('period-mode-select').addEventListener('change', (e) => { state.periodMode = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
+    document.getElementById('period-mode-select').addEventListener('change', (e) => { customRangeOpen = (e.target.value === 'custom'); state.periodMode = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('period-prev-btn').addEventListener('click', () => { state.cycleOffset -= 1; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('period-next-btn').addEventListener('click', () => { state.cycleOffset += 1; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('custom-start-date').addEventListener('change', (e) => { state.customStart = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('custom-end-date').addEventListener('change', (e) => { state.customEnd = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
 
-    document.getElementById('hero-nw-btn').addEventListener('click', openNetWorthSheet);
+
 
     const wealthCanvas = document.getElementById('wealth-donut-chart');
     const wealthTip = document.getElementById('wealth-chart-tooltip');
@@ -3821,10 +5504,7 @@
     });
 
     // Progressive-disclosure Sheet Buttons
-    document.getElementById('hero-add-salary-btn').addEventListener('click', openLogSalaryModal);
-    document.getElementById('open-log-salary-settings').addEventListener('click', openLogSalaryModal);
-    document.getElementById('hero-transfer-btn').addEventListener('click', () => openTransferSheet());
-    document.getElementById('open-transfer-sheet-btn').addEventListener('click', () => openTransferSheet());
+document.getElementById('mode-transfer-btn').onclick=()=>{closeQuickAdd();openTransferSheet()};
     document.getElementById('add-custom-account-btn').addEventListener('click', openAddAccountSheet);
     document.getElementById('wallet-inspector-close').addEventListener('click', () => { state.selectedWalletId = null; renderAccounts(); });
     document.getElementById('open-add-bill-btn').addEventListener('click', () => openAddBillSheet(null));
@@ -3848,7 +5528,7 @@
 
     // Quick Log & Command Palette
     document.getElementById('sidebar-quick-add').addEventListener('click', () => openQuickAdd('nlp'));
-    document.getElementById('hero-open-quick-add').addEventListener('click', () => openQuickAdd('nlp'));
+
     document.getElementById('mobile-fab-add').addEventListener('click', () => openQuickAdd('nlp'));
 
     document.getElementById('close-quick-add').addEventListener('click', closeQuickAdd);
@@ -3860,6 +5540,10 @@
     document.getElementById('cmd-search-input').addEventListener('input', (e) => renderCommandsList(e.target.value));
 
     document.addEventListener('keydown', (e) => {
+      const lockEl = document.getElementById('app-lock-overlay');
+      const ledgerDlg = document.getElementById('ledger-lock');
+      const isLocked = (lockEl && !lockEl.classList.contains('hidden')) || (ledgerDlg && ledgerDlg.open);
+      if (isLocked) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openQuickAdd('nlp'); }
       else if (e.key === 'Escape') {
         closeQuickAdd(); closeEditModal();
@@ -3916,10 +5600,12 @@
     });
     const nlpAccSel = document.getElementById('nlp-account');
     if (nlpAccSel) nlpAccSel.addEventListener('change', () => {
-      kpAccountUserPicked = true;
+      document.getElementById('apply-suggestion').hidden=true;kpAccountUserPicked = true;
       N.haptic('light');
+      refreshKpUI();
     });
     document.querySelectorAll('[data-kp]').forEach((btn) => btn.addEventListener('click', () => {
+      document.getElementById('apply-suggestion').hidden=true;
       const key = btn.dataset.kp;
       N.haptic('light');
       if (key === 'back') {
@@ -3954,7 +5640,7 @@
       const rawNote = nlpInput.value.trim();
       const parsed = rawNote ? C.parseNaturalInput(rawNote, state) : { label: '', amountFloat: 0, origCurrency: kpCurrency, type: 'expense' };
       const kpAmt = evalKpExpr(kpExpr);
-      const amountFloat = kpAmt > 0 ? kpAmt : parsed.amountFloat;
+      const amountFloat = kpAmt;
       if (!amountFloat || amountFloat <= 0) {
         showToast('Tap digits on the keypad to enter an amount', false);
         N.haptic('warning');
@@ -3967,26 +5653,28 @@
       const account = document.getElementById('nlp-account').value;
       const category = document.getElementById('nlp-category').value || 'Dine Out';
       const dateISO = document.getElementById('nlp-date').value || C.todayISO();
-      const cleanNote = rawNote.replace(/\b(qar|aed|sar|kwd|omr|bhd|usd|eur|gbp|inr|pkr|bdt|egp|php|salary|income|bonus|credit|cc|card|cash|savings|from)\b/gi, '').replace(/\d+(?:\.\d+)?/g, '').trim();
+      const cleanNote = rawNote && parsed.amountFloat!==kpAmt ? rawNote : (parsed.label || '');
       const finalLabel = cleanNote || (parsed.label && !/^quick expense$/i.test(parsed.label) ? parsed.label : '') || category;
       const splitOpen = !document.getElementById('split-panel').classList.contains('hidden');
       const split2Minor = C.toMinor(parseFloat(document.getElementById('split-amt-2').value) || 0, c);
+      if(!Number.isSafeInteger(totalMinor)||totalMinor<=0)return showToast('Check the amount and currency',false);
       const receiptUrl = state.pendingReceiptDataUrl;
 
       if (kpEntryKind === 'income') {
         const incMeta = INCOME_TYPES.find((x) => x.id === kpIncomeType) || INCOME_TYPES[0];
         const incLabel = rawNote || incMeta.name || 'Income';
         if (kpIncomeType === 'salary') {
-          state.salaryAmountMinor = totalMinor;
+if(!isSalaryDebitAccount(account))return showToast('Choose the bank account that received your salary',false); state.salaryAmountMinor=totalMinor;
           state.salaryAccount = account;
-          const d = parseInt(dateISO.split('-')[2], 10);
-          if (d >= 1 && d <= 31) state.paydayDay = d;
+
         }
         logTransaction({ label: incLabel, amountMinor: totalMinor, category: 'Income', account, type: 'income', dateISO, splitNote: fxNote, receiptUrl });
         state.periodMode = 'cycle';
         state.cycleOffset = 0;
       } else {
-        // Merchant memory
+        const spendChk = canSpendFromAccount(account, totalMinor);
+        if (!spendChk.ok) { showToast(spendChk.reason, false); N.haptic('warning'); return; }
+if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The second amount must be above zero and below the total',false);
         if (document.getElementById('remember-merchant-chk').checked && finalLabel) {
           const key = finalLabel.toLowerCase();
           if (key.length >= 2) state.merchantRules[key] = { category, account };
@@ -4011,16 +5699,17 @@
     });
 
     // SMS Form
+    document.getElementById('sms-inbox-home').addEventListener('click', showSmsInbox);
+
     document.getElementById('fill-sample-sms').addEventListener('click', () => {
       document.getElementById('sms-textarea').value = `QNB Alert: Purchase of ${state.currency} 142.50 at CARREFOUR DOHA using Credit Card.`;
     });
     document.getElementById('sms-log-btn').addEventListener('click', () => {
-      const res = C.parseBankSms(document.getElementById('sms-textarea').value, state), out = document.getElementById('sms-parse-result');
-      if (!res || res.error) { out.innerHTML = `<span class="text-rose fw-bold">${escapeHtml(res ? res.error : 'Paste an SMS first.')}</span>`; return; }
-      const origCurr = res.origCurrency || state.currency;
-      const baseM = C.convertAssetToBaseMinor(res.amountFloat, origCurr, state.currency, buildEffectiveAssetRates());
-      logTransaction({ label: res.label, amountMinor: baseM, category: res.category, account: res.account, type: res.type, dateISO: C.todayISO(), splitNote: origCurr !== state.currency ? `${origCurr} ${res.amountFloat}` : '' });
-      document.getElementById('sms-textarea').value = ''; out.innerHTML = ''; closeQuickAdd();
+      const out = document.getElementById('sms-parse-result');
+      const result = queueBankSms(document.getElementById('sms-textarea').value);
+      if (result.error) { document.getElementById('sms-textarea').value=''; out.textContent = result.error; return; }
+      document.getElementById('sms-textarea').value = ''; out.textContent = '';
+      reviewSmsDraft(result.id);
     });
 
     // Bank Statement CSV Importer (on-device preview & confirm)
@@ -4082,12 +5771,18 @@
 
     // ICS export, Brokerage edit, Gold rate, Zakat controls
     document.getElementById('export-ics-btn').addEventListener('click', () => {
-      const yr = new Date().getFullYear(), mo = String(new Date().getMonth() + 1).padStart(2, '0');
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mizan Wealth//Bills//EN'];
-      state.bills.forEach((b) => { const d = String(Math.min(28, b.day)).padStart(2, '0'); lines.push('BEGIN:VEVENT', `UID:${b.id}@mizan`, `DTSTART;VALUE=DATE:${yr}${mo}${d}`, `SUMMARY:Mizan Bill — ${b.name} (${C.formatMoney(b.amountMinor, state.currency)})`, 'END:VEVENT'); });
-      lines.push('END:VCALENDAR');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' })); a.download = 'mizan-bills.ics'; a.click();
-      showToast('Exported recurring bills to .ics', false);
+      if(!state.bills.length)return showToast('Add a bill first.',false);
+      const tr=(en,ar)=>state.lang==='ar'?ar:en;
+      openEditModal(tr('Calendar reminders','تذكيرات التقويم'),`
+        <p>${tr('Download the next due date for each bill. Import the file into your calendar. Names and amounts are hidden by default.', 'نزّل الموعد القادم لكل فاتورة واستورد الملف في التقويم. الأسماء والمبالغ مخفية افتراضياً.')}</p>
+        <label class="flex-row"><input type="checkbox" name="details" style="width:auto">${tr('Include names and amounts','تضمين الأسماء والمبالغ')}</label>
+      `,fd=>{
+        const content=C.billCalendar(state.bills.map(b=>({...b,amountMinor:getBillBaseMinor(b)})),C.todayISO(),state.currency,fd.get('details')==='on');
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([content],{type:'text/calendar'}));
+        a.download='mizan-bills.ics';a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      },tr('Download .ics','تنزيل .ics'));
     });
 
     document.getElementById('edit-brokerage-btn').addEventListener('click', () => {
@@ -4135,7 +5830,7 @@
       const rMeta = C.REMITTANCE_WALLETS[state.remitCurrency] || C.REMITTANCE_WALLETS.PKR;
       state.accounts.remit.name = rMeta.label;
       state.customRemitRate = Number((rMeta.usdRate / C.CURRENCIES[state.currency].usdRate).toFixed(4));
-      renderAll(); showToast(`Home Wallet set to ${rMeta.country} (${rMeta.code})`, false);
+      renderAll(); showToast(`Home currency set to ${rMeta.country} (${rMeta.code})`, false);
     });
     document.getElementById('lang-select').addEventListener('change', (e) => { state.lang = e.target.value; renderAll(); });
     document.getElementById('save-rates-btn').addEventListener('click', () => {
@@ -4170,7 +5865,7 @@
       const len = state.pinLength || 4;
       dotsEl.innerHTML = Array.from({ length: len }, (_, i) => `<span class="pin-dot ${i < lockBuffer.length ? 'filled' : ''}${hasError ? ' error' : ''}"></span>`).join('');
     };
-    const closeAppLock = () => { lockBuffer = ''; lockOverlay.classList.add('hidden'); };
+    const closeAppLock = () => { lockBuffer = ''; lockOverlay.classList.add('hidden'); setTimeout(maybeAutoOpenSmsReview, 0); };
     const isIncompatibleWebBio = () => {
       if (!state.biometricCredId) return false;
       if (C.isNativeBiometricAvailable && C.isNativeBiometricAvailable()) return false;
@@ -4296,7 +5991,7 @@
       `, async (fd) => {
         if (hasExisting) {
           const cur = (fd.get('curPin') || '').trim();
-          if ((await C.hashPin(cur)) !== state.pinHash) { showToast('Current PIN does not match', false); return false; }
+          if (!(await C.verifyPin(cur, state.pinHash))) { showToast('Current PIN does not match', false); return false; }
         }
         const np = (fd.get('newPin') || '').trim(), cp = (fd.get('confPin') || '').trim();
         if (!/^\d{4,6}$/.test(np)) { showToast('PIN must be 4 to 6 digits only', false); return false; }
@@ -4372,6 +6067,8 @@
       if (!cleaned) throw new Error('Backup file or text is empty.');
       const parsed = JSON.parse(cleaned);
       const restored = await C.restoreBackupFileObject(parsed, document.getElementById('backup-passphrase').value);
+      C.checkRestore(restored);
+      if(!window.confirm(cardText('Replace current records with this backup?','استبدال السجلات الحالية بالنسخة الاحتياطية؟')))return false;
       if (restored && restored.accounts) {
         state = normalizeStateObject(restored);
         renderAll();
@@ -4414,6 +6111,7 @@
     const triggerCloudBackup = async (provider) => {
       try {
         const pass = document.getElementById('backup-passphrase').value;
+        if(!pass.trim())return showToast('Enter a passphrase to protect your backup.');
         const obj = await C.createBackupFileObject(state, pass);
         const jsonText = JSON.stringify(obj, null, 2);
         const ext = obj.encrypted ? '.mizan' : '.json';
@@ -4424,7 +6122,7 @@
         if (provider === 'icloud' && window.MizanNativeCloud?.backupToICloud) {
           await window.MizanNativeCloud.backupToICloud(jsonText, filename);
           state.icloudSyncedAt = nowStr; renderAll(); N.haptic('success');
-          showToast('Saved quietly to iPhone iCloud backup folder ✓', false); return;
+          showToast('Saved to Documents on this device', false); return;
         }
         if (provider === 'gdrive' && window.MizanNativeCloud?.backupToGoogleDrive) {
           await window.MizanNativeCloud.backupToGoogleDrive(jsonText, filename);
@@ -4444,7 +6142,7 @@
         else state.gdriveSyncedAt = nowStr;
         renderAll();
         N.haptic('success');
-        showToast(`Saved ${filename} (${provider === 'icloud' ? 'iCloud' : 'Google'} backup) ✓`, false);
+        showToast(`Download requested · ${filename}`, false);
       } catch (err) {
         if (err && err.name === 'AbortError') return;
         showToast(err.message || 'Backup failed', false);
@@ -4453,9 +6151,11 @@
 
     document.getElementById('download-offline-backup').addEventListener('click', async () => {
       try {
-        const obj = await C.createBackupFileObject(state, document.getElementById('backup-passphrase').value);
+        const pass=document.getElementById('backup-passphrase').value;
+        if(!pass.trim()&&!window.confirm('This file will contain readable financial records. Download without encryption?'))return;
+        const obj = await C.createBackupFileObject(state, pass.trim()?pass:'');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
-        a.download = `mizan-backup-${C.todayISO()}${obj.encrypted ? '.mizan' : '.json'}`; a.click();
+        a.download = `mizan-backup-${C.todayISO()}${obj.encrypted ? '.mizan' : '.json'}`; a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
         showToast(obj.encrypted ? 'Downloaded AES-256 encrypted backup' : 'Downloaded portable JSON backup', false);
       } catch (err) { showToast(err.message || 'Backup failed', false); }
     });
@@ -4515,15 +6215,117 @@
 
     N.bindAndroidBack(() => {
       if (!lockOverlay.classList.contains('hidden')) return true;
+      const openDialog = document.querySelector('dialog[open]');
+      if (openDialog) {
+        if (openDialog.id !== 'ledger-lock' && typeof openDialog.close === 'function') openDialog.close();
+        return true;
+      }
       if (quickModal.classList.contains('open')) { closeQuickAdd(); return true; }
       if (editModal.classList.contains('open')) { closeEditModal(); return true; }
       if (designModal.classList.contains('open')) { designModal.classList.remove('open'); syncModalBodyLock(); return true; }
       const rModal = document.getElementById('receipt-modal');
       if (rModal.classList.contains('open')) { rModal.classList.remove('open'); syncModalBodyLock(); return true; }
+      if(state.activeView==='settings'&&activeSettingsPage){returnFromSettings();return true;}
       if (state.activeView !== 'pulse') { setActiveView('pulse'); renderAll(); return true; }
       return false;
     });
 
+    const txFilterToggle = document.getElementById('tx-filter-toggle-btn');
+    const txFilterBar = document.getElementById('tx-filter-bar');
+    if (txFilterToggle && txFilterBar) {
+      txFilterToggle.addEventListener('click', () => {
+        const open = txFilterBar.classList.toggle('hidden');
+        txFilterToggle.textContent = open
+          ? (state.lang === 'ar' ? 'تصفية' : 'Filter')
+          : (state.lang === 'ar' ? 'إخفاء' : 'Hide');
+      });
+    }
+    const homeUpPlanBtn = document.getElementById('home-upcoming-plan-btn');
+    if (homeUpPlanBtn) {
+      homeUpPlanBtn.addEventListener('click', () => { setActiveView('settings'); openSettingsPage('bills'); renderAll(); });
+    }
+    const applyCustomBtn = document.getElementById('custom-range-apply-btn');
+    if (applyCustomBtn) {
+      applyCustomBtn.addEventListener('click', () => {
+        customRangeOpen = false;
+        showAllActivity = false;
+        renderPulse();
+        persistState();
+      });
+    }
+    const periodLabelPill = document.getElementById('period-label-pill');
+    if (periodLabelPill) {
+      periodLabelPill.style.cursor = 'pointer';
+      periodLabelPill.addEventListener('click', () => {
+        if (state.periodMode === 'custom') {
+          customRangeOpen = !customRangeOpen;
+          renderPulse();
+        }
+      });
+    }
+    const accTransferBtn = document.getElementById('accounts-transfer-btn');
+    if (accTransferBtn) {
+      accTransferBtn.addEventListener('click', () => {
+        if (typeof openTransferSheet === 'function') openTransferSheet();
+      });
+    }
+    const aiToggle = document.getElementById('ai-coach-toggle');
+    const aiPanel = document.getElementById('ai-chat-panel');
+    if (aiToggle && aiPanel) {
+      aiToggle.addEventListener('click', () => {
+        const hidden = aiPanel.classList.toggle('hidden');
+        aiToggle.textContent = hidden
+          ? (state.lang === 'ar' ? 'اسأل الذكاء' : 'Ask AI')
+          : (state.lang === 'ar' ? 'إخفاء' : 'Hide AI');
+      });
+    }
+    document.querySelectorAll('.ai-q-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const key = chip.getAttribute('data-ai-q') || chip.textContent;
+        answerAiQuestion(key);
+      });
+    });
+    const aiAskBtn = document.getElementById('ai-ask-btn');
+    const aiAskInput = document.getElementById('ai-ask-input');
+    if (aiAskBtn && aiAskInput) {
+      const runAsk = () => {
+        if (aiAskInput.value.trim()) answerAiQuestion(aiAskInput.value.trim());
+      };
+      aiAskBtn.addEventListener('click', runAsk);
+      aiAskInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runAsk(); } });
+    }
+    const sfAddBtn = document.getElementById('sf-add-btn');
+    if (sfAddBtn) {
+      sfAddBtn.addEventListener('click', () => {
+        const name = (document.getElementById('sf-name-in')?.value || '').trim();
+        const cap = parseFloat(document.getElementById('sf-cap-in')?.value || '0');
+        const mo = parseFloat(document.getElementById('sf-monthly-in')?.value || '0');
+        if (!name || !Number.isFinite(cap) || cap <= 0 || !Number.isFinite(mo) || mo <= 0) {
+          showToast('Enter a bucket name, cap target, and monthly top-up.'); return;
+        }
+        const c = state.currency || 'QAR';
+        const srcAcc = document.getElementById('sf-source-acc')?.value || 'salary';
+        const holdAcc = document.getElementById('sf-hold-acc')?.value || 'savings';
+        ensureSinkingFunds().push({ id: 'sf_' + Date.now(), name, savedMinor: 0, capMinor: C.toMinor(cap, c), monthlyMinor: C.toMinor(mo, c), sourceAccount: srcAcc, holdingAccount: holdAcc });
+        document.getElementById('sf-name-in').value = '';
+        document.getElementById('sf-cap-in').value = '';
+        document.getElementById('sf-monthly-in').value = '';
+        persistState(); renderSinkingFunds(); updateSettingsMenuMeta();
+      });
+    }
+    const ruleAddBtn = document.getElementById('rule-add-btn');
+    if (ruleAddBtn) {
+      ruleAddBtn.addEventListener('click', () => {
+        const kw = (document.getElementById('rule-kw-in')?.value || '').trim().toLowerCase();
+        const cat = (document.getElementById('rule-cat-in')?.value || '').trim();
+        if (!kw || !cat) { showToast('Enter both a merchant keyword and a category.'); return; }
+        if (!state.customRules) state.customRules = {};
+        state.customRules[kw] = cat;
+        document.getElementById('rule-kw-in').value = '';
+        document.getElementById('rule-cat-in').value = '';
+        persistState(); renderRulesManager(); updateSettingsMenuMeta();
+      });
+    }
     return { openAppLock };
   }
 
@@ -4797,7 +6599,7 @@
     for (let off = -5; off <= 0; off++) {
       const b = C.getCycleBounds(off, state.paydayDay, state.weekendRule);
       const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, b));
-      const inc = txs.filter((t) => t.type === 'income' && isSalaryBudgetAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
+      const inc = txs.filter((t) => t.type === 'income' && isSalaryDebitAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
       const exp = txs.filter((t) => isSalaryCycleSpend(t)).reduce((s, t) => s + t.amountMinor, 0);
       const sav = txs.filter((t) => isSalaryCycleSaving(t) || isSalaryCycleInvestment(t)).reduce((s, t) => s + t.amountMinor, 0);
       cycles.push({ label: b.shortMonth, inc, exp, sav });
@@ -4839,18 +6641,24 @@
     const nwNow = computeNetWorthBreakdown(c).netWorthMinor;
     const pts = [];
     let running = nwNow;
+    const history=state.transactions.filter(t=>(state.householdJoint||t.owner!=='spouse') && t.dateISO<=C.todayISO() && (t.type==='income'||isSalaryCycleSpend(t)));
     for (let off = 0; off >= -5; off--) {
-      const b = C.getCycleBounds(off, state.paydayDay, state.weekendRule);
-      pts.unshift({ label: b.shortMonth, val: Math.max(0, running) });
-      const txs = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, b));
-      const netFlow = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amountMinor, 0) - txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amountMinor, 0);
-      running = Math.max(0, running - (netFlow || Math.round(nwNow * 0.025)));
+      const b = C.getCycleBounds(off,state.paydayDay,state.weekendRule);
+      if (!history.some(t=>t.dateISO<=b.endISO)) break;
+      pts.unshift({ label:b.shortMonth, val:running });
+      for(const t of history) if(inRange(t.dateISO,b)) running += t.type==='income' ? -t.amountMinor : t.amountMinor;
     }
-    const first = pts[0].val || 1;
-    const pctDiff = Math.round(((nwNow - first) / Math.max(1, first)) * 100);
-    if (deltaEl) deltaEl.textContent = `${pctDiff >= 0 ? '+' : ''}${pctDiff}% (6 cycles)`;
-    const minV = Math.min(...pts.map((p) => p.val)) * 0.92;
-    const maxV = Math.max(1, ...pts.map((p) => p.val)) * 1.04;
+    if(pts.length<2){
+      if(deltaEl) deltaEl.textContent='';
+      el.innerHTML='<p class="text-muted text-xs">Your trend will appear once there is activity from a previous pay period.</p>';
+      return;
+    }
+    const first=pts[0].val;
+    const pctDiff=first>0 ? Math.round((nwNow-first)*100/first) : null;
+    if(deltaEl) deltaEl.textContent=(pctDiff===null?'':(pctDiff>=0?'+':'')+pctDiff+'% · ')+pts.length+' cycles';
+    const low=Math.min(...pts.map(p=>p.val)),high=Math.max(...pts.map(p=>p.val));
+    const padding=Math.max(1,(high-low)*.12);
+    const minV=low-padding,maxV=high+padding;
     const W = 540, H = 150, padX = 28, padT = 18, padB = 26;
     const coords = pts.map((p, i) => ({
       ...p,
@@ -4863,17 +6671,17 @@
       <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-height:165px;" aria-label="Net worth growth curve">
         <defs>
           <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#10B981" stop-opacity="0.38" />
-            <stop offset="100%" stop-color="#10B981" stop-opacity="0.02" />
+            <stop offset="0%" stop-color="var(--accent-bright)" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="var(--accent-bright)" stop-opacity="0.02" />
           </linearGradient>
         </defs>
         <path d="${areaPath}" fill="url(#nwGrad)" />
-        <path d="${linePath}" fill="none" stroke="#10B981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="${linePath}" fill="none" stroke="var(--accent-bright)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
         ${coords.map((p) => `<g class="chart-svg-hit nw-pt" data-nwtip="${escapeHtml(p.label + ': ' + C.formatMoney(p.val, c))}">
-          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#10B981" stroke="var(--card)" stroke-width="2" />
-          <text x="${p.x.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="var(--muted)" font-size="10">${escapeHtml(p.label)}</text>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="var(--accent-bright)" stroke="var(--bg-card)" stroke-width="2" />
+          <text x="${p.x.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="var(--text-muted)" font-size="16">${escapeHtml(p.label)}</text>
         </g>`).join('')}
-      </svg>`;
+      </svg><p class="text-xs text-muted">Estimated from income and spending at current asset values.</p>`;
     el.querySelectorAll('.nw-pt').forEach((g) => {
       const upd = () => { if (deltaEl) deltaEl.textContent = g.dataset.nwtip; };
       g.addEventListener('mouseenter', upd);
@@ -5146,26 +6954,50 @@
 
     if (!obModal) return;
     let obStep = 1;
+    let obFirstRun = false;
     let obCurr = state.currency || 'QAR';
-    const stepTitles = [
-      'Step 1 of 4 • Your Smart Money Co-Pilot',
-      'Step 2 of 4 • 2-Tap Logging & Zero Double Counting',
-      'Step 3 of 4 • Grow Wealth, Gold & Zakat',
-      'Step 4 of 4 • 15-Second Personal Setup'
-    ];
+    const stepTitles = ['Your first payday','Adding a transaction','Planning ahead','Your preferences'];
     const syncObUI = () => {
       [1, 2, 3, 4].forEach((n) => {
         const el = document.getElementById(`ob-step-${n}`);
         if (el) el.classList.toggle('hidden', n !== obStep);
         const dot = obModal.querySelector(`[data-ob-dot="${n}"]`);
         if (dot) dot.classList.toggle('active', n <= obStep);
+        if(dot)dot.hidden=!obFirstRun&&n===4;
       });
-      document.getElementById('ob-step-label').textContent = stepTitles[obStep - 1];
+      document.getElementById('ob-back-btn').textContent = obFirstRun && obStep === 4 ? 'Take a tour' : 'Back';
+      const setup = obFirstRun && obStep === 4;
+      obModal.querySelector('.ob-progress').classList.toggle('hidden',setup);
+      document.getElementById('ob-step-label').textContent = setup ? 'Choose your currency and payday' : stepTitles[obStep - 1];
       document.getElementById('ob-back-btn').classList.toggle('hidden', obStep === 1);
-      document.getElementById('ob-next-btn').textContent = obStep === 4 ? 'Launch Mizan Wealth ✨' : (obStep === 3 ? 'Personalize Now →' : 'Next →');
+      document.getElementById('ob-next-btn').textContent = obStep === 4 ? 'Save & continue' : (obStep===3?(obFirstRun?'Set up my account':'Done'):'Next');
+      setupLanguage();
     };
+    const language=document.getElementById('ob-lang-select');
+    function setupLanguage(){
+      const lang=language.value;
+      obModal.dir=lang==='en'?'ltr':'rtl';obModal.lang=lang;
+      localizeLabels(lang,obModal);
+      const t=(en,ar)=>lang==='ar'?ar:en;
+      document.getElementById('ob-title').textContent=t('Welcome to Mizan Wealth','أهلاً بك في ميزان');
+      if(obStep===4){
+        document.getElementById('ob-step-label').textContent=t('Choose your currency and payday','اختر العملة ويوم الراتب');
+        document.getElementById('ob-next-btn').textContent=t('Save & continue','حفظ ومتابعة');
+        document.getElementById('ob-back-btn').textContent=obFirstRun?t('Take a tour','جولة تعريفية'):t('Back','رجوع');
+      }else if(lang!=='en'){
+        document.getElementById('ob-step-label').textContent=obStep+' / 3';
+        document.getElementById('ob-next-btn').textContent=obStep===3&&!obFirstRun?t('Done','تم'):t('Next','التالي');
+        document.getElementById('ob-back-btn').textContent=t('Back','رجوع');
+      }
+    }
+    language.onchange=setupLanguage;
     const openOb = () => {
-      obStep = 1; obCurr = state.currency || 'QAR';
+      obStep = 1;
+      obFirstRun = IS_BRAND_NEW_INSTALL && !state.onboardingDone;
+      obStep = obFirstRun ? 4 : 1;
+      const demo = document.getElementById('ob-start-empty');
+      demo.checked = false;
+      demo.closest('label').classList.toggle('hidden', !obFirstRun); obCurr = state.currency || 'QAR';
       obModal.querySelectorAll('[data-ob-curr]').forEach((b) => b.classList.toggle('active', b.dataset.obCurr === obCurr));
       document.getElementById('ob-lang-select').value = state.lang || 'en';
       document.getElementById('ob-payday-input').value = state.paydayDay || 25;
@@ -5187,34 +7019,36 @@
       state.onboardingDone = true;
       obModal.classList.remove('open');
       syncModalBodyLock();
+      setTimeout(maybeAutoOpenSmsReview, 0);
     };
     document.getElementById('close-onboarding-btn').addEventListener('click', closeOb);
     obModal.addEventListener('click', (e) => { if (e.target === obModal) closeOb(); });
     obModal.querySelectorAll('[data-ob-curr]').forEach((btn) => btn.addEventListener('click', () => {
       N.haptic('light');
       obCurr = btn.dataset.obCurr;
+      if (obFirstRun) document.getElementById('ob-weekend-select').value = obCurr === 'AED' ? 'Sat/Sun → Fri' : 'Fri/Sat → Thu';
       obModal.querySelectorAll('[data-ob-curr]').forEach((b) => b.classList.toggle('active', b === btn));
     }));
     document.getElementById('ob-back-btn').addEventListener('click', () => {
       N.haptic('light');
+      if (obFirstRun && obStep === 4) { obStep = 1; syncObUI(); return; }
       if (obStep > 1) { obStep--; syncObUI(); }
     });
     document.getElementById('ob-next-btn').addEventListener('click', () => {
       N.haptic('light');
+      if(!obFirstRun&&obStep===3){closeOb();return}
       if (obStep < 4) { obStep++; syncObUI(); return; }
-      const startEmpty = document.getElementById('ob-start-empty').checked;
+      const useDemo = obFirstRun && document.getElementById('ob-start-empty').checked;
       const newLang = document.getElementById('ob-lang-select').value;
       const newPayday = Math.max(1, Math.min(31, parseInt(document.getElementById('ob-payday-input').value, 10) || 25));
       const newWk = document.getElementById('ob-weekend-select').value;
       const newRemit = document.getElementById('ob-remit-select').value;
-      if (startEmpty) {
-        state = buildInitialState(obCurr, newRemit === 'NONE' ? 'PKR' : newRemit, true);
+      if (obFirstRun) {
+        const pendingDrafts = state.smsDrafts || [];
+        state = buildInitialState(obCurr, newRemit === 'NONE' ? 'PKR' : newRemit, !useDemo);
+        state.smsDrafts = pendingDrafts;
       } else if (obCurr !== state.currency) {
-        const oldC = state.currency;
-        state.currency = obCurr;
-        Object.values(state.accounts).forEach((a) => { a.balanceMinor = C.convertBaseMinor(a.balanceMinor, oldC, obCurr); if (a.limitMinor) a.limitMinor = C.convertBaseMinor(a.limitMinor, oldC, obCurr); });
-        state.transactions.forEach((t) => { t.amountMinor = C.convertBaseMinor(t.amountMinor, oldC, obCurr); });
-        state.categories.forEach((k) => { k.budgetMinor = C.convertBaseMinor(k.budgetMinor, oldC, obCurr); });
+        switchBaseCurrency(obCurr);
       }
       state.lang = newLang;
       state.paydayDay = newPayday;
@@ -5235,7 +7069,359 @@
     }
   }
 
+  // Local nearest-neighbour classifier. Only question tokens enter the model.
+  const intents = {
+    cards:['card debt','how much do i owe on credit cards','ديون البطاقات','کارڈ کا قرض'],
+    home:['sent home','money sent home','remittance','تحويلات للوطن','گھر بھیجی رقم'],
+    bills:['bills to pay','unpaid bills','الفواتير','بل'],
+    savings:['my savings','money saved','how much did i save','مدخرات','میری بچت'],
+    spent:['how much did i spend','total expenses','my spending','کتنا خرچ کیا','كم أنفقت'],
+    top:['where did my money go','largest expense category','top spending category','biggest expense','سب سے زیادہ خرچ','أكبر مصروف'],
+    income:['how much did i earn','my income','salary received','آمدنی','الدخل'],
+    buffer:['how long will my money last','cash runway','emergency fund','safety buffer','بچت کتنے ماہ','احتياطي الطوارئ'],
+    budget:['which budgets are over','budget limits','over budget','بجٹ','الميزانية']
+  };
+  function predictIntent(query){
+    const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}]+/gu)?.filter(w=>!['how','much','i','did','my','are','the','a','is'].includes(w)));
+    const q=tokens(query);
+    if(!q.size||/\p{N}|last (month|week|year)|yesterday|tomorrow|next |today|weekly|forecast|yesterday/iu.test(query))return null;
+    const scores=Object.entries(intents).map(([id,examples])=>[id,Math.max(...examples.map(example=>{
+      const e=tokens(example);
+      return [...e].filter(w=>q.has(w)).length/Math.sqrt(q.size*e.size);
+    }))]).sort((a,b)=>b[1]-a[1]);
+    return scores[0][1]>=0.55&&scores[0][1]-scores[1][1]>.08?scores[0][0]:null;
+  }
+  function bindQuestions(get,tx,recorded,liquid,expenses,money){
+    const t=cardText;
+    const amounts=new Map();
+    let spent=0;
+    for(const entry of tx){
+      if(isSalaryCycleSpend(entry)){
+        spent+=entry.amountMinor;
+        const key=entry.category||'Other';
+        amounts.set(key,(amounts.get(key)||0)+entry.amountMinor);
+      }else if(entry.type==='income'&&isCreditCardAccount(entry.account))spent-=entry.amountMinor;
+    }
+    const top=[...amounts].sort((a,b)=>b[1]-a[1])[0];
+    const over=state.categories.filter(k=>k.budgetMinor>0&&amounts.get(k.name)>k.budgetMinor);
+    const sum=items=>items.reduce((s,i)=>s+i.amountMinor,0);
+    const cycle=C.getCycleBounds(0,state.paydayDay,state.weekendRule);
+    const due=state.modules.bills?C.paydaySchedule(state.bills.filter(b=>isSalaryBudgetAccount(b.account)).map(b=>({...b,amountMinor:getBillBaseMinor(b)})),C.todayISO(),cycle.endISO):[];
+    const cards=getActiveAccounts().filter(a=>a.type==='credit_card');
+    const answers={
+      spent:t('Money spent after card refunds','الإنفاق بعد المبالغ المستردة')+' · '+money(Math.max(0,spent)),
+      income:t('Money received','الدخل')+' · '+money(recorded),
+      top:top?t('Largest category before card credits','أكبر فئة قبل الاسترداد')+' · '+top[0]+' · '+money(top[1]):t('No spending recorded.','لا توجد مصروفات.'),
+      buffer:expenses?t('Months of essentials covered','أشهر تغطية الأساسيات')+' · '+Math.floor(liquid*10/expenses)/10:t('Set monthly essentials first.','أدخل النفقات الأساسية أولاً.'),
+      budget:over.length?over.map(k=>k.name+t(' over by ',' تجاوز بمقدار ')+money(amounts.get(k.name)-k.budgetMinor)).join(' · '):state.categories.some(k=>k.budgetMinor>0)?t('Within category limits','ضمن الميزانية'):t('No limits set yet.','لم تحدد ميزانية.'),
+      savings:t('Money saved','المدخرات')+' · '+money(sum(tx.filter(isSalaryCycleSaving))),
+      cards:t('Current card debt','ديون البطاقات')+' · '+money(cards.reduce((s,a)=>s+Math.max(0,a.balanceMinor),0)),
+      bills:t('Bills still to pay','فواتير مستحقة')+' · '+money(sum(due)),
+      home:t('Sent home including fees','تحويلات للوطن مع الرسوم')+' · '+money(sum(tx.filter(e=>e.type==='transfer'&&isRemitAccountId(e.toAccount))))
+    };
+    const nearLimit=state.categories.filter(k=>k.budgetMinor>0&&(amounts.get(k.name)||0)>=k.budgetMinor*.8)
+      .sort((a,b)=>amounts.get(b.name)/b.budgetMinor-amounts.get(a.name)/a.budgetMinor)[0];
+    if(nearLimit){
+      const left=nearLimit.budgetMinor-amounts.get(nearLimit.name);
+      get('answer').textContent=nearLimit.name+' · '+(left<0?t('Over budget by ','تجاوزت الميزانية بمقدار '):t('Left to spend ','المتبقي للإنفاق '))+money(Math.abs(left));
+    }
+    const respond=()=>{
+      const q=get('question').value.trim();
+      const cat=state.categories.find(k=>!k.isSystem&&k.name.toLowerCase()===q.toLowerCase());
+      get('answer').textContent=cat?cat.name+' · '+money(amounts.get(cat.name)||0):answers[predictIntent(q)]||t('I can only check this pay period. Try a category name or a question below.','يمكنني مراجعة هذه الفترة فقط. اختر سؤالاً أو أدخل اسم الفئة.');
+    };
+    get('ask').onsubmit=e=>{e.preventDefault();respond()};
+    for(const label of [t('Bills to pay','الفواتير'),t('Card debt','ديون البطاقات'),t('Sent home','تحويلات للوطن'),t('Top spending category','أكبر مصروف')]){
+      const b=document.createElement('button');b.type='button';b.className='btn-secondary';b.textContent=label;
+      b.onclick=()=>{get('question').value=label;respond()};
+      get('examples').append(b);
+    }
+  }
+
+  let strategyPage = 2;
+  const planning = document.getElementById('menu-row-bills')?.parentElement || document.createElement('div');
+  const categoryManager = planning.querySelector('[data-settings-page="categories"]') || document.createElement('button');
+  function returnFromSettings(){
+    openSettingsPage(null);
+    renderSettings();
+  }
+  const translatedPlans={"ar": [["متوازنة", "دخل ثابت", "مجال للترفيه", "الإيجار المرتفع قد يضغط على الميزانية"], ["العيش في المدينة", "إيجار مرتفع", "مبلغ أكبر للأساسيات", "أقل للترفيه"], ["احتياطي للمغتربين", "تكاليف الانتقال", "ادخار أسرع", "الأساسيات ضمن ٤٠٪"], ["سداد الديون الأعلى تكلفة", "تسريع السداد", "مبلغ أكبر للديون المكلفة", "١٠٪ فقط للكماليات"], ["نفقات ثابتة مرتفعة", "رسوم المدارس أو الإيجار", "حماية الأساسيات", "مرونة محدودة"], ["الادخار أولاً", "متابعة بسيطة", "تحديد الادخار أولاً", "تدير الباقي بنفسك"]]};
+  const defaultPlans = [
+    ['Balanced',50,20,'Steady income','Room for leisure','Rent may crowd out essentials'],
+    ['Metro balance',60,20,'Higher city rents','More for necessities','Less room for leisure'],
+    ['GCC expat conservative',40,40,'Building a relocation fund','Faster savings','Needs must fit within 40%'],
+    ['Pay high-interest debt first',50,40,'Prioritising debt repayment','More for high-cost debt','Only 10% for extras'],
+    ['High fixed costs',70,20,'School fees or a large rent bill','Protects essential spending','Little flexibility'],
+    ['Anti-budget',0,20,'Simple tracking','Set savings first','You manage the remaining spending yourself']
+  ];
+  function renderRecurring(root) {
+    const t=(en,ar)=>state.lang==='ar'?ar:en;
+    const c=state.currency,today=C.todayISO(),month=today.slice(0,7);
+    const money=n=>C.formatMoney(n,c);
+    const future=C.parseISO(today);
+    future.setDate(future.getDate()+7);
+    const due=C.paydaySchedule(state.bills.map(b=>({...b,amountMinor:getBillBaseMinor(b)})),today,C.toISO(future));
+    const box=document.createElement('div');
+    box.className='stack-md recurring';
+    root.append(box);
+    if(due.length){
+      const list=document.createElement('details');
+      list.className='card-surface';
+      const summary=document.createElement('summary');
+      summary.textContent=t('Due soon or overdue','مستحقة قريبًا أو متأخرة')+' · '+due.length;
+      list.append(summary);
+      list.open=due.length<=3;
+      for(const b of due){
+        const row=document.createElement('div');
+        row.className='rec-row sensitive';
+        const label=document.createElement('span'),amount=document.createElement('bdi');
+        const when=b.overdue?t('Overdue','متأخر'):b.date===today?t('Today','اليوم'):C.parseISO(b.date).toLocaleDateString({ar:'ar-QA'}[state.lang]||'en-GB',{day:'numeric',month:'short'});
+        label.textContent=b.name+' · '+when;
+        amount.textContent=money(b.amountMinor);
+        row.append(label,amount);list.append(row);
+      }
+      box.append(list);
+    }
+    const hidden=new Set(Array.isArray(state.dismissedRecurring)?state.dismissedRecurring:[]);
+    const suggestions=C.recurringCandidates(state.transactions,state.bills,today)
+      .filter(x=>state.accounts[x.account]&&x.sourceId&&!hidden.has(x.sourceId));
+    const item=suggestions[0];
+    if(item){
+      const card=document.createElement('article');
+      card.className='card-surface stack-sm';
+      const title=document.createElement('h3');
+      title.textContent=t('Possible monthly payment','دفعة شهرية محتملة');
+      const desc=document.createElement('p');
+      desc.className='sensitive';
+      desc.textContent=item.name+' · '+money(item.amountMinor)+' · '+t('3 months in a row','٣ أشهر متتالية');
+      const actions=document.createElement('div');
+      actions.className='grid-2';
+      const button=(id,name,fn)=>{
+        const b=document.createElement('button');b.id=id;b.type='button';b.textContent=name;
+        b.className=id==='rec-review'?'btn-primary':'btn-secondary';
+        b.onclick=fn;return b;
+      };
+      actions.append(button('rec-review',t('Review','مراجعة'),()=>{
+        const paid=item.dateISO.slice(0,7)===month;
+        openEditModal(t('Review reminder','مراجعة التذكير'),`
+          <strong class="sensitive">${escapeHtml(item.name)} · ${escapeHtml(state.accounts[item.account].name)}</strong>
+          <p>${t('Only adds a reminder in Plan. No payment will be recorded.','تذكير في الخطة فقط. لن تُسجّل دفعة.')}</p>
+          <p class="sensitive">${t('Last payment','آخر دفعة')} · ${item.dateISO} · ${money(item.amountMinor)}</p>
+          <label>${t('Monthly amount','المبلغ الشهري')} (${c})<input class="sensitive" type="number" name="amount" min="0" step="any" required value="${C.fromMinor(item.amountMinor,c)}"></label>
+          <label>${t('Day of month','يوم الشهر')}<input type="number" name="day" min="1" max="31" step="1" required value="${item.day}"></label>
+        `,fd=>{
+          const value=Number(fd.get('amount')),amountMinor=C.toMinor(value,c),day=Number(fd.get('day'));
+          if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||C.fromMinor(amountMinor,c)!==value||!Number.isInteger(day)||day<1||day>31){
+            showToast(t('Check amount and day','تحقق من المبلغ واليوم'),false);return false;
+          }
+          if(c!==state.currency||today!==C.todayISO()||!state.accounts[item.account]||
+            !C.recurringCandidates(state.transactions,state.bills,today).some(x=>x.key===item.key&&x.dateISO===item.dateISO&&x.amountMinor===item.amountMinor)){
+            showToast(t('Reopen Plan to refresh','أعد فتح الخطة'),false);return false;
+          }
+          state.bills.push({id:'rec_'+Date.now(),name:item.name,kind:'subscription',account:item.account,
+            amountMinor,origAmount:value,currency:c,day,autoLog:false,paid,lastLoggedYM:paid?month:'',
+            observedMonth:paid?month:''});
+        },t('Add reminder','إضافة تذكير'));
+      }),button('rec-dismiss',t('Dismiss','تجاهل'),()=>{
+        hidden.add(item.sourceId);state.dismissedRecurring=[...hidden];renderAll();
+      }));
+      card.append(title,desc);
+      if(item.amountMinor!==item.previousMinor){
+        const change=document.createElement('small');
+        change.className='sensitive';
+        change.textContent=t('Previously','سابقًا')+' · '+money(item.previousMinor);
+        card.append(change);
+      }
+      card.append(actions);box.append(card);
+    }
+    if(hidden.size){
+      const restore=document.createElement('button');
+      restore.className='btn-ghost';restore.textContent=t('Restore dismissed suggestions','استعادة الاقتراحات');
+      restore.onclick=()=>{state.dismissedRecurring=[];renderAll()};
+      box.append(restore);
+    }
+    if(!box.childNodes.length)box.remove();
+  }
+
+  function renderStrategy() {
+    const root=document.getElementById('view-strategy'), c=state.currency;
+    const money=n=>C.formatMoney(n,c), amount=n=>C.fromMinor(n,c);
+    const cycle=C.getCycleBounds(0,state.paydayDay,state.weekendRule);
+    const tx=state.transactions.filter(t=>(state.householdJoint||t.owner!=='spouse')&&inRange(t.dateISO,cycle));
+    const recorded=tx.filter(t=>t.type==='income'&&isSalaryDebitAccount(t.account)).reduce((s,t)=>s+t.amountMinor,0);
+    const plans=defaultPlans.map((row,i)=>{
+      const copy=translatedPlans[state.lang]?.[i];
+      return copy?[copy[0],row[1],row[2],...copy.slice(1)]:row;
+    });
+    const saved=state.strategy||{};
+    const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER/100;
+    const index=Number.isInteger(saved.index)&&plans[saved.index]?saved.index:0;
+    const plan=plans[index], flexible=index===5;
+    const custom=valid(saved.needs)&&valid(saved.save)&&saved.needs+saved.save<=100&&(!flexible||!saved.needs);
+    const needs=custom?saved.needs:plan[1], save=custom?saved.save:plan[2];
+    const same=saved.currency===c;
+    const automatic=recorded||state.salaryAmountMinor||0;
+    const income=same&&valid(saved.income)?saved.income:automatic;
+    const reserve=same&&valid(saved.reserve)?saved.reserve:0;
+    const expenses=same&&valid(saved.expenses)?saved.expenses:0;
+    const net=Math.max(0,income-reserve);
+    const accounts=Object.values(state.accounts);
+    const cash=accounts.filter(a=>['debit','savings'].includes(a.type)).reduce((s,a)=>s+a.balanceMinor,0);
+    const debt=accounts.filter(a=>a.type==='credit_card').reduce((s,a)=>s+Math.max(0,a.balanceMinor),0);
+    const liquid=Math.max(0,cash-debt-heldMinor(()=>true)), gap=Math.max(0,3*expenses-liquid);
+    const pct=(v,t)=>t>0?Math.max(0,Math.min(100,Math.floor(v*100/t))):0;
+    const bar=(n,s)=>`<div class="plan-bar"><i style="width:${n}%"></i><i style="width:${s}%"></i><i style="width:${100-n-s}%"></i></div>`;
+    const tr=cardText;
+    const labels=[tr('Needs','الأساسيات'),tr('Savings & debt payments','الادخار وسداد الديون'),flexible?tr('Flexible','مرن'):tr('Wants','الرغبات')];
+    const limits=state.categories.filter(k=>k.budgetMinor>0);
+    const spendFor=k=>tx.filter(t=>isSalaryCycleSpend(t)&&t.category===k.name).reduce((sum,t)=>sum+t.amountMinor,0);
+    const room=limits.reduce((sum,k)=>sum+k.budgetMinor-spendFor(k),0);
+    const days=Math.max(1,C.diffDaysInclusive(C.todayISO(),cycle.endISO));
+    const allowance=(v,t)=>v<t?money(Math.floor((t-v)/days))+tr(' per day left',' متبقي يومياً'):'';
+
+    const field=(id,label,value,max='')=>`<label>${label}<input class="sensitive" id="plan-${id}" type="number" min="0" step="${max?1:'any'}" ${max?'max="100" required':''} inputmode="decimal" value="${value}"></label>`;
+    const tabs=state.lang==='ar'?['اسأل ميزان','الأهداف والميزانيات','خطتك']:['Ask Mizan','Goals & limits','Strategy'];
+    tabs.push(state.lang==='ar'?'التزامات':'Bills & debt');
+    const progress=(v,t)=>`<progress class="sensitive" max="100" value="${pct(v,t)}"></progress>`;
+    const row=(name,v,t,i,goal)=>`<article class="card-surface stack-sm"><div class="flex-between"><strong>${escapeHtml(name)}</strong><button class="btn-secondary" data-edit="${goal?'goal':'cat'}" data-index="${i}">Edit</button></div>
+      <span class="sensitive">${money(v)} / ${money(t)} · ${pct(v,t)}%</span>${progress(v,t)}
+      ${!goal&&v<t?`<small class="sensitive">${allowance(v,t)}</small>`:''}
+      <div class="flex-between"><span class="sensitive">${goal&&v>=t?tr('Goal reached','تم تحقيق الهدف'):money(Math.abs(t-v))+(v>t?tr(' over budget',' فوق الميزانية'):tr(' remaining',' متبقي'))}</span>${goal?`<button class="btn-secondary" data-edit="delete" data-index="${i}">Delete</button><button class="btn-secondary" data-edit="contrib" data-index="${i}">Add money</button>`:''}</div></article>`;
+    const panels=[
+      `<form id="plan-ask" class="card-surface stack-md" autocomplete="off">
+      <h3>${tr('Ask about this pay period','اسأل عن هذه الفترة')}</h3><p>${cycle.startISO} – ${cycle.endISO} · ${tr('Mizan answers using records on this device.','تستخدم الإجابات سجلات هذا الجهاز.')}</p>
+      <label for="plan-question">${tr('Ask a question or enter a category name','اكتب سؤالاً أو اسم الفئة')}</label>
+      <input type="text" autocorrect="off" spellcheck="false" id="plan-question" maxlength="150" required placeholder="${tr('Where did my money go?','أكبر مصروف')}">
+      <button class="btn-primary">${tabs[0]}</button><div id="plan-examples" class="statement-actions"></div><output id="plan-answer" class="sensitive" aria-live="polite"></output></form>
+      <article class="card-surface stack-md"><h3>${tr('What would a purchase change?','ما أثر هذا الشراء؟')}</h3><p>${tr('See how a purchase affects emergency savings. This excludes upcoming bills and other loans.','راجع أثر الشراء على مدخرات الطوارئ دون الفواتير المقبلة والقروض الأخرى.')}</p>
+      ${field('cost',tr('Purchase amount','مبلغ الشراء')+' · '+c,'')}<output id="plan-result" class="sensitive" aria-live="polite"></output></article>`,
+      `<h3>${tr('Savings goals','أهداف الادخار')}</h3>${state.goals.map((g,i)=>row(g.name,g.currentMinor,g.targetMinor,i,true)).join('')}
+      <button class="btn-secondary" id="plan-goal">+ ${tr('Add a goal','أضف هدفاً')}</button><h3>${tr('Category budgets','ميزانيات الفئات')}</h3>
+      ${limits.length?`<p class="sensitive">${room<0?tr('Over total budget','تجاوز الميزانية'):tr('Left across budgets','إجمالي المتبقي')} · ${money(Math.abs(room))}</p>`:''}<p> ${cycle.startISO} – ${cycle.endISO}</p>
+      ${state.categories.map((k,i)=>k.budgetMinor>0?row(k.name,spendFor(k),k.budgetMinor,i,false):'').join('')}
+      <button class="btn-secondary" id="plan-budget">+ ${tr('Add a category budget','أضف ميزانية')}</button>`,
+      `<article class="card-surface stack-md plan-main"><div class="flex-between"><h2>${plan[0]}</h2><button id="plan-tune" class="btn-secondary">${tr('Edit plan','تعديل الخطة')}</button></div>
+      <p>${needs!==plan[1]||save!==plan[2]?tr('Adjusted split · ','توزيع مخصص · '):''}${same&&valid(saved.income)?tr('Monthly plan','الخطة الشهرية'):recorded?tr('Current income','الدخل الحالي'):tr('Salary setting','الراتب')} · <span class="sensitive">${money(income)}</span></p>
+      ${reserve?`<p class="sensitive">Zakat reserve − ${money(reserve)} · ${money(net)} left to allocate</p>`:''}
+      ${!net?`<p>${tr("Use Edit plan to enter income or adjust your reserve.","اختر تعديل الخطة لإدخال الدخل.","آمدنی کے لیے منصوبہ بدلیں۔")}</p>`:''}
+      <div id="plan-breakdown" aria-live="polite"></div>
+      <form id="plan-form" class="stack-md" hidden>
+      ${field('income',tr('Monthly income · blank for automatic','الدخل الشهري · اتركه فارغاً للحساب التلقائي'),same&&valid(saved.income)?amount(income):'')}
+      ${field('reserve',tr('Optional monthly Zakat reserve','مبلغ الزكاة الشهري الاختياري')+' · '+c,amount(reserve))}
+
+      <div class="grid-2">${flexible?'':field('needs',labels[0]+' %',needs,true)}${field('save',labels[1]+' %',save,true)}</div>
+      <p>${tr('Remaining amount','المبلغ المتبقي')} · ${labels[2]}</p><button class="btn-primary">${tr('Save plan','احفظ الخطة')}</button></form></article>
+      <h3>${tr('Compare strategies','قارن الخطط')}</h3><p>${labels.join(' / ')}</p>
+      <div class="plan-deck">${plans.map(([title,n,s,fit,plus,minus],i)=>`<article class="card-surface stack-md" data-current="${i===index}"><h3>${title}</h3>${bar(n,s)}<b>${i===5?tr('20% savings · 80% flexible','٢٠٪ ادخار · ٨٠٪ مرن'):[n,s,100-n-s].join(' / ')}</b><p><b>${tr('Best for','تناسب')}</b><br>${fit}</p><p><b>${tr('Benefit','الميزة')}</b><br>${plus}</p><p><b>${tr('Trade-off','التحدي')}</b><br>${minus}</p><button class="btn-secondary" data-plan="${i}" ${i===index&&n===needs&&s===save?'disabled':''}>${i===index?n===needs&&s===save?tr('✓ Current','✓ الحالية'):tr('Restore preset','استعادة الأصل'):tr('Select','اختيار')}</button></article>`).join('')}</div>`];
+    root.innerHTML=`<h1>${state.lang==='ar'?'الخطة':'My plan'}</h1><article class="card-surface stack-sm"><h3>${tr('Emergency savings for 3 months','احتياطي طوارئ لثلاثة أشهر')}</h3>
+      <div class="plan-grid sensitive"><span>${tr('Cash','النقد')}<b>${money(cash)}</b></span><span>${tr('Card debt','ديون البطاقات')}<b>${money(debt)}</b></span><span>${tr('Months covered','عدد الأشهر')}<b>${expenses?(Math.floor(liquid*10/expenses)/10)+' mo':'—'}</b></span></div>
+      ${progress(liquid,expenses*3)}<p class="sensitive">${expenses?(gap?money(gap)+tr(' to reach your target',' للوصول لهدفك'):tr('Target covered','اكتمل الهدف')):tr('Enter your monthly costs to see how long your money could last.','أدخل نفقاتك الشهرية لحساب المدة.')}</p><small>${tr('Cash and savings after card debt and pending purchases.','النقد والادخار بعد الديون والمشتريات المعلقة.')}</small>
+      <button id="plan-buffer" class="btn-secondary">${expenses?tr('Edit monthly essentials','تعديل النفقات الأساسية'):tr('Set monthly essentials','أدخل النفقات الأساسية')}</button></article>
+      <div class="plan-tabs">${[2,1,3,0].map(i=>`<button id="plan-tab-${i}" aria-pressed="${strategyPage===i}">${tabs[i]}</button>`).join('')}</div>${panels[strategyPage]||""}`;
+    const get=id=>document.getElementById('plan-'+id);
+    root.querySelector('h1').after(root.querySelector('.plan-tabs'));
+    tabs.forEach((_,i)=>get('tab-'+i).onclick=()=>{strategyPage=i;renderStrategy()});
+    get('buffer').onclick=()=>openEditModal(tr('Emergency savings','ادخار الطوارئ'),`
+      <label class="field-label" for="buffer-month">${tr('Monthly essentials','النفقات الشهرية الأساسية')} (${c})</label>
+      <input id="buffer-month" name="monthly" type="number" min="0" step="any" inputmode="decimal" required value="${expenses?amount(expenses):''}">
+      <p>${tr('Include rent, groceries, essential transfers and repayments. The target is three months of these costs.','أدخل الإيجار والطعام والتحويلات والأقساط الأساسية. الهدف تكاليف ثلاثة أشهر.')}</p>`,fd=>{
+        const v=Number(fd.get('monthly')),minor=C.toMinor(v,c);
+        if(!valid(minor)||amount(minor)!==v){showToast('Check the amount',false);return false}
+        state.strategy={index,needs,save,currency:c,income:same&&valid(saved.income)?saved.income:null,reserve,expenses:minor};
+      });
+    const safety=get('buffer').parentElement;
+    safety.hidden=strategyPage!==2;
+    if(strategyPage===3){
+      root.append(planning);updateSettingsMenuMeta();
+      if(state.modules.bills)renderRecurring(root);
+
+      applyModuleVisibility();
+      if(!state.modules.bills&&!state.modules.loans)planning.insertAdjacentHTML('beforebegin','<p>Enable bills or loans in Settings → Modules.</p>');
+      return;
+    }
+    if(strategyPage===0){
+      bindQuestions(get,tx,recorded,liquid,expenses,money);
+      get('cost').oninput=()=>{
+        const cost=C.toMinor(Number(get('cost').value),c);
+        get('result').textContent=!valid(cost)||amount(cost)!==Number(get('cost').value)||!get('cost').checkValidity()?'Check the amount':cost>liquid?'Above recorded cash after card debt':money(liquid-cost)+' remaining after card debt. '+(expenses?money(Math.max(0,3*expenses-liquid+cost))+' buffer shortfall.':'Set monthly essentials to check your buffer.');
+      };
+    } else if(strategyPage===1){
+      if(!state.modules.goals){
+        const goals=get('goal');
+        let prev=goals.previousElementSibling;
+        while(prev&&prev.tagName!=='H3'){prev.hidden=true;prev=prev.previousElementSibling}
+        if(prev)prev.hidden=true;
+        goals.hidden=true;
+      }
+      const cats=categoryManager;
+      cats.hidden=false;root.append(cats);
+      get('goal').onclick=openAddGoalSheet;
+      get('budget').onclick=()=>{
+        const choices=state.categories.map((k,i)=>!k.isSystem&&!k.budgetMinor?`<option value="${i}">${escapeHtml(k.name)}</option>`:'').join('');
+        if(!choices) return openAddCategorySheet();
+        openEditModal('Set a category budget',`<label class="field-label" for="plan-category">Category</label>
+          <select id="plan-category" name="category">${choices}</select>
+          <label class="field-label" for="plan-limit">Spending limit per pay period (${c})</label>
+          <input id="plan-limit" name="limit" type="number" min="0" step="any" inputmode="decimal" required>
+          <button type="button" class="btn-secondary" id="plan-new">Create a new category</button>`,fd=>{
+            const v=Number(fd.get('limit')),minor=C.toMinor(v,c);
+            if(!valid(minor)||!minor||amount(minor)!==v){showToast('Enter a valid positive limit',false);return false}
+            state.categories[Number(fd.get('category'))].budgetMinor=minor;
+          });
+        get('new').onclick=openAddCategorySheet;
+      };
+      root.querySelectorAll('[data-edit]').forEach(btn=>btn.onclick=()=>{
+        const action=btn.dataset.edit;
+        if(action==='delete'){
+          if(window.confirm('Delete this goal? Recorded transactions will stay.')){
+            state.goals.splice(Number(btn.dataset.index),1);renderAll()
+          }
+          return;
+        }
+        if(action==='cat') renderSettings(); else renderAccounts();
+        const attr=action==='cat'?'edit-cat':action==='goal'?'edit-goal':'contrib-goal';
+        const obj=(action==='cat'?state.categories:state.goals)[Number(btn.dataset.index)];
+        Array.from(document.querySelectorAll('[data-'+attr+']')).find(b=>b.getAttribute('data-'+attr)===String(obj.id))?.click();
+      });
+    } else {
+      const form=get('form');
+      const commit=values=>{state.strategy=values;persistState();renderStrategy();showToast('Strategy saved on this device',false)};
+      root.querySelectorAll('[data-plan]').forEach(btn=>btn.onclick=()=>{
+        const i=Number(btn.dataset.plan);
+        commit({index:i,needs:plans[i][1],save:plans[i][2],currency:c,income:same&&valid(saved.income)?saved.income:null,reserve,expenses});
+        get('tune').scrollIntoView?.({block:'center'});
+      });
+      const preview=()=>{
+        const read=id=>{
+          const value=Number(get(id).value),minor=C.toMinor(value,c);
+          return amount(minor)===value?minor:NaN;
+        };
+        const n=flexible?0:Number(get('needs').value),s=Number(get('save').value);
+        const override=get('income').value===''?null:read('income'), base=override??automatic;
+        const r=read('reserve'),e=expenses, total=base-r;
+        const output=get('breakdown');
+        if(![n,s,base,r,e].every(valid)||n+s>100||total<0){
+          output.textContent='Check the amounts. Reserve cannot exceed income and percentages cannot exceed 100%.';
+          return;
+        }
+        const weights=[n,s,100-n-s];
+        const portions=weights.map(w=>Math.floor(total*w/100));
+        const order=[0,1,2].sort((a,b)=>total*weights[b]%100-total*weights[a]%100);
+        const remainder=total-portions.reduce((a,b)=>a+b,0);
+        for(let i=0;i<remainder;i++) portions[order[i]]++;
+        output.innerHTML=bar(n,s)+`<div class="plan-grid">${portions.map((v,i)=>`<span>${labels[i]}<b>${[n,s,100-n-s][i]}%</b><small class="sensitive">${money(v)}</small></span>`).join('')}</div>`;
+        return {index,needs:n,save:s,currency:c,income:override,reserve:r,expenses:e};
+      };
+      get('tune').onclick=()=>{form.hidden=!form.hidden;if(form.hidden){form.reset();preview()}};
+      form.addEventListener('input',preview);
+      form.addEventListener('submit',event=>{event.preventDefault();const values=preview();if(values)commit(values)});
+      preview();
+    }
+  }
+
   function renderActiveTabOnly() {
+    for(const prefix of ['d','m']) document.getElementById(prefix+'nav-strategy').innerHTML=C.icon('target',18)+'<span>'+({ar:'الخطة'}[state.lang]||'My plan')+'</span>';
+    if(state.activeView==='strategy') return renderStrategy();
     if (state.activeView === 'pulse') renderPulse();
     else if (state.activeView === 'accounts') renderAccounts();
     else if (state.activeView === 'wealth') renderWealth();
@@ -5243,7 +7429,85 @@
   }
 
   let deferredRenderTimer = null;
+
+  // --- Complete EN / AR Static UI Localization (Gulf Arabic, EN/AR only) ---
+  const AR_STATIC_MAP = {
+    'Personal View': 'العرض الشخصي',
+    'Household View': 'العرض العائلي',
+    'Quick Log': 'تسجيل سريع',
+    'Bank alerts & pending purchases': 'تنبيهات البنك والعمليات المعلقة',
+    'Spending reports': 'تقارير المصروفات',
+    'Shortcuts': 'الاختصارات',
+    'Activity in Period': 'العمليات خلال الفترة',
+    'All Accounts': 'جميع الحسابات',
+    'All Categories': 'جميع الفئات',
+    'Available to Spend': 'المتاح للصرف',
+    'Income this cycle': 'الدخل هذه الدورة',
+    'Left to spend': 'المتبقي للصرف',
+    'Upcoming bills': 'الفواتير القادمة',
+    'Safe daily spending': 'الصرف اليومي الآمن',
+    'Add Expense': 'إضافة مصروف',
+    'Add Income': 'إضافة دخل',
+    'Transfer': 'تحويل',
+    'Bank SMS': 'رسالة بنكية',
+    'Wallets': 'المحافظ',
+    'Accounts': 'الحسابات',
+    'Net worth': 'صافي الثروة',
+    'Net Worth Breakdown': 'تفصيل صافي الثروة',
+    'Cycle': 'دورة الراتب',
+    'Apply Dates': 'تطبيق التاريخ',
+    'My plan': 'خطتي',
+    'Settings': 'الإعدادات',
+    'Home': 'الرئيسية',
+    'Wealth': 'الثروة',
+    'Gold Vault': 'خزينة الذهب',
+    'Investments': 'الاستثمارات',
+    'Zakat': 'الزكاة',
+    'Budgets': 'الميزانيات',
+    'Goals': 'الأهداف',
+    'Bills & debt': 'الفواتير والديون',
+    'Backups & Privacy': 'النسخ الاحتياطي والخصوصية',
+    'App Lock': 'قفل التطبيق',
+    'Language': 'اللغة',
+    'Currency': 'العملة',
+    'Payday': 'يوم الراتب',
+    'Save': 'حفظ',
+    'Cancel': 'إلغاء',
+    'Delete': 'حذف',
+    'Edit': 'تعديل',
+    'Close': 'إغلاق',
+    'Confirm': 'تأكيد',
+    'Dismiss': 'تجاهل',
+    'Export': 'تصدير',
+    'Import': 'استيراد',
+    'Restore': 'استعادة',
+    'Search transactions...': 'ابحث في العمليات...',
+    'Search holdings...': 'ابحث في الاستثمارات...'
+  };
+  function syncStaticArabicLabels() {
+    const isAr = state.lang === 'ar';
+    document.querySelectorAll('h1,h2,h3,h4,label,button,span,option,.card-title,.section-title,.pill-btn').forEach((el) => {
+      if (el.children.length > 0) return;
+      const orig = el.dataset.enOrig || el.textContent.trim();
+      if (!orig) return;
+      if (AR_STATIC_MAP[orig]) {
+        if (!el.dataset.enOrig) el.dataset.enOrig = orig;
+        el.textContent = isAr ? AR_STATIC_MAP[orig] : orig;
+      }
+    });
+    document.querySelectorAll('input[placeholder]').forEach((el) => {
+      const orig = el.dataset.enPh || el.getAttribute('placeholder') || '';
+      if (AR_STATIC_MAP[orig]) {
+        if (!el.dataset.enPh) el.dataset.enPh = orig;
+        el.setAttribute('placeholder', isAr ? AR_STATIC_MAP[orig] : orig);
+      }
+    });
+  }
+
   function renderAll() {
+    try { syncStaticArabicLabels(); } catch (_) {}
+    renderSmsInboxCount();
+    if(state.activeView!=='pulse')renderCardAlerts();
     applyShellPreferences();
     applyModuleVisibility();
     syncDynamicDropdowns();
@@ -5269,7 +7533,7 @@
         return {
           wrap: document.getElementById('settings-drilldown-wrap'),
           home: document.getElementById('settings-menu-home'),
-          back: () => openSettingsPage(null)
+          back: returnFromSettings
         };
       }
       if (state.activeView === 'wealth' && state.wealthSub !== 'zakat' && activeAssetPage) {
@@ -5374,16 +7638,35 @@
     document.addEventListener('touchcancel', () => finishSwipe(true), { passive: true });
   })();
 
-  const appActions = bindEvents();
-  bindOnboardingAndReport();
-  const autoSubLogged = processMonthlySubscriptions();
-  setActiveView(state.activeView || 'pulse');
-  state.accSub = 'wallets';
-  setWealthSub(state.wealthSub || 'assets');
-  openSettingsPage(null);
-  renderAll();
-  N.hideSplash();
+  window.addEventListener('error', (ev) => {
+    try { console.error('[Mizan] Runtime error:', ev?.message || ev); } catch (_) {}
+    if (typeof N.hideSplash === 'function') N.hideSplash();
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    try { console.error('[Mizan] Unhandled rejection:', ev?.reason?.message || ev?.reason); } catch (_) {}
+    if (typeof N.hideSplash === 'function') N.hideSplash();
+  });
+  setTimeout(() => { if (typeof N.hideSplash === 'function') N.hideSplash(); }, 4000);
+
+  let appActions = { openAppLock: () => {} };
+  let autoSubLogged = 0;
+  try {
+    appActions = bindEvents();
+    bindOnboardingAndReport();
+    autoSubLogged = processMonthlySubscriptions();
+    setActiveView(state.activeView || 'pulse');
+    state.accSub = 'wallets';
+    setWealthSub(state.wealthSub || 'assets');
+    openSettingsPage(null);
+    renderAll();
+  } finally {
+    N.hideSplash();
+  }
   if (state.pinHash || state.biometricCredId) appActions.openAppLock();
+  // A one-shot intake on load plus new links from the native iOS wrapper.
+  if (typeof N.bindBankSmsUrl === 'function') N.bindBankSmsUrl(intakeBankSmsUrl);
+  window.addEventListener('hashchange', consumeBrowserSmsLink);
+  consumeBrowserSmsLink();
   if (autoSubLogged > 0) showToast(`Auto-logged ${autoSubLogged} monthly subscription${autoSubLogged === 1 ? '' : 's'}`, false);
 
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol) && !(N.isNativeApp && N.isNativeApp())) {

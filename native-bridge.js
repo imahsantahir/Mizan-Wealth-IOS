@@ -1,6 +1,6 @@
 /* ============================================================================
    MIZAN WEALTH — CROSS-PLATFORM NATIVE BRIDGE (Web / PWA / iOS / Android)
-   Connects seamlessly to Capacitor 6 Native Plugins when packaged for App Store
+   Connects seamlessly to Capacitor Native Plugins when packaged for App Store
    & Google Play, while degrading gracefully to standard Web APIs in browsers.
    ============================================================================ */
 (function (global) {
@@ -54,13 +54,21 @@
   }
 
   async function syncStatusBar(isDark) {
+    const style = isDark ? 'DARK' : 'LIGHT';
+    const systemBars = getPlugin('SystemBars');
+    if (systemBars && typeof systemBars.setStyle === 'function') {
+      try {
+        await systemBars.setStyle({ bar: 'STATUS_BAR', style });
+        if (getPlatform() === 'android') {
+          await systemBars.setStyle({ bar: 'NAVIGATION_BAR', style });
+        }
+        return;
+      } catch (_) {}
+    }
     const statusBar = getPlugin('StatusBar');
     if (!statusBar) return;
     try {
-      await statusBar.setStyle({ style: isDark ? 'DARK' : 'LIGHT' });
-      if (getPlatform() === 'android' && typeof statusBar.setBackgroundColor === 'function') {
-        await statusBar.setBackgroundColor({ color: isDark ? '#08090C' : '#F2F4F7' });
-      }
+      await statusBar.setStyle({ style });
     } catch (_) {}
   }
 
@@ -145,24 +153,27 @@
     };
   }
 
-  // --- Silent Native Backup Storage (Documents/MizanWealth — included in iPhone iCloud Backup, zero popup!) ---
+  // --- Silent Native Backup Storage (Documents/MizanWealth) ---
   async function writeNativeDocumentSilent(jsonText, filename) {
     const fs = getPlugin('Filesystem');
     if (!fs || typeof fs.writeFile !== 'function') return false;
+    const primaryPath = `MizanWealth/${filename}`;
     await fs.writeFile({
-      path: `MizanWealth/${filename}`,
+      path: primaryPath,
       data: jsonText,
       directory: 'DOCUMENTS',
       encoding: 'utf8',
       recursive: true
     });
-    await fs.writeFile({
-      path: 'MizanWealth/mizan-auto-backup.mizan',
-      data: jsonText,
-      directory: 'DOCUMENTS',
-      encoding: 'utf8',
-      recursive: true
-    });
+    if (filename !== 'mizan-auto-backup.mizan') {
+      await fs.writeFile({
+        path: 'MizanWealth/mizan-auto-backup.mizan',
+        data: jsonText,
+        directory: 'DOCUMENTS',
+        encoding: 'utf8',
+        recursive: true
+      });
+    }
     return true;
   }
 
@@ -195,12 +206,23 @@
     };
   }
 
+  function bindBankSmsUrl(handler) {
+    const app = getPlugin('App');
+    if (!app || typeof handler !== 'function') return;
+    const handle = event => { if (event?.url && /^mizanwealth:\/\/review(?:[/?#]|$)/i.test(event.url)) handler(event.url); };
+    try {
+      if (typeof app.addListener === 'function') app.addListener('appUrlOpen', handle);
+      if (typeof app.getLaunchUrl === 'function') app.getLaunchUrl().then(handle).catch(() => {});
+    } catch (_) {}
+  }
+  
   global.MizanNative = {
     isNativeApp,
     getPlatform,
     haptic,
     syncStatusBar,
     hideSplash,
-    bindAndroidBack
+    bindAndroidBack,
+    bindBankSmsUrl
   };
 })(window);

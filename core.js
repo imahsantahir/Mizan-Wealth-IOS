@@ -27,10 +27,10 @@
     THB: { code: 'THB', country: 'Thailand', flag: '🇹🇭', label: 'Thailand Account', usdRate: 34.4 },
     VND: { code: 'VND', country: 'Vietnam', flag: '🇻🇳', label: 'Vietnam Account', usdRate: 25350.0 },
     EGP: { code: 'EGP', country: 'Egypt', flag: '🇪🇬', label: 'Egypt Account', usdRate: 49.5 },
-    JOD: { code: 'JOD', country: 'Jordan', flag: '🇯🇴', label: 'Jordan Account', usdRate: 0.709 },
+    JOD: { code: 'JOD', country: 'Jordan', flag: '🇯🇴', label: 'Jordan Account', usdRate: 0.709, decimals: 3 },
     LBP: { code: 'LBP', country: 'Lebanon', flag: '🇱🇧', label: 'Lebanon Account', usdRate: 89500.0 },
     MAD: { code: 'MAD', country: 'Morocco', flag: '🇲🇦', label: 'Morocco Account', usdRate: 9.95 },
-    TND: { code: 'TND', country: 'Tunisia', flag: '🇹🇳', label: 'Tunisia Account', usdRate: 3.12 },
+    TND: { code: 'TND', country: 'Tunisia', flag: '🇹🇳', label: 'Tunisia Account', usdRate: 3.12, decimals: 3 },
     TRY: { code: 'TRY', country: 'Turkey', flag: '🇹🇷', label: 'Turkey Account', usdRate: 34.5 },
     SDG: { code: 'SDG', country: 'Sudan', flag: '🇸🇩', label: 'Sudan Account', usdRate: 601.0 },
     YER: { code: 'YER', country: 'Yemen', flag: '🇾🇪', label: 'Yemen Account', usdRate: 250.0 },
@@ -71,30 +71,30 @@
   ];
 
   const WIDGET_META = [
-    { id: 'shortcuts', title: '1-Tap Shortcuts', desc: 'Instant-log pills for frequent purchases' },
+    { id: 'shortcuts', title: 'Shortcuts', desc: 'Record frequent purchases quickly' },
     { id: 'insights', title: 'Overview, Budgets & Bills', desc: 'Month summary, category budgets & due bills' },
     { id: 'activity', title: 'Recent Activity', desc: 'Searchable, filterable transaction feed' }
   ];
 
   const I18N = {
     en: {
-      dir: 'ltr', quickLog: 'Quick Log', navPulse: 'Pulse', navAccounts: 'Wallets',
-      navWealth: 'Wealth & Zakat', navSettings: 'Settings', mPulse: 'Pulse', mAccounts: 'Wallets',
-      mWealth: 'Wealth', mSettings: 'Settings', safeToSpend: 'Safe to Spend Today',
+      dir: 'ltr', quickLog: 'Quick Log', navPulse: 'Home', navAccounts: 'Accounts',
+      navWealth: 'Net worth & Zakat', navSettings: 'Settings', mPulse: 'Home', mAccounts: 'Accounts',
+      mWealth: 'Net worth', mSettings: 'Settings', safeToSpend: 'Today’s suggested budget',
       netWorth: 'Total Net Worth', spent: 'Spent', saved: 'Saved', invested: 'Invested',
-      shortcuts: '1-Tap Shortcuts', budgets: 'Budgets', activity: 'Recent Activity',
+      shortcuts: 'Shortcuts', budgets: 'Budgets', activity: 'Recent Activity',
       addIncome: '+ Income', transfer: 'Transfer', twoTapLog: '2-Tap Log',
       saveExpense: 'Save Expense', light: 'Light', dark: 'Dark', show: 'Show', hide: 'Hide',
-      design: 'Design', designSystem: 'Design System', transferRemit: 'Transfer / Remit',
-      addAccount: 'Add Account', addBill: 'Add Bill / Sub', addGoal: 'Add Goal',
+      design: 'Design', designSystem: 'Design System', transferRemit: 'Transfer',
+      addAccount: 'Add Account', addBill: 'Add a bill', addGoal: 'Add Goal',
       recordLoan: 'Record Loan', buyAdd: 'Buy / Add', addGold: 'Add Gold',
       payZakat: 'Pay Zakat', addCategory: 'Add Category', addShortcut: 'Add Shortcut',
       livePrices: 'Live Prices', liveGold: 'Live Gold', split: 'Split', receipt: 'Receipt',
       showMore: 'Show 50 More', showLess: 'Show Less'
     },
     ar: {
-      dir: 'rtl', quickLog: 'تسجيل سريع', navPulse: 'النبض المالي', navAccounts: 'المحافظ والخطط',
-      navWealth: 'الثروة والزكاة', navSettings: 'الإعدادات', mPulse: 'النبض', mAccounts: 'المحافظ',
+      dir: 'rtl', quickLog: 'تسجيل سريع', navPulse: 'الرئيسية', navAccounts: 'المحافظ والخطط',
+      navWealth: 'الثروة والزكاة', navSettings: 'الإعدادات', mPulse: 'الرئيسية', mAccounts: 'المحافظ',
       mWealth: 'الثروة', mSettings: 'الإعدادات', safeToSpend: 'المتاح للصرف اليوم',
       netWorth: 'صافي الثروة', spent: 'المصروف', saved: 'المدخر', invested: 'المستثمر',
       shortcuts: 'اختصارات سريعة', budgets: 'ميزانيات الفئات', activity: 'العمليات الأخيرة',
@@ -107,25 +107,10 @@
       livePrices: 'الأسعار المباشرة', liveGold: 'سعر الذهب', split: 'تقسيم', receipt: 'إيصال',
       showMore: 'عرض 50 عملية إضافية', showLess: 'عرض أقل'
     },
-    ur: {
-      dir: 'rtl', quickLog: 'فوری اندراج', navPulse: 'جائزہ', navAccounts: 'والیٹس اور پلان',
-      navWealth: 'دولت اور زکوٰۃ', navSettings: 'سیٹنگز', mPulse: 'جائزہ', mAccounts: 'والیٹس',
-      mWealth: 'دولت', mSettings: 'سیٹنگز', safeToSpend: 'آج خرچ کی محفوظ حد',
-      netWorth: 'کل خالص اثاثے', spent: 'خرچ', saved: 'بچت', invested: 'سرمایہ کاری',
-      shortcuts: 'فوری شارٹ کٹس', budgets: 'کیٹیگری بجٹ', activity: 'حالیہ لین دین',
-      addIncome: '+ آمدن', transfer: 'منتقلی', twoTapLog: '2-ٹیپ لاگ',
-      saveExpense: 'خرچ محفوظ کریں', light: 'روشن', dark: 'تاریک', show: 'دکھائیں', hide: 'چھپائیں',
-      design: 'ڈیزائن', designSystem: 'ڈیزائن سسٹم', transferRemit: 'منتقلی / ترسیل',
-      addAccount: 'اکاؤنٹ شامل کریں', addBill: 'بل شامل کریں', addGoal: 'ہدف شامل کریں',
-      recordLoan: 'قرض درج کریں', buyAdd: 'خریدیں / شامل کریں', addGold: 'سونا شامل کریں',
-      payZakat: 'زکوٰۃ ادا کریں', addCategory: 'کیٹیگری شامل کریں', addShortcut: 'شارٹ کٹ شامل کریں',
-      livePrices: 'براہ راست قیمتیں', liveGold: 'سونے کی قیمت', split: 'تقسیم', receipt: 'رسید',
-      showMore: 'مزید 50 دکھائیں', showLess: 'کم دکھائیں'
-    }
   };
 
   // --- Integer Minor-Unit Math ---
-  function getDecimals(code) { return (CURRENCIES[code] && CURRENCIES[code].decimals) || 2; }
+  function getDecimals(code) { return (CURRENCIES[code] && CURRENCIES[code].decimals) || (REMITTANCE_WALLETS[code] && REMITTANCE_WALLETS[code].decimals) || 2; }
 
   function toMinor(humanFloat, code) {
     let raw = humanFloat;
@@ -159,7 +144,7 @@
     if (!Number.isFinite(amt) || amt <= 0) return 0;
     const rates = customRates || ASSET_USD_RATES;
     const aRate = rates[assetCurr] || ASSET_USD_RATES[assetCurr] || 1;
-    const bRate = (CURRENCIES[baseCurr] && CURRENCIES[baseCurr].usdRate) || 3.64;
+    const bRate = rates[baseCurr] || (CURRENCIES[baseCurr] && CURRENCIES[baseCurr].usdRate) || 3.64;
     return toMinor((amt / aRate) * bRate, baseCurr);
   }
 
@@ -176,10 +161,10 @@
 
   function normalizeDigits(str) {
     const a = '٠١٢٣٤٥٦٧٨٩', p = '۰۱۲۳۴۵۶۷۸۹';
-    return String(str || '').replace(/[٠-٩۰-۹]/g, (ch) => {
+    return String(str ?? '').replace(/[٠-٩۰-۹]/g, (ch) => {
       const iA = a.indexOf(ch); if (iA >= 0) return String(iA);
       const iP = p.indexOf(ch); return iP >= 0 ? String(iP) : ch;
-    });
+    }).replace(/٫/g, '.').replace(/٬/g, ',');
   }
 
   // --- Clamped Date & Weekend-Shifted Payday Cycle Engine ---
@@ -222,10 +207,12 @@
     const ref = parseISO(refISO);
     const refYear = ref.getFullYear(), refMonth = ref.getMonth();
     const thisPayday = getPaydayDate(refYear, refMonth, payday, weekendRule);
-    const baseMonthOffset = ref >= thisPayday ? 0 : -1;
+    const following=getPaydayDate(refYear,refMonth+1,payday,weekendRule);
+    const baseMonthOffset = ref>=following ? 1 : ref >= thisPayday ? 0 : -1;
     const startDate = getPaydayDate(refYear, refMonth + baseMonthOffset + offset, payday, weekendRule);
     const nextPayday = getPaydayDate(refYear, refMonth + baseMonthOffset + offset + 1, payday, weekendRule);
-    const endDate = new Date(nextPayday.getTime() - 86400000);
+    const endDate = new Date(nextPayday.getTime());
+    endDate.setDate(endDate.getDate() - 1);
     const startISO = toISO(startDate), endISO = toISO(endDate);
     return {
       startISO,
@@ -241,8 +228,15 @@
   function parseNaturalInput(raw, state) {
     const clean = normalizeDigits(raw).trim();
     const lower = clean.toLowerCase();
-    const numMatch = clean.match(/(\d+(?:\.\d{1,3})?)/);
-    const amountFloat = numMatch ? parseFloat(numMatch[1]) : 0;
+    // Prefer a number adjacent to a currency (merchant names may contain digits).
+    const amountPattern = '(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d{1,3})?';
+    const currPattern = NLP_CURR_REGEX.source.replace(/^\\b|\\b$/g, '').replace(/^\(|\)$/g, '');
+    const currencyPrefix = new RegExp('\\b(?:' + currPattern + ')\\b\\s*(' + amountPattern + ')', 'i').exec(clean);
+    const currencySuffix = new RegExp('(' + amountPattern + ')\\s*\\b(?:' + currPattern + ')\\b', 'i').exec(clean);
+    const adjacent = currencyPrefix || currencySuffix;
+    const numMatch = adjacent || new RegExp(amountPattern).exec(clean);
+    const amountToken = adjacent ? (adjacent[1] || adjacent[2]) : (numMatch ? numMatch[0] : '');
+    const amountFloat = amountToken ? Number(amountToken.replace(/,/g, '')) : 0;
     const currMatch = clean.match(NLP_CURR_REGEX);
     const origCurrency = currMatch ? currMatch[1].toUpperCase() : state.currency;
 
@@ -255,7 +249,7 @@
     else if (state.modules.investments && /\b(brokerage|broker|stocks)\b/i.test(lower)) { account = 'brokerage'; accountExplicit = true; }
 
     let label = clean
-      .replace(/(\d+(?:\.\d{1,3})?)/g, '')
+      .replace(numMatch ? numMatch[0] : /$^/, '')
       .replace(/\b(qar|aed|sar|kwd|omr|bhd|usd|eur|gbp|pkr|inr|egp|php|bdt|try|myr|cad|aud|cc|credit|card|debit|savings|brokerage)\b/gi, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -284,27 +278,93 @@
   }
 
   function parseBankSms(text, state) {
-    const clean = normalizeDigits(text).trim();
+    const clean = normalizeDigits(text).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim();
     if (!clean) return null;
-    if (/\b(otp|verification code|one-time password|رمز التحقق|كلمة المرور لمرة واحدة|لا تشارك)\b/i.test(clean)) {
+    if (/\b(otp|pin|passcode|cvv|verification (?:code|number)|secure code|security code|auth(?:entication)? code|one[ -]?time[ -]?(?:password|passcode|pin|code))\b|رمز سري|الرقم السري|رمز تحقق|رمز التحقق|رمز التأكيد|رمز التفعيل|رمز المرور|تصدیقی کوڈ|او ٹی پی|كلمة المرور لمرة واحدة|لا تشارك/i.test(clean)) {
       return { error: 'Filtered out: security OTP detected.' };
     }
-    const currMap = { 'ر.ق': 'QAR', 'ريال قطري': 'QAR', 'د.إ': 'AED', 'درهم': 'AED', 'ر.س': 'SAR', 'ريال سعودي': 'SAR', 'ريال': state.currency || 'SAR', 'د.ك': 'KWD', 'د.ب': 'BHD', 'ر.ع': 'OMR' };
-    const amtMatch = clean.match(/(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س|د\.ك|د\.ب|ر\.ع|درهم|ريال)\s*([0-9,]+(?:\.[0-9]{1,3})?)|([0-9,]+(?:\.[0-9]{1,3})?)\s*(QAR|AED|SAR|KWD|OMR|BHD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ر\.ق|د\.إ|ر\.س|د\.ك|د\.ب|ر\.ع|درهم|ريال)/i);
+    if (/not (?:authorised|debited|paid)|could not be processed|لم يتم|تعذر|غير ناجح|رد کر|منسوخ/i.test(clean)) return {error:'Unsuccessful payment. Nothing saved.'};
+    if (/\b(?:scheduled|upcoming|due date|will be debited|attempted|payment request)\b/i.test(clean))return {error:'Check your bank for a completed payment first.'};
+    const riyalFallback = ['QAR', 'SAR', 'OMR'].includes(state.currency) ? state.currency : 'SAR';
+    const currMap = { 'ر.ق': 'QAR', 'ريال قطري': 'QAR', 'د.إ': 'AED', 'درهم إماراتي': 'AED', 'درهم اماراتي': 'AED', 'درهم': 'AED', 'ر.س': 'SAR', 'ريال سعودي': 'SAR', 'ريال عماني': 'OMR', 'ريال': riyalFallback, 'د.ك': 'KWD', 'دينار كويتي': 'KWD', 'د.ب': 'BHD', 'دينار بحريني': 'BHD', 'ر.ع': 'OMR' };
+    const balCurrPat = '(?:[A-Z]{3}|ر\\.ق|د\\.إ|ر\\.س|د\\.ك|ر\\.ع|د\\.ب|ريال قطري|ريال سعودي|ريال عماني|درهم إماراتي|درهم اماراتي|درهم|ريال)';
+    const transaction = clean
+      .replace(/(?:ending(?: in)?|[*xX•]{2,})\s*\d{4}(?!\d)/gi, ' ')
+      .replace(new RegExp(`(?:available balance|avail bal|avl\\.?\\s*bal|current balance|balance|bal\\.?|الرصيد المتاح|الرصيد)\\s*[:=]?\\s*(?:${balCurrPat}\\s*[\\d,.]+|[\\d,.]+\\s*${balCurrPat})`, 'gi'), ' ');
+    if (/(?:^|\s)\d{1,3},\d{1,2}(?:,|\.|$|\s)/.test(transaction)) return { error: 'Malformed amount format in SMS. Please review manually.' };
+    const amtNum = '(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,3})?';
+    const currTok = '(QAR|AED|SAR|KWD|OMR|BHD|JOD|USD|EUR|GBP|PKR|INR|EGP|PHP|BDT|TRY|MYR|ريال قطري|ريال سعودي|ريال عماني|درهم إماراتي|درهم اماراتي|دينار كويتي|دينار بحريني|ر\\.ق|د\\.إ|ر\\.س|د\\.ك|د\\.ب|ر\\.ع|درهم|ريال)';
+    const amtMatch = transaction.match(new RegExp(`${currTok}\\s*(${amtNum})|(${amtNum})\\s*${currTok}`, 'i'));
     const rawAmt = amtMatch ? (amtMatch[2] || amtMatch[3]).replace(/,/g, '') : '';
     const rawCurrRaw = amtMatch ? (amtMatch[1] || amtMatch[4] || '').trim() : state.currency;
     const smsCurr = currMap[rawCurrRaw] || rawCurrRaw.toUpperCase() || state.currency;
     const amountFloat = rawAmt ? parseFloat(rawAmt) : 0;
-    if (!amountFloat || Number.isNaN(amountFloat)) return { error: 'No valid transaction amount detected in SMS.' };
+    if (amtMatch && /^(?:\.\d|\d)/.test(transaction.slice(amtMatch.index+amtMatch[0].length)))return {error:'Check amount precision.'};
+    if (!amountFloat || !Number.isSafeInteger(toMinor(amountFloat,smsCurr)) || fromMinor(toMinor(amountFloat,smsCurr),smsCurr)!==amountFloat) return { error: 'No valid transaction amount detected in SMS.' };
+    if (/\b(declined|denied|rejected|cancelled|canceled|failed|unsuccessful|insufficient funds|not (?:completed|approved|processed|successful|authorized))\b|مرفوض|تم رفض|تم إلغاء|لم تتم|لم تنجح|فشلت/i.test(clean)) return { error: 'This alert describes an unsuccessful transaction; nothing was saved.' };
+    if (!/\b(debit(?:ed)?|credit(?:ed)?|purchase|charged|spend|spent|payment|paid|withdraw(?:al|n)?|deposit(?:ed)?|received|refund(?:ed)?|transfer(?:red)?|salary|card|fee|fees|charge)\b|رسوم|خصم|شراء|دفع|سحب|إيداع|ايداع|راتب|حوالة|بطاقة|استرداد|مسترد/i.test(clean)) return { error: 'No completed transaction indicator detected. Review your bank alert manually.' };
+    const fee=/\b(?:service fee|bank fee|monthly fee|annual fee|bank charges?)\b|رسوم بنكية/i.test(clean);
     const bankTag = (clean.match(/\b(QNB|CBQ|QIB|Dukhan|Al\s*Rajhi|SNB|AlAhli|ENBD|ADCB|FAB|Mashreq|NBK|KFH|Bank\s*Muscat|الراجحي|الأهلي|قطر الوطني)\b/i) || [])[1] || '';
-    const merchMatch = clean.match(/(?:at|merchant|pos|purchase\s+from|لدى|في|من)\s+([A-Za-z0-9 &.\-\u0600-\u06FF]{2,40})/i);
+    const merchMatch = clean.match(/(?:at|merchant|pos|purchase\s+from|لدى)\s+([A-Za-z0-9 &.\-\u0600-\u06FF]{2,40})/i)
+      || clean.match(/(?:في|من)\s+([A-Za-z0-9 &.\-\u0600-\u06FF]{2,40})/i);
     let merchant = merchMatch ? merchMatch[1].replace(/\b(using|on|card|with|via|avl|bal|available|ببطاقة|بتاريخ|الرصيد)\b.*$/i, '').trim() : '';
+    merchant=merchant.split(/\d{4,}|رقم البطاقة|الرصيد|ببطاقة|بتاريخ/)[0].trim();
+    if(fee)merchant='Bank fee';
     if (!merchant) merchant = bankTag ? `${bankTag} Transaction` : 'Bank Card Purchase';
     const parsed = parseNaturalInput(`${merchant} ${amountFloat} ${smsCurr}`, state);
-    if (/(credited|salary|deposited|received|refund|إيداع|راتب|استرداد|حوالة واردة)/i.test(clean)) parsed.type = 'income';
-    parsed.account = /(credit|platinum|infinite|signature|visa|mastercard|ائتمان|بطاقة ائتمانية)/i.test(clean) ? 'cc' : 'salary';
+    parsed.amountFloat=amountFloat;
+    const isExplicitDebit = /\b(debited|debit\s+of|purchase|purchased|spent|paid|withdrawn|withdrawal|charged)\b|تم\s+خصم|خصم|شراء|دفع|سحب/i.test(clean);
+    const isExplicitCredit = /\b(credited|deposited|received|refund(?:ed)?|salary\s+(?:credited|deposited|received|paid|transfer))\b|إيداع|ايداع|استرداد|مسترد|حوالة واردة|تم إضافة|تم اضافة|إيداع الراتب|ايداع الراتب|تحويل راتب/i.test(clean);
+    if (fee){parsed.category='Bank fees';parsed.type='expense'}
+    else if (isExplicitCredit && !isExplicitDebit) {
+      parsed.type = 'income';
+      parsed.category = 'Income';
+    } else if (isExplicitDebit) {
+      parsed.type = 'expense';
+    } else if (/\bsalary\b|راتب/i.test(clean)) {
+      parsed.type = 'income';
+      parsed.category = 'Income';
+    }
+    const debitCard = /\bdebit[ -]card\b|بطاقة خصم|بطاقة صراف/i.test(clean);
+    const creditCard = /\b(?:credit[ -]card|cc)\b|بطاقة ائتمانية|بطاقة الائتمان/i.test(clean);
+    // The word "credited" describes an incoming payment, not a credit card.
+    parsed.account = creditCard && !debitCard ? 'cc' : 'salary';
+    const digits=clean.match(/(?:ending(?: in)?|card|account|بطاقة|حساب|کارڈ)\s*(?:no\.?|number)?\s*[:#-]?\s*[*xX•-]*(\d{4})(?!\d)/i);
+    if(digits){
+      const hits=Object.values(state.accounts||{}).filter(a=>['credit_card','debit','savings'].includes(a.type) &&
+        (!creditCard||a.type==='credit_card') && (!debitCard||a.type!=='credit_card') &&
+        String(a.accountNumber||'').replace(/\D/g,'').endsWith(digits[1]));
+      if(hits.length===1)parsed.account=hits[0].id;
+    }
+    parsed.isTransfer=/\btransfer(?:red)?\b|حوالة|تحويل|منتقلی/i.test(clean);
     parsed.origCurrency = smsCurr;
     return parsed;
+  }
+
+
+  // Accept local iOS Shortcuts deep links and browser fragments. A browser fragment
+  // is intentionally preferred: it is not sent in the hosting request.
+  function extractBankSmsFromUrl(rawUrl) {
+    try {
+      const url = new URL(rawUrl);
+      if (url.protocol === 'mizanwealth:' && url.hostname !== 'review') return '';
+      if (!['https:', 'http:', 'mizanwealth:'].includes(url.protocol)) return '';
+      const fragment = new URLSearchParams(url.hash.slice(1));
+      const fromHash = fragment.get('sms') || fragment.get('share_text') || '';
+      const fromQuery = url.protocol === 'mizanwealth:' ? (url.searchParams.get('sms') || url.searchParams.get('share_text') || '') : '';
+      const raw = fromHash || fromQuery || '';
+      return raw.slice(0, 4000).trim();
+    } catch (_) { return ''; }
+  }
+
+  // Card balances are amounts owed; money credited/refunded reduces that debt.
+  // Opening balances retain their existing debt sign.
+  function transactionBalanceDelta(type, accountType, amountMinor) {
+    const amount = Math.round(Number(amountMinor) || 0);
+    if (type === 'opening') return amount;
+    if (type === 'income' || type === 'saving') return accountType === 'credit_card' ? -amount : amount;
+    if (type === 'expense' || type === 'investment') return accountType === 'credit_card' ? amount : -amount;
+    return 0;
   }
 
   function parseBankCsv(csvText, state) {
@@ -328,21 +388,22 @@
     const idxDate = header.findIndex((h) => /date|تاريخ/.test(h));
     const idxDesc = header.findIndex((h) => /desc|label|merchant|narration|detail|particular|الوصف|التاجر/.test(h));
     const idxAmt = header.findIndex((h) => /^amount$|value|المبلغ/.test(h));
-    const idxDebit = header.findIndex((h) => /debit|withdraw|out|سحب|مدين/.test(h));
-    const idxCredit = header.findIndex((h) => /credit|deposit|in|إيداع|دائن/.test(h));
+    const idxDebit = header.findIndex((h) => /\b(debit|withdraw(?:al)?|outflow|out)\b|سحب|مدين/.test(h));
+    const idxCredit = header.findIndex((h) => /\b(credit|deposit|inflow|in)\b|إيداع|دائن/.test(h));
     const idxCurr = header.findIndex((h) => /curr|العملة/.test(h));
     const idxType = header.findIndex((h) => /^type$|النوع/.test(h));
     const parsedRows = [];
     for (let i = 1; i < rawLines.length && parsedRows.length < 250; i++) {
       const cols = splitCsvRow(rawLines[i]);
       if (cols.length < 2) continue;
-      const rawDate = idxDate >= 0 ? cols[idxDate] : '';
+      const rawDate = idxDate >= 0 ? (cols[idxDate] || '') : '';
       let dateISO = todayISO();
       const isoM = rawDate.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
       const dmyM = rawDate.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
       if (isoM) dateISO = `${isoM[1]}-${isoM[2].padStart(2, '0')}-${isoM[3].padStart(2, '0')}`;
       else if (dmyM) dateISO = `${dmyM[3]}-${dmyM[2].padStart(2, '0')}-${dmyM[1].padStart(2, '0')}`;
-      const label = (idxDesc >= 0 ? cols[idxDesc] : cols[1] || 'Bank Entry').replace(/^'+/, '').trim() || 'Bank Entry';
+      if (idxDate >= 0 && (!isoM && !dmyM || toISO(parseISO(dateISO)) !== dateISO)) continue;
+      const label = ((idxDesc >= 0 ? cols[idxDesc] : cols[1]) || 'Bank Entry').replace(/^'+/, '').trim() || 'Bank Entry';
       let amountFloat = 0;
       let type = 'expense';
       if (idxDebit >= 0 || idxCredit >= 0) {
@@ -357,7 +418,8 @@
         else if (aVal > 0 && /(salary|deposit|credit|refund)/i.test(label)) type = 'income';
       }
       if (!amountFloat || amountFloat <= 0) continue;
-      const origCurrency = (idxCurr >= 0 && cols[idxCurr]) ? cols[idxCurr].toUpperCase().slice(0, 3) : state.currency;
+      const origCurrency = (idxCurr >= 0 && cols[idxCurr]) ? cols[idxCurr].trim().toUpperCase() : state.currency;
+      if (!Object.prototype.hasOwnProperty.call(ASSET_USD_RATES, origCurrency)) continue;
       const nlp = parseNaturalInput(`${label} ${amountFloat} ${origCurrency}`, state);
       parsedRows.push({
         dateISO,
@@ -370,6 +432,144 @@
       });
     }
     return parsedRows;
+  }
+
+  // Read only confirmed expenses. A suggestion is never a ledger entry.
+  function recurringCandidates(transactions, bills, today = todayISO()) {
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const known = new Set(bills.map(b => normalize(b.name)));
+    const generic = /^(?:unknown|other|miscellaneous|uncategorized|bank entry|bank card purchase|(?:quick )?expense|purchase|payment|subscription[s]?|(?:.* )?transaction|card payment|transfer|شراء|مصاريف|ادائیگی)$/u;
+    const month = iso => Number(iso.slice(0,4)) * 12 + Number(iso.slice(5,7));
+    const thisMonth = month(today);
+    const groups = new Map();
+    for (const tx of transactions) {
+      if (tx.type !== 'expense' || tx.owner === 'spouse' || tx.pending || tx.confirmed === false ||
+          tx.fromAccount || tx.toAccount || !tx.account || tx.account === 'external' ||
+          !Number.isSafeInteger(tx.amountMinor) || tx.amountMinor <= 0 ||
+          typeof tx.label !== 'string' || /^(?:sub|bill)\s*:/i.test(tx.label.trim()) ||
+          /\(Part \d+\)$/i.test(tx.label) || /^(pending|draft|failed|reversed|cancelled)$/i.test(tx.status)) continue;
+      const iso = tx.dateISO;
+      if (!/^\d{4}-\d\d-\d\d$/.test(iso) || iso > today || month(iso) < thisMonth-4 ||
+          toISO(parseISO(iso)) !== iso) continue;
+      const merchant = normalize(tx.label);
+      if (!/\p{L}/u.test(merchant) || merchant.length < 2 || generic.test(merchant) ||
+          merchant === normalize(tx.category) || known.has(merchant)) continue;
+      const key = JSON.stringify([tx.account,merchant]);
+      if (!groups.has(key)) groups.set(key,new Map());
+      const months = groups.get(key), m = month(iso);
+      // Any second expense in the month makes the pattern ambiguous.
+      months.set(m,months.has(m) ? null : tx);
+    }
+    const result = [];
+    for (const [key,months] of groups) {
+      const latest = Math.max(...months.keys());
+      const payments = [months.get(latest),months.get(latest-1),months.get(latest-2)];
+      const [last,previous] = payments;
+      if (!payments.every(Boolean) || diffDaysInclusive(last.dateISO,today)>41) continue;
+      const amounts = payments.map(t=>t.amountMinor);
+      const min = Math.min(...amounts);
+      if (Math.max(...amounts)-min > Math.floor(min*0.15)) continue;
+      const days = payments.map(t=>Number(t.dateISO.slice(-2)));
+      const monthEnd = payments.every(t => {
+        const date = parseISO(t.dateISO);
+        return date.getDate() === daysInMonth(date.getFullYear(),date.getMonth());
+      });
+      if (Math.max(...days)-Math.min(...days)>3) continue;
+      const day = monthEnd ? 31 : days.sort((a,b)=>a-b)[1];
+      result.push({name:last.label.trim(),account:last.account,amountMinor:last.amountMinor,
+        previousMinor:previous.amountMinor,day,dateISO:last.dateISO,sourceId:last.id,key});
+    }
+    return result.sort((a,b)=>b.dateISO.localeCompare(a.dateISO)||a.key.localeCompare(b.key));
+  }
+
+  // Limit a budget estimate by actual recorded spendable balances, reserving
+  // outstanding card obligations and unpaid bills. These are estimates from logs.
+  // Forecast monthly occurrences through the last day before salary.
+  // Paid flags apply to one calendar month, even across a shifted payday.
+  function remitQuote(value,code,rate,fee,homeInput=false,targetCode=null){
+    if(![value,rate,fee].every(Number.isFinite)||value<=0||rate<=0||fee<0)return null;
+    const targetDec = targetCode ? getDecimals(targetCode) : 2;
+    const targetFactor = Math.pow(10, targetDec);
+    const principal=toMinor(homeInput?value/rate:value,code),feeMinor=toMinor(fee,code);
+    const received=homeInput?value:Math.round(value*rate*targetFactor)/targetFactor;
+    if(!Number.isSafeInteger(principal+feeMinor)||principal<=0||received<=0||!Number.isSafeInteger(Math.round(received*targetFactor))||
+       fromMinor(feeMinor,code)!==fee || (homeInput?Math.round(value*targetFactor)/targetFactor!==value:fromMinor(principal,code)!==value))return null;
+    return {principal,feeMinor,total:principal+feeMinor,received,rate,base:code,targetCode:targetCode||null};
+  }
+
+  function cardProgress(account,transactions,today=todayISO()){
+    const s=account.statement;
+    const valid=d=>typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d) && d>='1970-01-01' && toISO(parseISO(d))===d;
+    if(!s || !valid(s.issued)|| !valid(s.due)||s.issued>today||s.due<=s.issued||
+       !Number.isSafeInteger(s.total)||s.total<=0||!Number.isSafeInteger(s.minimum)||
+       s.minimum<0||s.minimum>s.total||![-1,0,1,3,7].includes(s.lead))return null;
+    let paid=0;
+    for(const t of transactions){
+      const isRepayment = t.type==='transfer' && t.toAccount===account.id && t.fromAccount && t.fromAccount!==account.id;
+      const isRefund = t.type==='income' && t.account===account.id;
+      if((isRepayment || isRefund) &&
+        t.dateISO>=s.issued && t.dateISO<=today && Number.isSafeInteger(t.amountMinor) && t.amountMinor>0)
+        paid+=Math.min(t.amountMinor,s.total-paid);
+    }
+    const remaining=s.total-paid,minimum=Math.max(0,s.minimum-paid);
+    const reminder=parseISO(s.due);
+    reminder.setDate(reminder.getDate()-Math.max(0,s.lead));
+    const remind=s.lead>=0 && remaining>0 && today>=toISO(reminder) && (today<=s.due||minimum>0);
+    return {remaining,minimum,paid,remind};
+  }
+
+  function cardCalendar(due,lead,uid){
+    const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
+    const date=due.replace(/-/g,'');
+    return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mizan Wealth//Reminder//EN','BEGIN:VEVENT',
+      'UID:'+uid.replace(/[^a-zA-Z0-9-]/g,'')+'-'+date+'@mizan','DTSTAMP:'+stamp,
+      'DTSTART;VALUE=DATE:'+date,'SUMMARY:Payment reminder','CLASS:PRIVATE',
+      'BEGIN:VALARM','TRIGGER:'+(lead?'-P'+lead+'D':'PT0S'),'ACTION:DISPLAY','DESCRIPTION:Payment reminder',
+      'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  }
+
+  function billCalendar(bills,today,currency,includeDetails=false){
+    const end=parseISO(today);
+    end.setDate(end.getDate()+62);
+    const escapeText=s=>String(s).replace(/[\r\n]+/g,' ').replace(/[\\;,]/g,'\\$&');
+    const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
+    const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mizan Wealth//Bills//EN'];
+    bills.forEach((bill,index)=>{
+      const next=paydaySchedule([bill],today,toISO(end)).find(row=>!row.overdue);
+      if(!next)return;
+      const date=next.date.replace(/-/g,'');
+      const summary=includeDetails?escapeText(next.name+' ('+formatMoney(next.amountMinor,currency)+')'):'Payment reminder';
+      lines.push('BEGIN:VEVENT','UID:'+date+'-'+index+'@mizan','DTSTAMP:'+stamp,
+        'DTSTART;VALUE=DATE:'+date,'SUMMARY:'+summary,'END:VEVENT');
+    });
+    return [...lines,'END:VCALENDAR',''].join('\r\n');
+  }
+
+  function paydaySchedule(bills,today,endISO){
+    const start=parseISO(today),end=parseISO(endISO);
+    const cursor=new Date(start.getFullYear(),start.getMonth(),1);
+    const rows=[];
+    while(cursor<=end){
+      const year=cursor.getFullYear(),month=cursor.getMonth();
+      const ym=toISO(cursor).slice(0,7);
+      for(const bill of bills){
+        if(bill.paid&&(bill.lastLoggedYM||today.slice(0,7))===ym)continue;
+        const day=Math.min(daysInMonth(year,month),Math.max(1,Math.trunc(bill.day)||1));
+        const date=toISO(new Date(year,month,day));
+        if(date<=endISO)rows.push({name:bill.name,date,amountMinor:bill.amountMinor,overdue:date<today});
+      }
+      cursor.setMonth(cursor.getMonth()+1);
+    }
+    return rows.sort((a,b)=>a.date.localeCompare(b.date));
+  }
+
+  function computeDailySpendLimit(remainingBudgetMinor, daysLeft, debitCashMinor, cardDebtMinor, unpaidBillsMinor) {
+    const positive = n => Math.max(0, Number(n) || 0);
+    const cashLimit = Math.max(0, positive(debitCashMinor) - positive(cardDebtMinor) - positive(unpaidBillsMinor));
+    const availableMinor = Math.min(positive(remainingBudgetMinor), cashLimit);
+    const dailyMinor = Math.floor(availableMinor / Math.max(1, Math.floor(Number(daysLeft) || 1)));
+    return { availableMinor, dailyMinor };
   }
 
   // --- 4-Madhhab Zakat Engine ---
@@ -405,8 +605,9 @@
         else loansBorrowedMinor += rem;
       });
     }
-    const ccOwedMinor = state.accounts.cc ? Math.max(0, state.accounts.cc.balanceMinor) : 0;
-    const totalDebtsDeducted = ccOwedMinor + loansBorrowedMinor;
+    const overdraftMinor = cashAccounts.reduce((s, a) => s + Math.max(0, -(Number(a.balanceMinor) || 0)), 0);
+    const ccOwedMinor = getActiveAccounts(true).filter(a => a.type === 'credit_card').reduce((sum, a) => sum + Math.max(0, Number(a.balanceMinor) || 0), 0);
+    const totalDebtsDeducted = ccOwedMinor + loansBorrowedMinor + overdraftMinor;
 
     let otherAssetsZakatableMinor = 0;
     const zakatableOtherAssets = Array.isArray(state.otherAssets) ? state.otherAssets.filter((a) => a.zakatable) : [];
@@ -417,12 +618,13 @@
     const netZakatable = Math.max(0, grossZakatable - totalDebtsDeducted);
     const aboveNisab = netZakatable >= nisabMinor;
     const totalZakatDue = aboveNisab ? Math.round(netZakatable * 0.025) : 0;
-    const paidMinor = state.zakatPayments.reduce((s, p) => s + p.amountMinor, 0);
-    const remainingDue = Math.max(0, totalZakatDue - paidMinor);
-
     const hawlStart = state.hawlStartDate || todayISO();
+    const paidMinor = state.zakatPayments.filter(p => p.date >= hawlStart && p.date <= todayISO()).reduce((s, p) => s + (Number(p.amountMinor) || 0), 0);
+    const remainingDue = Math.max(0, totalZakatDue - paidMinor);
     const elapsedDays = Math.max(0, diffDaysInclusive(hawlStart, todayISO()) - 1);
     const hawlDaysRemaining = Math.max(0, 354 - elapsedDays);
+    const hawlCompleted = elapsedDays >= 354;
+    const payableNow = (aboveNisab && hawlCompleted) ? totalZakatDue : 0;
 
     const ruleNotes = {
       hanafi: 'Hanafi rule: Silver Nisab (612.36g) protects the poor, all gold jewelry is zakatable, and credit cards & borrowed loans are deducted.',
@@ -434,7 +636,7 @@
     return {
       madhhab, nisabBasis, stockMethod, rawStocksMinor, nisabMinor, cashMinor, stocksMinor, goldInvestmentMinor,
       goldJewelryMinor, taxableGoldMinor, loansGivenMinor, ccOwedMinor, loansBorrowedMinor,
-      totalDebtsDeducted, netZakatable, aboveNisab, totalZakatDue, paidMinor, remainingDue,
+      overdraftMinor, totalDebtsDeducted, netZakatable, aboveNisab, hawlCompleted, payableNow, totalZakatDue, paidMinor, remainingDue,
       otherAssetsZakatableMinor,
       staleZakatableAssets: hawlDaysRemaining <= 30
         ? zakatableOtherAssets.filter((a) => diffDaysInclusive(a.updatedAtISO || '2000-01-01', todayISO()) > 30)
@@ -452,7 +654,10 @@
     );
   }
   async function createBackupFileObject(stateObj, passphrase) {
-    if (passphrase && window.crypto && window.crypto.subtle) {
+    if (passphrase && (!window.crypto || !window.crypto.subtle)) {
+      throw new Error('Encryption requires a secure browser or the native app. No plaintext backup was created.');
+    }
+    if (passphrase) {
       const salt = window.crypto.getRandomValues(new Uint8Array(16));
       const iv = window.crypto.getRandomValues(new Uint8Array(12));
       const key = await deriveAesKey(passphrase, salt);
@@ -460,6 +665,35 @@
       return { mizanBackupVersion: 2, encrypted: true, algorithm: 'AES-256-GCM', salt: Array.from(salt), iv: Array.from(iv), ciphertext: Array.from(new Uint8Array(cipher)) };
     }
     return { mizanBackupVersion: 2, encrypted: false, exportedAt: new Date().toISOString(), payload: stateObj };
+  }
+  function checkRestore(data){
+    const invalid=()=>{throw new Error('Invalid backup. Your records have not changed.')};
+    function inspect(obj,depth=0){
+      if(depth>32)invalid();
+      if(!obj||typeof obj!=='object')return;
+      for(const [key,value] of Object.entries(obj)){
+        if(['__proto__','prototype','constructor'].includes(key))invalid();
+        if((key==='id'||key==='style'||key==='dateISO'||key==='color')&&typeof value==='string'&&/[<>"'\x00-\x1f]/.test(value))invalid();
+        if(key.endsWith('Minor')&&value!=null&&!Number.isSafeInteger(value))invalid();
+        inspect(value,depth+1);
+      }
+    }
+    if(!data||typeof data!=='object'||Array.isArray(data))invalid();
+    inspect(data);
+    if(!data.accounts){
+      if(Array.isArray(data.expenses))return;
+      invalid();
+    }
+    if(!Object.hasOwn(CURRENCIES,data.currency)||!Array.isArray(data.transactions)||!Object.keys(data.accounts).length)invalid();
+    for(const [id,a] of Object.entries(data.accounts)){
+      if(!a||a.id!==id||typeof a.name!=='string'||!Number.isSafeInteger(a.balanceMinor))invalid();
+      if(a.statement&&!cardProgress(a,[],a.statement.issued))invalid();
+    }
+    const validTxTypes = new Set(['expense', 'income', 'transfer', 'adjustment']);
+    for(const t of data.transactions){
+      if(!t||!Number.isSafeInteger(t.amountMinor)||t.amountMinor<0||typeof t.label!=='string'||typeof t.dateISO!=='string'||(t.type&&!validTxTypes.has(t.type)))invalid();
+      if(t.feeMinor!=null&&(!t.remittance||t.feeMinor<0||t.feeMinor>t.amountMinor))invalid();
+    }
   }
   async function restoreBackupFileObject(parsed, passphrase) {
     if (!parsed || typeof parsed !== 'object') throw new Error('Invalid backup file.');
@@ -917,11 +1151,11 @@
 
   // --- PIN Hashing (PBKDF2-HMAC-SHA256 with Per-Device Salt) & WebAuthn / Native Biometrics ---
   function generatePinSalt() {
-    if (window.crypto && window.crypto.getRandomValues) {
+    if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
       const bytes = window.crypto.getRandomValues(new Uint8Array(16));
       return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
     }
-    return `salt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    throw new Error('Secure cryptographic random generator (WebCrypto) is required to set a PIN.');
   }
 
   async function hashPinLegacy(pin) {
@@ -1165,7 +1399,7 @@
     hashPin, verifyPin, generatePinSalt, ReceiptDB, compressReceiptImage, isNativeBiometricAvailable, isBiometricsSupported, decodeBase64Any, registerBiometricCredential, verifyBiometricCredential,
     getDecimals, toMinor, fromMinor, scaleMinorFromQar, convertBaseMinor, convertAssetToBaseMinor,
     formatMoney, normalizeDigits, toISO, todayISO, parseISO, fmtShort, diffDaysInclusive,
-    getCycleBounds, parseNaturalInput, parseBankSms, parseBankCsv, computeZakat,
-    createBackupFileObject, restoreBackupFileObject, icon
+    getCycleBounds, parseNaturalInput, parseBankSms, extractBankSmsFromUrl, transactionBalanceDelta, parseBankCsv, recurringCandidates, remitQuote, cardProgress, cardCalendar, billCalendar, paydaySchedule, computeDailySpendLimit, computeZakat,
+    checkRestore, createBackupFileObject, restoreBackupFileObject, icon
   };
 })(window);
