@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -22,6 +22,9 @@
   <title>Mizan Wealth — Personal Finance</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="interface.css" />
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
     <!-- MIZAN NATIVE-STYLE LOGIN / ACCOUNT SCREEN -->
@@ -382,42 +385,52 @@
           </div>
         </section>
 
-        <!-- VIEW 2: WALLETS (Ultra-Clean Apple Wallet View — Planning lives in Settings) -->
-        <section id="view-accounts" class="hidden stack-lg">
-          <div class="flex-between" style="align-items:flex-end;">
+        <!-- VIEW 2: ACCOUNTS (Clean 3-Column Summary + Dedicated Full-Page Account Detail) -->
+        <section id="view-accounts" class="hidden stack-md">
+          <div id="accounts-home-wrap" class="stack-md">
             <div>
-              <h2 class="h-title">Accounts</h2>
-              <p class="text-xs text-muted" style="margin:3px 0 0;">Tap an account to see its payments or check its balance.</p>
+              <h2 class="h-title" style="margin:0;">Accounts</h2>
+              <p class="text-xs text-muted" style="margin:3px 0 0;">Tap any account to view its full details, allocations &amp; activity.</p>
             </div>
-            <div class="flex-row" style="flex-wrap:wrap;gap:8px;">
-              <button id="accounts-transfer-btn" type="button" class="btn-primary" style="min-height:42px;padding:8px 14px;font-size:13px;">⇄ Transfer</button>
+            <div class="acc-action-bar">
+              <button id="accounts-transfer-btn" type="button" class="btn-primary">⇄ Transfer</button>
               <button id="add-custom-account-btn" type="button" class="btn-secondary"></button>
+            </div>
+            <div id="acc-sub-wallets" class="stack-md">
+              <span id="selected-wallet-hint" class="hidden"></span>
+              <div id="wallet-summary" class="wallet-summary"></div>
+              <div id="wallet-cards-grid" class="grid-2"></div>
             </div>
           </div>
 
-          <div id="acc-sub-wallets" class="stack-lg">
-            <span id="selected-wallet-hint" class="hidden"></span>
-            <div id="wallet-summary" class="wallet-summary"></div>
-            <div id="wallet-cards-grid" class="grid-2"></div>
-
-            <!-- Selected Wallet Quick Inspector -->
-            <div id="wallet-inspector-card" class="hidden card-surface stack-md">
-              <div class="flex-between">
-                <div>
-                  <h3 id="wallet-inspector-title" class="h-card">Account activity</h3>
-                  <p id="wallet-inspector-sub" class="text-xs text-muted" style="margin:2px 0 0;"></p>
-                </div>
-                <button id="wallet-inspector-close" type="button" class="btn-ghost">Close</button>
+          <!-- Dedicated Full-Page Account Detail View -->
+          <div id="wallet-inspector-card" class="hidden stack-md">
+            <div class="drilldown-head">
+              <button id="wallet-inspector-close" type="button" class="drilldown-back-btn">‹ Accounts</button>
+              <h3 id="wallet-inspector-title" class="drilldown-title h-card" style="margin:0;">Account</h3>
+            </div>
+            <div id="wallet-inspector-hero" class="card-surface" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <div id="wallet-inspector-type" class="text-xxs text-muted" style="text-transform:uppercase;letter-spacing:0.06em;font-weight:700;"></div>
+                <div id="wallet-inspector-bal" class="sensitive tabular fw-extra" style="font-size:26px;margin-top:4px;"></div>
               </div>
-              <div id="wallet-inspector-alloc"></div>
-              <details id="wallet-check"></details><div id="wallet-inspector-tx"></div>
+              <button id="wallet-inspector-edit-btn" type="button" class="btn-secondary" style="min-height:38px;padding:6px 12px;font-size:12.5px;">✎ Edit</button>
+            </div>
+            <div id="wallet-inspector-alloc"></div>
+            <div class="card-surface stack-sm">
+              <div class="flex-between">
+                <h4 class="h-card" style="margin:0;font-size:14px;">Recent Activity</h4>
+                <span id="wallet-inspector-sub" class="text-xs text-muted"></span>
+              </div>
+              <details id="wallet-check"></details>
+              <div id="wallet-inspector-tx"></div>
             </div>
           </div>
         </section>
 
         <!-- VIEW 3: WEALTH & ZAKAT (Clean Action Sheets) -->
         <section id="view-wealth" class="hidden stack-lg">
-          <div class="page-header">
+          <div id="wealth-page-header" class="page-header">
             <div>
               <h2 class="h-title">Net worth &amp; Zakat</h2>
               <p class="text-xs text-muted" style="margin:3px 0 0;">Net worth is what you own minus what you owe. You can also track investments, gold and Zakat here.</p>
@@ -837,7 +850,7 @@
             <!-- GROUP 4: SECURITY, BACKUP & REPORTS -->
             <div class="settings-group-label">Security, Backup &amp; Reports</div>
             <div class="settings-menu-card">
-              <button id="menu-row-auth" type="button" class="settings-row">
+              <button id="menu-row-auth" type="button" class="settings-row" data-settings-page="account">
                 <span class="settings-row-icon sri-emerald" data-sicon="user"></span>
                 <span class="settings-row-body">
                   <div class="settings-row-title">Account &amp; Sign In</div>
@@ -1235,6 +1248,26 @@
                 </div>
                 <textarea id="csv-import-text" rows="3" placeholder="Description,Amount,Category&#10;Lulu Hypermarket,185.50,Grocery"></textarea>
                 <button id="run-csv-import-btn" type="button" class="btn-secondary">Import Pasted Lines</button>
+              </div>
+            </div>
+
+            <!-- DRILL-DOWN: ACCOUNT & CLOUD SIGN-IN -->
+            <div data-spane="account" class="hidden stack-md">
+              <div class="card-surface stack-sm">
+                <div class="flex-between" style="gap:10px; flex-wrap:wrap;">
+                  <div>
+                    <div class="text-xxs text-muted fw-bold" style="letter-spacing:0.06em;">MIZAN ACCOUNT</div>
+                    <h3 id="acc-auth-status-title" class="h-card" style="margin:4px 0 2px;">On-Device Mode</h3>
+                    <p id="acc-auth-status-sub" class="text-xs text-muted" style="margin:0;">Sign in to sync your balances and transactions across iPhone, Android, and Web.</p>
+                  </div>
+                  <span id="acc-cloud-badge" class="tag-pill" style="font-size:11px;font-weight:700;">Guest</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                  <button id="acc-open-auth-btn" type="button" class="btn-primary" style="min-height:42px;padding:8px 16px;font-size:13px;">Sign In / Create Account</button>
+                  <button id="acc-sync-now-btn" type="button" class="btn-secondary hidden" style="min-height:42px;padding:8px 16px;font-size:13px;">Sync Now</button>
+                  <button id="acc-signout-btn" type="button" class="btn-secondary hidden" style="min-height:42px;padding:8px 16px;font-size:13px;color:#f43f5e;">Sign Out</button>
+                </div>
+                <div id="acc-sync-meta" class="text-xxs text-muted"></div>
               </div>
             </div>
 

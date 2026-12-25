@@ -2905,11 +2905,11 @@ section.daybook.option-a-hero #home-totals.home-tri-strip > div.tri-bills dd {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .mizan-auth-logo-tile {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   margin-bottom: 12px;
   border-radius: 18px;
   box-shadow: 0 12px 30px rgba(0, 224, 142, 0.22), 0 0 0 1px rgba(0, 224, 142, 0.18);
@@ -2942,8 +2942,8 @@ section.daybook.option-a-hero #home-totals.home-tri-strip > div.tri-bills dd {
   width: 100%;
   background: rgba(11, 24, 21, 0.92);
   border: 1px solid rgba(0, 224, 142, 0.15);
-  border-radius: 22px;
-  padding: 20px;
+  border-radius: 20px;
+  padding: 16px;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
@@ -3134,4 +3134,199 @@ section.daybook.option-a-hero #home-totals.home-tri-strip > div.tri-bills dd {
   font-size: 12px;
   line-height: 1.5;
   color: #617D75;
+}
+
+/* === iOS/Android Native Viewport Lock, Full-Page Subpages & Clean Accounts === */
+html, body {
+  overflow-x: hidden !important;
+  max-width: 100vw !important;
+  width: 100% !important;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  -webkit-text-size-adjust: 100%;
+}
+.app-layout, .main-col, .workspace, .workspace > section,
+#settings-drilldown-wrap, #pulse-drilldown, #wealth-assets-drilldown, #wallet-inspector-card,
+[data-spane], [data-apane] {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+.workspace > section {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 100%;
+}
+.pills-scroll, .home-bills-strip, .cat-pills-strip {
+  touch-action: pan-x pan-y;
+}
+.workspace {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
+}
+
+/* Full-Screen Native Subpage Mode across Mobile, Tablet & Desktop Preview */
+body.subpage-open .topbar,
+body.subpage-open .mobile-nav,
+body.subpage-open .sidebar {
+  display: none !important;
+}
+body.subpage-open .main-col {
+  padding-inline-start: 0 !important;
+}
+body.subpage-open .workspace {
+  padding-top: calc(env(safe-area-inset-top, 12px) + 8px) !important;
+  padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 32px) !important;
+  min-height: 100dvh;
+}
+body.subpage-open .drilldown-head {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg-canvas);
+  padding: 8px 0 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.drilldown-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.drilldown-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Clean Accounts Tab Layout */
+.acc-action-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.acc-action-bar > button {
+  min-height: 44px;
+  font-size: 13.5px;
+  font-weight: 700;
+  justify-content: center;
+}
+#wallet-summary {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+#wallet-summary .acc-sum-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#wallet-summary .acc-sum-lbl {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+#wallet-summary .acc-sum-val {
+  font-size: clamp(13px, 3.6vw, 16px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+#wallet-summary .acc-sum-val.is-cash { color: var(--accent-bright); }
+#wallet-summary .acc-sum-val.is-debt { color: #f43f5e; }
+.acc-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin: 10px 2px 4px;
+}
+.acc-group-label:first-child { margin-top: 2px; }
+.cc-stmt-details {
+  margin-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 6px;
+}
+.cc-stmt-details > summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cc-stmt-details > summary::-webkit-details-marker { display: none; }
+.cc-pay-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cc-pay-row button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+
+/* Fix overlapping focus ring on Cycle select / period bar & touch buttons */
+.period-select:focus,
+.period-select:focus-visible,
+.period-nav-btn:focus,
+.period-nav-btn:focus-visible,
+.period-tune-btn:focus,
+.period-tune-btn:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--accent) !important;
+}
+@media (hover: none) and (pointer: coarse) {
+  body :is(button, a, select):focus-visible {
+    outline: none !important;
+    outline-offset: 0 !important;
+  }
+}
+
+/* Hard lock against sideways drag/blank overscroll in Spending reports & all subpages on iOS */
+html, body, .app-layout, .main-col, .workspace, .workspace > section,
+#pulse-drilldown, #pulse-drilldown > *, .donut-wrap, .donut-legend {
+  overflow-x: clip !important;
+  overscroll-behavior-x: none !important;
+  max-width: 100% !important;
+}
+#pulse-drilldown, #pulse-drilldown .card-surface {
+  touch-action: pan-y !important;
+}
+
+/* Keep AI Coach Ask/Hide button aligned cleanly on the right without wrapping */
+.ai-coach-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-wrap: nowrap !important;
+}
+.ai-coach-head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+#ai-coach-toggle {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  min-height: 36px !important;
+  padding: 6px 12px !important;
+  font-size: 12.5px !important;
 }

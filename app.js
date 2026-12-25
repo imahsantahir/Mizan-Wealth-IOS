@@ -624,7 +624,8 @@
           });
         }
       }).catch(()=>{if(current===revision)alert(state.lang==='ar'?'لم يتم الحفظ. صدّر نسخة احتياطية.':'Save failed. Export a backup before closing.')});
-      scheduleNativeAutoBackup();return;
+      scheduleNativeAutoBackup();
+      if (typeof scheduleCloudSync === 'function') scheduleCloudSync();return;
     }
     if(envelope()){location.reload();return}
 
@@ -2361,9 +2362,56 @@ if(state.strategy?.currency===oldCode){
       if (btn.dataset.nav === viewName) btn.setAttribute('aria-current','page');
       else btn.removeAttribute('aria-current');
     });
-    if (changed) document.querySelector('.workspace').scrollTop = 0;
+    if (changed) {
+      if (viewName !== 'accounts') {
+        state.selectedWalletId = null;
+        const ah = document.getElementById('accounts-home-wrap');
+        const wi = document.getElementById('wallet-inspector-card');
+        if (ah) ah.classList.remove('hidden');
+        if (wi) wi.classList.add('hidden');
+      }
+      if (viewName !== 'pulse' && pulseMiddleTab) {
+        pulseMiddleTab = null;
+        const ph = document.getElementById('pulse-home');
+        const pd = document.getElementById('pulse-drilldown');
+        if (ph) ph.classList.remove('hidden');
+        if (pd) pd.classList.add('hidden');
+      }
+      if (viewName !== 'wealth' && activeAssetPage) {
+        activeAssetPage = null;
+        const wh = document.getElementById('wealth-page-header');
+        const wah = document.getElementById('wealth-assets-home');
+        const wad = document.getElementById('wealth-assets-drilldown');
+        if (wh) wh.classList.remove('hidden');
+        if (wah && state.wealthSub !== 'zakat') wah.classList.remove('hidden');
+        if (wad) wad.classList.add('hidden');
+      }
+      if (viewName !== 'settings' && activeSettingsPage) {
+        activeSettingsPage = null;
+        const sh = document.getElementById('settings-menu-home');
+        const sw = document.getElementById('settings-drilldown-wrap');
+        if (sh) sh.classList.remove('hidden');
+        if (sw) sw.classList.add('hidden');
+      }
+    }
+    document.body.classList.remove('subpage-open');
+    scrollAllToTop();
     N.haptic('light');
     persistState();
+  }
+
+  function scrollAllToTop() {
+    const doScroll = () => {
+      try { window.scrollTo(0, 0); } catch (_) {}
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+      const ws = document.querySelector('.workspace');
+      if (ws) ws.scrollTop = 0;
+      const mc = document.querySelector('.main-col');
+      if (mc) mc.scrollTop = 0;
+    };
+    doScroll();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(doScroll);
   }
 
   // Smooth minimal fintech number roll-up (Revolut-style, respects reduced motion)
@@ -2413,6 +2461,7 @@ if(state.strategy?.currency===oldCode){
     lock: 'App Lock (PIN & Biometrics)',
     backup: 'Backups',
     csv: 'Bank Statement CSV Import',
+    account: 'Account & Cloud Sign-In',
     data: 'Workspace Data & Reset'
   };
   let activeSettingsPage = null;
@@ -2940,11 +2989,14 @@ if(state.strategy?.currency===oldCode){
     if (!activeSettingsPage) {
       home.classList.remove('hidden');
       wrap.classList.add('hidden');
+      document.body.classList.remove('subpage-open');
       updateSettingsMenuMeta();
+      scrollAllToTop();
       return;
     }
     home.classList.add('hidden');
     wrap.classList.remove('hidden');
+    document.body.classList.add('subpage-open');
     if (titleEl) titleEl.textContent = SETTINGS_PAGE_TITLES[activeSettingsPage] || 'Settings';
     document.querySelectorAll('[data-spane]').forEach((el) => {
       el.classList.toggle('hidden', el.dataset.spane !== activeSettingsPage);
@@ -2953,8 +3005,9 @@ if(state.strategy?.currency===oldCode){
     else if (activeSettingsPage === 'calendar') renderCashflowCalendar();
     else if (activeSettingsPage === 'sinking') renderSinkingFunds();
     else if (activeSettingsPage === 'rules') renderRulesManager();
+    else if (activeSettingsPage === 'account') renderAccountSettingsPage();
     else renderSettings();
-    const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollAllToTop();
   }
 
   function updateSettingsMenuMeta() {
@@ -3019,13 +3072,16 @@ if(state.strategy?.currency===oldCode){
     if (!pulseMiddleTab) {
       home.classList.remove('hidden');
       dd.classList.add('hidden');
+      document.body.classList.remove('subpage-open');
+      scrollAllToTop();
       return;
     }
     home.classList.add('hidden');
     dd.classList.remove('hidden');
+    document.body.classList.add('subpage-open');
     if (titleEl) titleEl.textContent = PULSE_PAGE_TITLES[pulseMiddleTab] || 'Insights';
     renderPulse();
-    const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollAllToTop();
   }
 
   function setAccSub(sub) {
@@ -3036,7 +3092,7 @@ if(state.strategy?.currency===oldCode){
     }
   }
   const ASSET_PAGE_TITLES = {
-    networth: 'What you own and owe',
+    networth: 'Net Worth Breakdown',
     portfolio: 'Investments & Portfolio',
     gold: 'Gold Vault',
     other: 'Other Assets'
@@ -3045,28 +3101,37 @@ if(state.strategy?.currency===oldCode){
 
   function openAssetPage(pageKey) {
     activeAssetPage = pageKey || null;
+    const header = document.getElementById('wealth-page-header');
     const home = document.getElementById('wealth-assets-home');
     const wrap = document.getElementById('wealth-assets-drilldown');
     const titleEl = document.getElementById('wealth-drilldown-title');
     if (!home || !wrap) return;
     if (state.wealthSub === 'zakat') {
+      if (header) header.classList.remove('hidden');
       home.classList.add('hidden');
       wrap.classList.add('hidden');
+      document.body.classList.remove('subpage-open');
+      scrollAllToTop();
       return;
     }
     if (!activeAssetPage) {
+      if (header) header.classList.remove('hidden');
       home.classList.remove('hidden');
       wrap.classList.add('hidden');
+      document.body.classList.remove('subpage-open');
+      scrollAllToTop();
       return;
     }
+    if (header) header.classList.add('hidden');
     home.classList.add('hidden');
     wrap.classList.remove('hidden');
+    document.body.classList.add('subpage-open');
     if (titleEl) titleEl.textContent = ASSET_PAGE_TITLES[activeAssetPage] || 'Assets';
     document.querySelectorAll('[data-apane]').forEach((el) => {
       el.classList.toggle('hidden', el.dataset.apane !== activeAssetPage);
     });
     renderWealth();
-    const _ws = document.querySelector('.workspace'); if (_ws) _ws.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollAllToTop();
   }
 
   function setWealthSub(sub) {
@@ -3083,6 +3148,7 @@ if(state.strategy?.currency===oldCode){
     } else {
       openAssetPage(null);
     }
+    scrollAllToTop();
   }
   function setSettingsTab(tab) {
     state.setTab = tab || 'menu';
@@ -3248,45 +3314,243 @@ if(state.strategy?.currency===oldCode){
     const box = document.getElementById('ai-answer-box');
     if (!box) return;
     const d = analyzeSpendingAI();
-    const q = String(qText || '').toLowerCase();
+    const c = state.currency || 'QAR';
+    const money = (n) => C.formatMoney(n || 0, c);
+    const local = d.local;
+    const rawQ = String(qText || '').trim();
+    const q = rawQ.toLowerCase();
+    const range = getActivePeriodRange();
+    const scopeTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
+    const allTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse'));
+
+    // Live ledger metrics across the whole app
+    const accounts = Object.values(state.accounts || {});
+    const debitCash = accounts.filter((a) => ['debit', 'savings', 'cash'].includes(a.type)).reduce((s, a) => s + (a.balanceMinor || 0), 0);
+    const cardDebt = accounts.filter((a) => a.type === 'credit_card' && a.balanceMinor < 0).reduce((s, a) => s + Math.abs(a.balanceMinor), 0);
+    const holdings = Array.isArray(state.holdings) ? state.holdings : [];
+    const rates = typeof buildEffectiveAssetRates === 'function' ? buildEffectiveAssetRates() : {};
+    const holdingItems = holdings.map((h) => {
+      const val = C.convertAssetToBaseMinor((Number(h.shares) || 0) * (Number(h.currentPrice) || 0), h.currency || c, c, rates);
+      const cost = C.convertAssetToBaseMinor((Number(h.shares) || 0) * (Number(h.buyPrice) || 0), h.currency || c, c, rates);
+      return { symbol: h.symbol || h.name, name: h.name || h.symbol, shares: Number(h.shares) || 0, val, gain: val - cost };
+    });
+    const portfolioVal = holdingItems.reduce((s, h) => s + h.val, 0);
+    const invAccMinor = accounts.filter((a) => a.type === 'investment').reduce((s, a) => s + (a.balanceMinor || 0), 0);
+    const invTxMinor = scopeTx.filter((t) => t.type === 'investment').reduce((s, t) => s + (t.amountMinor || 0), 0);
+    const allInvTx = allTx.filter((t) => t.type === 'investment');
+
+    const goldLots = Array.isArray(state.gold) ? state.gold : [];
+    const goldGrams = goldLots.reduce((s, g) => s + (Number(g.grams) || 0), 0);
+    const goldVal = goldLots.reduce((s, g) => s + (typeof getGoldLotValueMinor === 'function' ? getGoldLotValueMinor(g, c) : 0), 0);
+
+    const otherAssets = Array.isArray(state.otherAssets) ? state.otherAssets : [];
+    const otherAssetsVal = otherAssets.reduce((s, a) => s + (typeof getOtherAssetValueMinor === 'function' ? getOtherAssetValueMinor(a, c) : 0), 0);
+
+    const loans = Array.isArray(state.loans) ? state.loans : [];
+    const owedToMe = loans.filter((l) => l.direction === 'lent' && l.remainingMinor > 0).reduce((s, l) => s + l.remainingMinor, 0);
+    const iOweLoans = loans.filter((l) => l.direction === 'borrowed' && l.remainingMinor > 0).reduce((s, l) => s + l.remainingMinor, 0);
+
+    const totalAssets = debitCash + invAccMinor + portfolioVal + goldVal + otherAssetsVal + owedToMe;
+    const totalLiabilities = cardDebt + iOweLoans;
+    const netWorth = totalAssets - totalLiabilities;
+
+    const bills = Array.isArray(state.bills) ? state.bills : [];
+    const unpaidBills = bills.filter((b) => !b.paid);
+    const unpaidBillsTotal = unpaidBills.reduce((s, b) => s + (typeof getBillBaseMinor === 'function' ? getBillBaseMinor(b) : (b.amountMinor || 0)), 0);
+
+    const periodIncome = scopeTx.filter((t) => t.type === 'income' && !isCreditCardAccount(t.account)).reduce((s, t) => s + (t.amountMinor || 0), 0);
+    const periodSaved = scopeTx.filter((t) => typeof isSalaryCycleSaving === 'function' && isSalaryCycleSaving(t)).reduce((s, t) => s + (t.amountMinor || 0), 0);
+    const safeToSpend = Math.max(0, accounts.filter((a) => a.type === 'debit' || a.type === 'cash').reduce((s, a) => s + (a.balanceMinor || 0), 0) - cardDebt - unpaidBillsTotal);
+
     let ans = '';
 
-    if (d.totalSpent <= 0) {
-      ans = d.local('You have no expenses logged in this period yet. Add expenses or import a bank SMS and ask again!', 'لا توجد مصروفات مسجلة في هذه الفترة بعد. أضف بعض العمليات ثم اسألني مجدداً!');
-    } else if (q.includes('drip') || q.includes('small') || q.includes('صغير')) {
+    // 1. Investments / Stocks / Portfolio
+    if (/\b(invest|investing|investment|investments|stock|stocks|etf|share|shares|portfolio|holding|holdings|crypto)\b/.test(q) || q.includes('استثمار') || q.includes('أسهم') || q.includes('محفظة')) {
+      const parts = [];
+      if (holdingItems.length) {
+        const list = holdingItems.sort((a, b) => b.val - a.val).slice(0, 6).map((h) => `${h.symbol} (${h.shares} sh · ${money(h.val)})`).join(', ');
+        parts.push(local(`Portfolio holdings (${money(portfolioVal)}): ${list}.`, `محفظة الأسهم (${money(portfolioVal)}): ${list}.`));
+      }
+      if (invAccMinor > 0) parts.push(local(`Investment accounts balance: ${money(invAccMinor)}.`, `رصيد حسابات الاستثمار: ${money(invAccMinor)}.`));
+      if (goldVal > 0) parts.push(local(`Gold Vault: ${goldGrams.toFixed(1)}g (${money(goldVal)}).`, `الذهب: ${goldGrams.toFixed(1)} جم (${money(goldVal)}).`));
+      if (otherAssetsVal > 0) parts.push(local(`Other assets: ${otherAssets.map((a) => `${a.name} (${money(getOtherAssetValueMinor(a, c))})`).slice(0, 4).join(', ')}.`, `أصول أخرى: ${money(otherAssetsVal)}.`));
+      if (invTxMinor > 0) parts.push(local(`Invested this period: ${money(invTxMinor)}.`, `تم استثماره هذه الفترة: ${money(invTxMinor)}.`));
+      else if (allInvTx.length) parts.push(local(`All-time investment entries: ${allInvTx.length} totaling ${money(allInvTx.reduce((s, t) => s + t.amountMinor, 0))}.`, `إجمالي عمليات الاستثمار المسجلة: ${allInvTx.length}.`));
+      if (!parts.length) {
+        ans = local(`You don't have any stocks, ETFs, or investment holdings logged yet (QAR 0.00 invested in ${range.label}). Open Net worth → Investments & Portfolio (or Gold Vault / Other Assets) to track your investments.`, `لا توجد استثمارات أو أسهم مسجلة بعد. افتح تبويب صافي الثروة لإضافة استثماراتك أو الذهب.`);
+      } else {
+        ans = parts.join(' ');
+      }
+    }
+    // 2. Gold Vault
+    else if (/\b(gold|karat|gram|grams)\b/.test(q) || q.includes('ذهب')) {
+      if (!goldLots.length) {
+        ans = local('No gold holdings logged yet. You can add gold grams & karats in Net worth → Gold Vault.', 'لا يوجد ذهب مسجل بعد. يمكنك إضافته من صافي الثروة ← خزنة الذهب.');
+      } else {
+        const lots = goldLots.map((g) => `${g.grams}g ${g.karat}K (${money(getGoldLotValueMinor(g, c))})`).join(', ');
+        ans = local(`Gold Vault total: ${goldGrams.toFixed(2)}g worth ${money(goldVal)} (${lots}).`, `إجمالي الذهب: ${goldGrams.toFixed(2)} جم بقيمة ${money(goldVal)}.`);
+      }
+    }
+    // 3. Net Worth / Wealth
+    else if (/\b(net worth|networth|wealth|rich|assets|liabilities)\b/.test(q) || q.includes('صافي الثروة') || q.includes('ثروتي')) {
+      ans = local(
+        `Your Net Worth is ${money(netWorth)} (Assets ${money(totalAssets)} minus Liabilities ${money(totalLiabilities)}). Breakdown: Cash & Bank ${money(debitCash)} · Investments ${money(portfolioVal + invAccMinor)} · Gold ${money(goldVal)}${otherAssetsVal > 0 ? ` · Other Assets ${money(otherAssetsVal)}` : ''}${totalLiabilities > 0 ? ` · Debt/Cards -${money(totalLiabilities)}` : ''}.`,
+        `صافي ثروتك ${money(netWorth)} (الأصول ${money(totalAssets)} ناقص الالتزامات ${money(totalLiabilities)}). النقد والبنوك ${money(debitCash)} · الاستثمارات ${money(portfolioVal + invAccMinor)} · الذهب ${money(goldVal)}.`
+      );
+    }
+    // 4. Affordability check ("can i afford 500", "buy 1200")
+    else if (/\b(afford|can i buy|should i buy)\b/.test(q) || q.includes('أقدر أشتري') || q.includes('أستطيع شراء')) {
+      const m = rawQ.match(/(\d[\d,]*(?:\.\d+)?)/);
+      if (m) {
+        const amt = Number(m[1].replace(/,/g, ''));
+        const amtMinor = C.toMinor(amt, c);
+        const after = safeToSpend - amtMinor;
+        ans = after >= 0
+          ? local(`Yes — you can afford ${money(amtMinor)}. Your current Safe to Spend (after unpaid bills & card debt) is ${money(safeToSpend)}, leaving ${money(after)} remaining.`, `نعم، يمكنك شراء بمبلغ ${money(amtMinor)}. المتاح للصرف بأمان هو ${money(safeToSpend)} وسيبقى لديك ${money(after)}.`)
+          : local(`Caution — ${money(amtMinor)} exceeds your Safe to Spend (${money(safeToSpend)}) by ${money(Math.abs(after))} after accounting for unpaid bills (${money(unpaidBillsTotal)}) and card debt (${money(cardDebt)}).`, `تنبيه: مبلغ ${money(amtMinor)} يتجاوز المتاح للصرف بأمان (${money(safeToSpend)}) بمقدار ${money(Math.abs(after))}.`);
+      } else {
+        ans = local(`Your current Safe to Spend is ${money(safeToSpend)} (after ${money(unpaidBillsTotal)} unpaid bills and ${money(cardDebt)} card balance). Ask "Can I afford 500?" with any amount to check!`, `المتاح للصرف بأمان حالياً هو ${money(safeToSpend)}.`);
+      }
+    }
+    // 5. Accounts / Balances / Cash / Cards
+    else if (/\b(account|accounts|balance|balances|bank|cash|wallet|credit card|card)\b/.test(q) || q.includes('حساب') || q.includes('رصيد') || q.includes('بطاقة')) {
+      const list = accounts.map((a) => `${a.name}: ${money(a.balanceMinor)}`).join(' · ');
+      ans = local(`Accounts (${accounts.length}): ${list}. Total Cash/Savings: ${money(debitCash)} · Card balance owed: ${money(cardDebt)} · Safe to Spend: ${money(safeToSpend)}.`, `حساباتك: ${list}. إجمالي النقد والادخار: ${money(debitCash)} · البطاقات: ${money(cardDebt)}.`);
+    }
+    // 6. Bills & Subscriptions
+    else if (/\b(bill|bills|subscription|subscriptions|recurring|upcoming|due)\b/.test(q) || q.includes('فاتورة') || q.includes('فواتير') || q.includes('اشتراك')) {
+      if (!bills.length) {
+        ans = local('No recurring bills or subscriptions tracked yet. Add them in Settings → Bills, Subscriptions & Recurring.', 'لا توجد فواتير متكررة مسجلة بعد.');
+      } else {
+        const upList = unpaidBills.slice(0, 5).map((b) => `${b.name} (${money(getBillBaseMinor(b))}, day ${b.dueDay || 1})`).join(', ');
+        ans = unpaidBills.length
+          ? local(`You have ${unpaidBills.length} unpaid recurring bills totaling ${money(unpaidBillsTotal)}: ${upList}.`, `لديك ${unpaidBills.length} فواتير غير مدفوعة بإجمالي ${money(unpaidBillsTotal)}: ${upList}.`)
+          : local(`All ${bills.length} recurring bills for this cycle are paid!`, `جميع الفواتير المتكررة (${bills.length}) مدفوعة لهذه الدورة!`);
+      }
+    }
+    // 7. Sinking Funds & Savings Goals
+    else if (/\b(goal|goals|sinking|bucket|buckets|target|targets)\b/.test(q) || q.includes('هدف') || q.includes('أهداف') || q.includes('صندوق')) {
+      const sfs = typeof ensureSinkingFunds === 'function' ? ensureSinkingFunds() : (state.sinkingFunds || []);
+      const goals = Array.isArray(state.goals) ? state.goals : [];
+      const parts = [];
+      if (goals.length) {
+        parts.push(local(`Savings Goals (${goals.length}): ${goals.map((g) => `${g.name} ${money(g.savedMinor)}/${money(g.targetMinor)}`).join(', ')}.`, `أهداف الادخار: ${goals.map((g) => `${g.name} ${money(g.savedMinor)}/${money(g.targetMinor)}`).join('، ')}.`));
+      }
+      if (sfs.length) {
+        parts.push(local(`Sinking Funds (${sfs.length}): ${sfs.map((f) => `${f.name} ${money(f.savedMinor)}/${money(f.capMinor)}`).join(', ')}.`, `صناديق الطوارئ: ${sfs.map((f) => `${f.name} ${money(f.savedMinor)}/${money(f.capMinor)}`).join('، ')}.`));
+      }
+      ans = parts.length ? parts.join(' ') : local('No savings goals or sinking funds set up yet. Add them in Settings → Planning.', 'لا توجد أهداف ادخار أو صناديق مسجلة بعد.');
+    }
+    // 8. Debts & Loans
+    else if (/\b(debt|debts|loan|loans|owe|borrow|lent)\b/.test(q) || q.includes('دين') || q.includes('ديون') || q.includes('قرض')) {
+      ans = local(
+        `Credit card balance owed: ${money(cardDebt)}. Loans you owe: ${money(iOweLoans)}. Money others owe you: ${money(owedToMe)}. Total liabilities: ${money(totalLiabilities)}.`,
+        `رصيد البطاقات المستحق: ${money(cardDebt)} · القروض عليك: ${money(iOweLoans)} · لك عند الآخرين: ${money(owedToMe)}.`
+      );
+    }
+    // 9. Zakat & Hawl
+    else if (/\b(zakat|nisab|hawl)\b/.test(q) || q.includes('زكاة') || q.includes('نصاب')) {
+      const zakatable = Math.max(0, debitCash + goldVal + portfolioVal + invAccMinor + owedToMe - totalLiabilities);
+      const estZakat = Math.round(zakatable * 0.025);
+      ans = local(
+        `Estimated zakatable wealth: ${money(zakatable)} (Cash ${money(debitCash)} + Gold ${money(goldVal)} + Investments ${money(portfolioVal + invAccMinor)} − Liabilities ${money(totalLiabilities)}). At 2.5%, estimated Zakat is ${money(estZakat)} if Hawl is complete. Open Net worth → Zakat & Hawl for Nisab details.`,
+        `إجمالي المال الخاضع للزكاة تقديرياً: ${money(zakatable)}. الزكاة التقديرية (2.5%): ${money(estZakat)}. افتح صافي الثروة ← الزكاة للتفاصيل.`
+      );
+    }
+    // 10. Income / Salary / Payday
+    else if (/\b(income|salary|payday|earn|earned|leftover|left)\b/.test(q) || q.includes('راتب') || q.includes('دخل') || q.includes('متبقي')) {
+      const netLeft = periodIncome - d.totalSpent - periodSaved - invTxMinor;
+      const saveRate = periodIncome > 0 ? Math.round(((periodSaved + invTxMinor) / periodIncome) * 100) : 0;
+      ans = local(
+        `In ${range.label}: Income ${money(periodIncome)} · Spent ${money(d.totalSpent)} · Saved ${money(periodSaved)} (${saveRate}% saved) · Net leftover ${money(netLeft)}. Configured salary: ${money(state.salaryAmountMinor || state.salaryMinor || 0)} on payday ${state.paydayDay || 25}.`,
+        `في ${range.label}: الدخل ${money(periodIncome)} · المصروف ${money(d.totalSpent)} · المدخر ${money(periodSaved)} (${saveRate}%) · المتبقي الصافي ${money(netLeft)}.`
+      );
+    }
+    // 11. Small-spend drip
+    else if (q.includes('drip') || q.includes('small') || q.includes('صغير')) {
       ans = d.drips.length
-        ? d.local(`You made ${d.drips.length} small purchases totaling ${d.money(d.dripMinor)} this period (~${d.money(d.dripMinor * 12)}/year). Cutting just half of these saves ${d.money(Math.round(d.dripMinor / 2))} every cycle.`, `لديك ${d.drips.length} عمليات صغيرة بإجمالي ${d.money(d.dripMinor)} هذه الفترة (~${d.money(d.dripMinor * 12)} سنوياً). تقليل نصفها يوفّر ${d.money(Math.round(d.dripMinor / 2))} كل دورة.`)
-        : d.local('Nice discipline — no small-spend drip detected in this period.', 'انضباط ممتاز — لم يتم رصد تسرب من المشتريات الصغيرة في هذه الفترة.');
-    } else if (q.includes('compare') || q.includes('last') || q.includes('السابق')) {
+        ? local(`You made ${d.drips.length} small purchases totaling ${money(d.dripMinor)} in ${range.label} (~${money(d.dripMinor * 12)}/year). Cutting half saves ${money(Math.round(d.dripMinor / 2))}/cycle.`, `لديك ${d.drips.length} عمليات صغيرة بإجمالي ${money(d.dripMinor)} (~${money(d.dripMinor * 12)} سنوياً).`)
+        : local('Nice discipline — no small-spend drip detected in this period.', 'انضباط ممتاز — لم يتم رصد تسرب من المشتريات الصغيرة في هذه الفترة.');
+    }
+    // 12. Compare vs last cycle
+    else if (q.includes('compare') || q.includes('last cycle') || q.includes('previous') || q.includes('السابق')) {
       if (d.prevTotal <= 0) {
-        ans = d.local('No prior cycle expenses found yet to compare against.', 'لا توجد مصروفات في الدورة السابقة للمقارنة بعد.');
+        ans = local('No prior cycle expenses found yet to compare against.', 'لا توجد مصروفات في الدورة السابقة للمقارنة بعد.');
       } else {
         const delta = d.totalSpent - d.prevTotal;
         const pct = Math.round((Math.abs(delta) / d.prevTotal) * 100);
         ans = delta > 0
-          ? d.local(`Spending is UP by ${d.money(delta)} (+${pct}%) vs last cycle (${d.money(d.prevTotal)}). Biggest driver: ${d.biggestJump ? d.biggestJump.cat + ' (+' + d.money(d.biggestJump.diff) + ')' : 'general spend'}.`, `مصروفاتك ارتفعت بمقدار ${d.money(delta)} (+${pct}%) مقارنة بالدورة السابقة (${d.money(d.prevTotal)}).`)
-          : d.local(`Great job — spending is DOWN by ${d.money(Math.abs(delta))} (-${pct}%) compared to last cycle (${d.money(d.prevTotal)}).`, `عمل رائع — مصروفاتك أقل بمقدار ${d.money(Math.abs(delta))} (-${pct}%) مقارنة بالدورة السابقة.`);
+          ? local(`Spending is UP by ${money(delta)} (+${pct}%) vs last cycle (${money(d.prevTotal)}). Biggest driver: ${d.biggestJump ? d.biggestJump.cat + ' (+' + money(d.biggestJump.diff) + ')' : 'general spend'}.`, `مصروفاتك ارتفعت بمقدار ${money(delta)} (+${pct}%) مقارنة بالدورة السابقة (${money(d.prevTotal)}).`)
+          : local(`Great job — spending is DOWN by ${money(Math.abs(delta))} (-${pct}%) compared to last cycle (${money(d.prevTotal)}).`, `عمل رائع — مصروفاتك أقل بمقدار ${money(Math.abs(delta))} (-${pct}%) مقارنة بالدورة السابقة.`);
       }
-    } else if (q.includes('save') || q.includes('توفير') || q.includes('ادخار')) {
+    }
+    // 13. Biggest / Largest expense or leak
+    else if (/\b(biggest|largest|highest|most expensive|leak|top spend)\b/.test(q) || q.includes('أكبر') || q.includes('أغلى') || q.includes('تسرب')) {
+      const expTx = scopeTx.filter((t) => t.type === 'expense').sort((a, b) => b.amountMinor - a.amountMinor);
+      const topTx = expTx[0];
+      const top3 = d.sortedCats.slice(0, 3).map(([cat, amt]) => `${cat} (${money(amt)}, ${Math.round((amt / Math.max(1, d.totalSpent)) * 100)}%)`).join(' · ');
+      ans = topTx
+        ? local(`Biggest category: ${top3}. Largest single expense: "${topTx.label}" for ${money(topTx.amountMinor)} on ${topTx.dateISO}.`, `أكبر فئات الصرف: ${top3}. أكبر عملية: "${topTx.label}" بمبلغ ${money(topTx.amountMinor)}.`)
+        : local('No expenses logged in this period yet.', 'لا توجد مصروفات مسجلة في هذه الفترة.');
+    }
+    // 14. Saving plan / How to save more
+    else if (/\b(save|saving|savings|cut|reduce)\b/.test(q) || q.includes('توفير') || q.includes('ادخار')) {
       const top2 = d.sortedCats.slice(0, 2);
-      const savePlan = top2.map(([cat, amt]) => `${cat}: -20% saves ${d.money(Math.round(amt * 0.2))}`).join(' • ');
+      const savePlan = top2.map(([cat, amt]) => `${cat}: -20% saves ${money(Math.round(amt * 0.2))}`).join(' • ');
       const totalSave = Math.round(top2.reduce((s, [, amt]) => s + amt * 0.2, 0));
-      ans = d.local(`Fastest savings plan (${d.money(totalSave)}/cycle = ${d.money(totalSave * 12)}/year): ${savePlan}. Plus keep recurring bills (${d.money(d.billsMinor)}) audited monthly.`, `أسرع خطة توفير (${d.money(totalSave)}/دورة = ${d.money(totalSave * 12)}/سنة): ${savePlan}.`);
-    } else {
-      // Default: biggest leak summary
-      const top3 = d.sortedCats.slice(0, 3).map(([cat, amt]) => `${cat} (${d.money(amt)}, ${Math.round((amt / d.totalSpent) * 100)}%)`).join(' · ');
-      ans = d.local(`Your top spending areas this period: ${top3}. Small purchases under 60 added ${d.money(d.dripMinor)} across ${d.drips.length} transactions.`, `أكبر مجالات الصرف لديك: ${top3}. المشتريات الصغيرة أضافت ${d.money(d.dripMinor)} عبر ${d.drips.length} عمليات.`);
+      ans = top2.length
+        ? local(`Fastest savings plan (${money(totalSave)}/cycle = ${money(totalSave * 12)}/year): ${savePlan}. You already saved ${money(periodSaved)} this period.`, `أسرع خطة توفير (${money(totalSave)}/دورة = ${money(totalSave * 12)}/سنة): ${savePlan}.`)
+        : local(`You saved ${money(periodSaved)} in ${range.label}. Log expenses to get personalized cut recommendations.`, `وفّرت ${money(periodSaved)} في هذه الفترة.`);
+    }
+    // 15. Dynamic Category & Merchant / Keyword Search across transactions!
+    else {
+      const stopWords = new Set(['how','much','did','i','spend','spent','on','at','in','for','my','the','is','are','was','what','where','total','show','me','all','about','any','of','to','a','an','am','this','period','month','cycle','year']);
+      const tokens = q.replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 2 && !stopWords.has(w));
+      let matchedPeriod = [];
+      let matchedAll = [];
+      if (tokens.length) {
+        const matchFn = (t) => {
+          const hay = `${t.label || ''} ${t.category || ''} ${t.note || ''}`.toLowerCase();
+          return tokens.some((tok) => hay.includes(tok));
+        };
+        matchedPeriod = scopeTx.filter(matchFn);
+        matchedAll = allTx.filter(matchFn);
+      }
+      if (matchedPeriod.length) {
+        const sum = matchedPeriod.reduce((s, t) => s + (t.amountMinor || 0), 0);
+        const pct = d.totalSpent > 0 ? Math.round((sum / d.totalSpent) * 100) : 0;
+        const latest = matchedPeriod.sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 3).map((t) => `${t.label} (${money(t.amountMinor)}, ${t.dateISO})`).join(' · ');
+        ans = local(
+          `Found ${matchedPeriod.length} matching entry${matchedPeriod.length === 1 ? '' : 's'} in ${range.label} totaling ${money(sum)}${pct > 0 ? ` (${pct}% of spend)` : ''}: ${latest}.`,
+          `وُجدت ${matchedPeriod.length} عمليات مطابقة في ${range.label} بإجمالي ${money(sum)}: ${latest}.`
+        );
+      } else if (matchedAll.length) {
+        const sum = matchedAll.reduce((s, t) => s + (t.amountMinor || 0), 0);
+        const latest = matchedAll.sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 3).map((t) => `${t.label} (${money(t.amountMinor)}, ${t.dateISO})`).join(' · ');
+        ans = local(
+          `None in ${range.label}, but found ${matchedAll.length} all-time matching entries totaling ${money(sum)}: ${latest}.`,
+          `لا توجد في ${range.label}، لكن وُجدت ${matchedAll.length} عمليات إجمالاً بقيمة ${money(sum)}: ${latest}.`
+        );
+      } else {
+        // Complete financial snapshot fallback
+        const topCatTxt = d.topCat ? `${d.topCat[0]} (${money(d.topCat[1])})` : 'None';
+        ans = local(
+          `Snapshot (${range.label}): Income ${money(periodIncome)} · Spent ${money(d.totalSpent)} · Saved ${money(periodSaved)} · Top category: ${topCatTxt} · Net Worth: ${money(netWorth)} (Investments ${money(portfolioVal + invAccMinor)}, Gold ${money(goldVal)}). Try asking about any merchant, category, account, bill, goal, Zakat, investments, or "Can I afford 500?".`,
+          `ملخص (${range.label}): الدخل ${money(periodIncome)} · المصروف ${money(d.totalSpent)} · المدخر ${money(periodSaved)} · صافي الثروة ${money(netWorth)}. يمكنك السؤال عن أي فئة أو متجر أو حساب أو استثمار أو زكاة.`
+        );
+      }
     }
     box.textContent = ans;
     box.classList.remove('hidden');
   }
 
-  function renderPulse() {
-    renderCardAlerts();
+  function renderPulse(onlyActivity = false) {
     const c = state.currency;
     const range = getActivePeriodRange();
     const dict = C.I18N[state.lang] || C.I18N.en;
-
+    const scopeTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
+    if (!onlyActivity) {
+    renderCardAlerts();
     document.getElementById('period-label-pill').textContent = range.label;
     document.getElementById('period-prev-btn').classList.toggle('invisible', state.periodMode !== 'cycle');
     document.getElementById('period-next-btn').classList.toggle('invisible', state.periodMode !== 'cycle');
@@ -3295,17 +3559,19 @@ if(state.strategy?.currency===oldCode){
     document.getElementById('custom-end-date').value = state.customEnd;
     document.getElementById('period-mode-select').value = state.periodMode || 'cycle';
 
-    // Apply widget ordering & visibility
+    // Apply widget ordering & visibility without detaching focused inputs
     const wCont = document.getElementById('pulse-widgets-container');
+    const curOrder = Array.from(wCont.children).map((el) => el.dataset.widgetId).filter(Boolean);
+    const targetOrder = state.widgets.map((w) => w.id);
+    const needsReorder = curOrder.join(',') !== targetOrder.join(',');
     state.widgets.forEach((w) => {
       const el = wCont.querySelector(`[data-widget-id="${w.id}"]`);
       if (!el) return;
       el.classList.toggle('hidden', !w.visible);
-      wCont.appendChild(el);
+      if (needsReorder) wCont.appendChild(el);
     });
 
     wCont.classList.toggle('custom-layout',state.widgets.filter(w=>w.visible).map(w=>w.id).join(',')!=='shortcuts,insights,activity');
-    const scopeTx = state.transactions.filter((t) => (state.householdJoint || t.owner !== 'spouse') && inRange(t.dateISO, range));
     const isCycleMode = state.periodMode === 'cycle';
     const allPeriodIncome = scopeTx.filter((t) => t.type === 'income' && !isCreditCardAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
     const salaryPeriodIncome = scopeTx.filter((t) => t.type === 'income' && isSalaryDebitAccount(t.account)).reduce((s, t) => s + t.amountMinor, 0);
@@ -3334,7 +3600,7 @@ if(state.strategy?.currency===oldCode){
 
     const local = (en,ar) => state.lang === 'ar' ? ar : en;
 document.getElementById('flow-label').textContent=local('Where my money went','أين ذهبت أموالي');
-    document.getElementById('home-totals').hidden=!isCurrentCycle;
+    document.getElementById('home-totals').hidden=false;
     document.getElementById('hero-days-left').hidden=false;
     const paceWrap = document.getElementById('home-pace-wrap');
     if (paceWrap) paceWrap.classList.toggle('hidden', !isCurrentCycle);
@@ -3418,17 +3684,40 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
     } else if (state.periodMode === 'all') {
       const upWrap = document.getElementById('home-upcoming-wrap');
       if (upWrap) upWrap.classList.add('hidden');
-      document.getElementById('hero-primary-label').textContent = 'Total spent';
-      document.getElementById('hero-days-left').textContent = 'All Time';
-      document.getElementById('hero-balance').textContent=C.formatMoney(periodSpent,c);
-      document.getElementById('hero-subline').innerHTML = `All-Time Income: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span> • Money left: <span class="sensitive tabular fw-bold" style="color:#6EE7B7;">${C.formatMoney(periodIncome - periodSpent, c)}</span>`;
+      const setP = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const netAll = periodIncome - periodSpent - periodSaved - periodInvested;
+      setP('hero-primary-label', local('Total spent', 'إجمالي المصروف'));
+      setP('hero-days-left', local('All Time', 'كل الوقت'));
+      setP('hero-balance', C.formatMoney(periodSpent, c));
+      document.getElementById('hero-subline').innerHTML = `${local('Income', 'الدخل')}: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span> • ${local('Net left', 'المتبقي الصافي')}: <span class="sensitive tabular fw-bold" style="color:#6EE7B7;">${C.formatMoney(netAll, c)}</span>`;
+      setP('home-income-label', local('In', 'الدخل')); setP('home-income', C.formatMoney(periodIncome, c));
+      setP('home-expenses-label', local('Out', 'المصروف')); setP('home-expenses', C.formatMoney(periodSpent, c));
+      setP('home-savings-label', local('Saved', 'المدخرات')); setP('home-savings', C.formatMoney(periodSaved + periodInvested, c));
     } else {
       const upWrap = document.getElementById('home-upcoming-wrap');
       if (upWrap) upWrap.classList.add('hidden');
-      document.getElementById('hero-primary-label').textContent = state.periodMode === 'year' ? 'Income minus spending this year' : 'Income minus spending';
-      document.getElementById('hero-days-left').textContent = range.label;
-      document.getElementById('hero-balance').textContent=C.formatMoney(periodIncome-periodSpent,c);
-      document.getElementById('hero-subline').innerHTML = `Income in period: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span>`;
+      const setP = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const savedAndInv = periodSaved + periodInvested;
+      const netLeft = periodIncome - periodSpent - savedAndInv;
+      const lbl = state.periodMode === 'year'
+        ? local('Net leftover this year', 'المتبقي الصافي هذا العام')
+        : (savedAndInv > 0
+            ? local('Left after spending & savings', 'المتبقي بعد الصرف والادخار')
+            : local('Income minus spending', 'الدخل ناقص المصروف'));
+      setP('hero-primary-label', lbl);
+      setP('hero-days-left', range.label);
+      setP('hero-balance', C.formatMoney(netLeft, c));
+      const subParts = [
+        `${local('Income', 'الدخل')}: <span class="sensitive tabular fw-bold" style="color:#fff;">${C.formatMoney(periodIncome, c)}</span>`,
+        `${local('Spent', 'المصروف')}: <span class="sensitive tabular fw-bold" style="color:#fda4af;">${C.formatMoney(periodSpent, c)}</span>`
+      ];
+      if (savedAndInv > 0) {
+        subParts.push(`${local('Saved', 'المدخرات')}: <span class="sensitive tabular fw-bold" style="color:#6EE7B7;">${C.formatMoney(savedAndInv, c)}</span>`);
+      }
+      document.getElementById('hero-subline').innerHTML = subParts.join(' • ');
+      setP('home-income-label', local('In', 'الدخل')); setP('home-income', C.formatMoney(periodIncome, c));
+      setP('home-expenses-label', local('Out', 'المصروف')); setP('home-expenses', C.formatMoney(periodSpent, c));
+      setP('home-savings-label', local('Saved', 'المدخرات')); setP('home-savings', C.formatMoney(savedAndInv, c));
     }
 
 
@@ -3626,6 +3915,8 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
       b.lastTxId = logTransaction({ label: `${b.kind === 'subscription' ? 'Sub' : 'Bill'}: ${b.name}`, amountMinor: getBillBaseMinor(b), category: b.kind === 'subscription' ? 'Subscriptions' : 'Rent & Housing', account: b.account, type: 'expense', dateISO: C.todayISO() });
     }));
 
+    } // end if (!onlyActivity)
+
     // Activity Feed (show 5 newest by default to keep mobile serene)
     const q = (document.getElementById('tx-search-input').value || '').toLowerCase().trim();
     const accFilter = document.getElementById('tx-account-filter').value;
@@ -3808,18 +4099,21 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
   function statementPanel(acc){
     const t=cardText,p=C.cardProgress(acc,state.transactions),s=acc.statement;
     const money=n=>C.formatMoney(n,state.currency);
-    const button=(action,label)=>`<button type="button" class="btn-secondary" data-stmt="${action}">${label}</button>`;
     const calendar=p?.remaining && s.lead>=0 && s.due>=C.todayISO();
-    return `<div class="card-statement">
-      ${p?`<strong class="sensitive">${cardStatus(acc,p)}</strong>
-        <div class="sensitive">${t('Statement left to pay','المتبقي من الكشف')} · ${money(p.remaining)}</div>
-        ${p.remaining?`<div class="sensitive">${p.minimum?t('Minimum left','الحد الأدنى المتبقي')+' · '+money(p.minimum):t('Minimum covered','تمت تغطية الحد الأدنى')}</div>`:''}
-        <small class="sensitive">${cardDate(s.issued)} · ${money(s.total)} · ${t('Paid','المدفوع')} ${money(p.paid)}</small>`:''}
-      <div class="statement-actions">
-        ${button('edit',p?t('Edit statement','تعديل الكشف'):t('Add statement','إضافة كشف'))}
-        ${(acc.balanceMinor>0||p?.remaining)?button('pay',t('Record payment','تسجيل دفعة')):''}
-        ${calendar?button('calendar',t('Add to calendar','أضف للتقويم')):''}
-      </div></div>`;
+    const payBtn = (acc.balanceMinor>0||p?.remaining)
+      ? `<div class="cc-pay-row"><button type="button" class="btn-primary" data-stmt="pay">${t('Pay Card','سداد البطاقة')}</button></div>`
+      : '';
+    return `${payBtn}<details class="cc-stmt-details" onclick="event.stopPropagation()">
+      <summary><span>${p ? `${t('Statement due','موعد السداد')}: ${money(p.remaining)}` : t('Statement & due date (optional)','كشف البطاقة وتاريخ الاستحقاق (اختياري)')}</span><span>▾</span></summary>
+      <div class="card-statement" style="margin-top:8px;">
+        ${p?`<strong class="sensitive">${cardStatus(acc,p)}</strong>
+          <small class="sensitive">${cardDate(s.issued)} · ${money(s.total)} · ${t('Paid','المدفوع')} ${money(p.paid)}</small>`:''}
+        <div class="statement-actions">
+          <button type="button" class="btn-secondary" data-stmt="edit">${p?t('Edit statement','تعديل الكشف'):t('Add statement','إضافة كشف')}</button>
+          ${calendar?`<button type="button" class="btn-secondary" data-stmt="calendar">${t('Add to calendar','أضف للتقويم')}</button>`:''}
+        </div>
+      </div>
+    </details>`;
   }
   function editStatement(acc){
     const t=cardText,c=state.currency,p=C.cardProgress(acc,state.transactions),s=p?acc.statement:null;
@@ -3861,12 +4155,17 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
 
     const liveAccounts=getActiveAccounts(true);
     const totalFor=types=>liveAccounts.filter(a=>types.includes(a.type)).reduce((sum,a)=>sum+a.balanceMinor,0);
-    const names=state.lang==='ar'?['النقد','المدخرات','بطاقات الائتمان']:['Debit','Savings','Card balance'];
-    document.getElementById('wallet-summary').innerHTML=['debit','savings','credit_card'].map((type,i)=>`<div><span>${names[i]}</span><strong class="sensitive tabular">${C.formatMoney(totalFor([type]),c)}</strong></div>`).join('');
+    const debitTotal = totalFor(['debit']);
+    const savTotal = totalFor(['savings']);
+    const cardTotal = totalFor(['credit_card']);
+    const names = state.lang==='ar' ? ['النقد', 'المدخرات', 'البطاقات'] : ['Debit', 'Savings', 'Card balance'];
+    document.getElementById('wallet-summary').innerHTML = `
+      <div class="acc-sum-card"><span class="acc-sum-lbl">${names[0]}</span><strong class="acc-sum-val is-cash sensitive">${C.formatMoney(debitTotal, c)}</strong></div>
+      <div class="acc-sum-card"><span class="acc-sum-lbl">${names[1]}</span><strong class="acc-sum-val is-cash sensitive">${C.formatMoney(savTotal, c)}</strong></div>
+      <div class="acc-sum-card"><span class="acc-sum-lbl">${names[2]}</span><strong class="acc-sum-val ${cardTotal > 0 ? 'is-debt' : ''} sensitive">${C.formatMoney(Math.abs(cardTotal), c)}</strong></div>`;
     const grid=document.getElementById('wallet-cards-grid');
-    grid.after(document.getElementById('wallet-inspector-card'));
     const accAlignment = computeAccountFundAlignment();
-    grid.innerHTML = getActiveAccounts(true).map((acc) => {
+    const renderWalletCard = (acc) => {
       let subLine = acc.accountNumber ? `Acct: ${escapeHtml(acc.accountNumber)}` : '';
       let extraBar = '', actionBtn = '';
       if (acc.type !== 'credit_card') {
@@ -3919,28 +4218,48 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
         <div class="text-xs sensitive" style="color:rgba(255,255,255,0.78); margin-top:4px;">${subLine}</div>
         ${extraBar}${actionBtn}
       </div>`;
-    }).join('');
+    };
+    const cashAccs = liveAccounts.filter((a) => a.type === 'debit' || a.type === 'savings');
+    const cardAccs = liveAccounts.filter((a) => a.type === 'credit_card');
+    const otherAccs = liveAccounts.filter((a) => a.type !== 'debit' && a.type !== 'savings' && a.type !== 'credit_card');
+    const grp = (title, items) => items.length ? `<div class="acc-group-label">${title}</div>${items.map(renderWalletCard).join('')}` : '';
+    grid.innerHTML = [
+      grp(state.lang==='ar' ? 'الحسابات النقدية والمدخرات' : 'Cash & Bank', cashAccs),
+      grp(state.lang==='ar' ? 'بطاقات الائتمان' : 'Credit Cards', cardAccs),
+      grp(state.lang==='ar' ? 'الحوالات والمحافظ الأخرى' : 'Remittance & Other', otherAccs)
+    ].join('');
 
     document.querySelectorAll('[data-wallet-card]').forEach(card=>card.addEventListener('keydown',e=>{
       if(e.target===card && (e.key==='Enter'||e.key===' ')){e.preventDefault();card.click()}
     }));
-    // Tactile card click opens Wallet Inspector
+    // Tactile card click opens dedicated Full-Page Account Detail View
     document.querySelectorAll('[data-wallet-card]').forEach((card) => card.addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
-      const id = card.dataset.walletCard;
-      state.selectedWalletId = state.selectedWalletId === id ? null : id;
+      if (e.target.closest('button') || e.target.closest('details')) return;
+      state.selectedWalletId = card.dataset.walletCard;
       renderAccounts();
-      if(state.selectedWalletId) document.getElementById('wallet-inspector-card').scrollIntoView?.({block:'nearest'});
+      scrollAllToTop();
     }));
 
+    const accHomeWrap = document.getElementById('accounts-home-wrap');
     const insp = document.getElementById('wallet-inspector-card');
     if (state.selectedWalletId && state.accounts[state.selectedWalletId]) {
       const acc = state.accounts[state.selectedWalletId];
+      if (accHomeWrap) accHomeWrap.classList.add('hidden');
+      insp.classList.remove('hidden');
+      if (state.activeView === 'accounts') document.body.classList.add('subpage-open');
       walletCheck(acc,c);
-      const accTx = state.transactions.filter((t) => t.account === acc.id || t.fromAccount === acc.id || t.toAccount === acc.id).sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 8);
-      grid.querySelector('.selected-wallet')?.after(insp);insp.classList.remove('hidden');
+      const accTx = state.transactions.filter((t) => t.account === acc.id || t.fromAccount === acc.id || t.toAccount === acc.id).sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 15);
       document.getElementById('wallet-inspector-title').textContent = `${acc.name}`;
-      document.getElementById('wallet-inspector-sub').textContent = `Allocation breakdown & latest ${accTx.length} entries`;
+      document.getElementById('wallet-inspector-sub').textContent = `${accTx.length} recent`;
+      const typeEl = document.getElementById('wallet-inspector-type');
+      const balEl = document.getElementById('wallet-inspector-bal');
+      const editBtn = document.getElementById('wallet-inspector-edit-btn');
+      if (typeEl) typeEl.textContent = acc.type.replace('_', ' ');
+      if (balEl) balEl.textContent = (acc.type === 'credit_card' ? (acc.balanceMinor < 0 ? 'In credit · ' : 'Owed · ') : '') + C.formatMoney(acc.type === 'credit_card' ? Math.abs(acc.balanceMinor) : acc.balanceMinor, c);
+      if (editBtn) editBtn.onclick = () => {
+        const realEditBtn = document.querySelector(`.edit-acc-btn[data-edit-acc="${acc.id}"]`);
+        if (realEditBtn) realEditBtn.click();
+      };
       const allocBox = document.getElementById('wallet-inspector-alloc');
       if (allocBox) {
         if (acc.type === 'credit_card') {
@@ -3982,7 +4301,9 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
       txBox.innerHTML = accTx.length ? renderTxRowsHtml(accTx) : '<div class="text-xs text-muted">No entries in this account yet.</div>';
       bindTxRowActions(txBox);
     } else {
+      if (accHomeWrap) accHomeWrap.classList.remove('hidden');
       insp.classList.add('hidden');
+      if (state.activeView === 'accounts') document.body.classList.remove('subpage-open');
     }
 
     document.querySelectorAll('.edit-acc-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -5459,7 +5780,8 @@ if(isKeypad){
     document.getElementById('open-dashboard-customizer').addEventListener('click', openDashboardCustomizerSheet);
 
     // Period & Middle Focus Tabs
-    document.getElementById('period-mode-select').addEventListener('change', (e) => { customRangeOpen = (e.target.value === 'custom'); state.periodMode = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
+    document.getElementById('period-mode-select').addEventListener('change', (e) => {
+      try { e.target.blur(); } catch (_) {} customRangeOpen = (e.target.value === 'custom'); state.periodMode = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('period-prev-btn').addEventListener('click', () => { state.cycleOffset -= 1; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('period-next-btn').addEventListener('click', () => { state.cycleOffset += 1; showAllActivity = false; renderPulse(); persistState(); });
     document.getElementById('custom-start-date').addEventListener('change', (e) => { state.customStart = e.target.value; showAllActivity = false; renderPulse(); persistState(); });
@@ -5485,7 +5807,7 @@ if(isKeypad){
     wealthCanvas.addEventListener('mouseleave', () => wealthTip.classList.add('hidden'));
 
     // Activity search/filter & CSV export
-    document.getElementById('tx-search-input').addEventListener('input', renderPulse);
+    document.getElementById('tx-search-input').addEventListener('input', () => renderPulse(true));
     document.getElementById('tx-account-filter').addEventListener('change', renderPulse);
     document.getElementById('export-csv-btn').addEventListener('click', () => {
       const range = getActivePeriodRange();
@@ -6333,32 +6655,179 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
 
 
 
-  // --- MIZAN AUTH / LOGIN SCREEN CONTROLLER (iOS, Android & Web) ---
+  // --- MIZAN REAL FIREBASE AUTHENTICATION & CLOUD SYNC ---
   const AUTH_STORE_KEY = 'mizan_auth_v1';
+  const MIZAN_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyAxcONRDeTjZbJt4VCYkLqQe7bksNlXsbQ",
+    authDomain: "mizan-wealth-1b7af.firebaseapp.com",
+    projectId: "mizan-wealth-1b7af",
+    storageBucket: "mizan-wealth-1b7af.firebasestorage.app",
+    messagingSenderId: "841190984741",
+    appId: "1:841190984741:web:ed080db189e7dc71a203cc"
+  };
+
+  let _fbApp = null;
+  let _fbAuth = null;
+  let _fbDb = null;
+
+  function ensureFirebase() {
+    if (_fbAuth) return { app: _fbApp, auth: _fbAuth, db: _fbDb };
+    if (typeof window !== 'undefined' && window.firebase && typeof window.firebase.initializeApp === 'function') {
+      try {
+        _fbApp = window.firebase.apps && window.firebase.apps.length
+          ? window.firebase.app()
+          : window.firebase.initializeApp(MIZAN_FIREBASE_CONFIG);
+        _fbAuth = window.firebase.auth ? window.firebase.auth() : null;
+        _fbDb = window.firebase.firestore ? window.firebase.firestore() : null;
+      } catch (_) {}
+    }
+    return { app: _fbApp, auth: _fbAuth, db: _fbDb };
+  }
+
   function loadAuthStore() {
     try { return JSON.parse(localStorage.getItem(AUTH_STORE_KEY) || '{}') || {}; } catch (_) { return {}; }
   }
   function saveAuthStore(obj) {
     try { localStorage.setItem(AUTH_STORE_KEY, JSON.stringify(obj || {})); } catch (_) {}
   }
-  async function hashAuthPass(pass, salt) {
-    const data = new TextEncoder().encode(`${salt}:${pass}`);
-    if (window.crypto && window.crypto.subtle) {
-      const buf = await window.crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-    return btoa(`${salt}:${pass}`);
+
+  function friendlyFirebaseError(err) {
+    const code = (err && err.code) ? String(err.code) : '';
+    const msg = (err && err.message) ? String(err.message) : '';
+    if (code.includes('email-already-in-use') || msg.includes('EMAIL_EXISTS')) return 'An account with this email already exists. Switch to Sign in.';
+    if (code.includes('user-not-found') || code.includes('wrong-password') || code.includes('invalid-credential') || msg.includes('INVALID_LOGIN_CREDENTIALS') || msg.includes('INVALID_PASSWORD') || msg.includes('EMAIL_NOT_FOUND')) return 'Incorrect email or password. Try again or tap Forgot password?';
+    if (code.includes('weak-password') || msg.includes('WEAK_PASSWORD')) return 'Password must be at least 6 characters.';
+    if (code.includes('invalid-email') || msg.includes('INVALID_EMAIL')) return 'Please enter a valid email address.';
+    if (code.includes('too-many-requests') || msg.includes('TOO_MANY_ATTEMPTS')) return 'Too many attempts. Please wait a minute and try again.';
+    if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return 'Sign-in window was closed before completing.';
+    if (code.includes('unauthorized-domain')) return 'This preview domain is not yet authorized for Google popups. Use Email Sign-In here, or open the installed app on your phone.';
+    if (code.includes('network-request-failed')) return 'No internet connection. Check your connection and try again.';
+    return msg.replace(/^Firebase:\s*/i, '').replace(/\s*\(auth\/[^)]+\)\.?$/i, '') || 'Could not complete sign-in. Please try again.';
   }
+
+  // REST fallback for Email/Password/Reset when Firebase JS SDK hasn't loaded
+  async function fbRestAuth(endpoint, payload) {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/${endpoint}?key=${encodeURIComponent(MIZAN_FIREBASE_CONFIG.apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const errMsg = (data && data.error && data.error.message) || 'AUTH_FAILED';
+      throw new Error(errMsg);
+    }
+    return data;
+  }
+
+  let _cloudSyncTimer = null;
+  function scheduleCloudSync() {
+    const store = loadAuthStore();
+    if (!store.session || !store.session.cloud || !store.session.userId) return;
+    clearTimeout(_cloudSyncTimer);
+    _cloudSyncTimer = setTimeout(() => { pushCloudState(true); }, 2500);
+  }
+
+  async function pushCloudState(silent = true) {
+    const { auth, db } = ensureFirebase();
+    const user = auth && auth.currentUser;
+    if (!user || !db) return false;
+    try {
+      const payloadStr = typeof ledgerJSON === 'function' ? ledgerJSON() : JSON.stringify(state);
+      await db.collection('users').doc(user.uid).collection('mizan').doc('ledger').set({
+        payload: payloadStr,
+        updatedAt: Date.now()
+      }, { merge: true });
+      const store = loadAuthStore();
+      if (store.session) { store.session.lastSyncedAt = Date.now(); saveAuthStore(store); }
+      renderAccountSettingsPage();
+      if (!silent) showToast('Synced to Cloud', false);
+      return true;
+    } catch (err) {
+      if (!silent) showToast('Cloud backup needs Firestore Rules enabled in Firebase Console.', true);
+      return false;
+    }
+  }
+
+  async function pullCloudState(silent = true) {
+    const { auth, db } = ensureFirebase();
+    const user = auth && auth.currentUser;
+    if (!user || !db) return false;
+    try {
+      const snap = await db.collection('users').doc(user.uid).collection('mizan').doc('ledger').get();
+      if (snap && snap.exists) {
+        const d = snap.data();
+        if (d && d.payload) {
+          const remote = JSON.parse(d.payload);
+          if (remote && typeof remote === 'object' && (remote.accounts || remote.transactions)) {
+            Object.assign(state, C.normalizeState ? C.normalizeState(remote) : remote);
+            persistState();
+            renderAll();
+            const store = loadAuthStore();
+            if (store.session) { store.session.lastSyncedAt = Date.now(); saveAuthStore(store); }
+            renderAccountSettingsPage();
+            if (!silent) showToast('Synced your cloud data', false);
+            return true;
+          }
+        }
+      } else {
+        await pushCloudState(true);
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function updateAuthSettingsMeta() {
     const sub = document.getElementById('menu-sub-auth');
     if (!sub) return;
     const store = loadAuthStore();
-    if (store.session && store.session.mode === 'email' && store.session.email) {
-      sub.textContent = `Signed in as ${store.session.email} • Tap to sign out`;
+    if (store.session && store.session.cloud && store.session.email) {
+      sub.textContent = `${store.session.email} • Signed in`;
+    } else if (store.session && store.session.mode === 'guest') {
+      sub.textContent = 'Guest mode • Tap to sign in or create account';
     } else {
-      sub.textContent = 'On-device mode • Tap to sign in or create account';
+      sub.textContent = 'Sign in with Google or Email';
     }
   }
+
+  function renderAccountSettingsPage() {
+    const store = loadAuthStore();
+    const titleEl = document.getElementById('acc-auth-status-title');
+    const subEl = document.getElementById('acc-auth-status-sub');
+    const badgeEl = document.getElementById('acc-cloud-badge');
+    const openBtn = document.getElementById('acc-open-auth-btn');
+    const syncBtn = document.getElementById('acc-sync-now-btn');
+    const signOutBtn = document.getElementById('acc-signout-btn');
+    const syncMeta = document.getElementById('acc-sync-meta');
+    const sess = store.session;
+
+    if (titleEl && subEl && badgeEl) {
+      if (sess && sess.cloud) {
+        titleEl.textContent = sess.name || sess.email || 'Mizan Account';
+        subEl.textContent = `${sess.email || ''} • Signed in via ${sess.provider === 'google' ? 'Google' : 'Email'}`;
+        badgeEl.textContent = sess.provider === 'google' ? 'Google Account' : 'Email Account';
+        badgeEl.style.background = 'var(--accent-soft)';
+        badgeEl.style.color = 'var(--accent-bright)';
+      } else {
+        titleEl.textContent = 'Guest Mode (On-Device)';
+        subEl.textContent = 'Sign in with Google or Email to back up and access your account across devices.';
+        badgeEl.textContent = 'Guest';
+        badgeEl.style.background = '';
+        badgeEl.style.color = '';
+      }
+    }
+    if (openBtn) openBtn.textContent = (sess && sess.cloud) ? 'Switch Account' : 'Sign In / Create Account';
+    if (syncBtn) syncBtn.classList.toggle('hidden', !(sess && sess.cloud));
+    if (signOutBtn) signOutBtn.classList.toggle('hidden', !(sess && sess.cloud));
+    if (syncMeta) {
+      syncMeta.textContent = (sess && sess.lastSyncedAt)
+        ? `Last synced: ${new Date(sess.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : '';
+    }
+  }
+
   function initMizanAuthScreen() {
     const screen = document.getElementById('mizan-auth-screen');
     if (!screen) return;
@@ -6386,6 +6855,14 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       feedback.classList.remove('hidden');
     };
 
+    const setBusy = (busy, label) => {
+      if (submitBtn) {
+        submitBtn.disabled = busy;
+        submitBtn.textContent = busy ? (label || 'Please wait...') : (authMode === 'signup' ? 'Create account' : 'Sign in');
+      }
+      if (googleBtn) googleBtn.disabled = busy;
+    };
+
     const setMode = (mode) => {
       authMode = mode;
       const isUp = mode === 'signup';
@@ -6407,7 +6884,52 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       screen.classList.add('hidden');
       document.body.style.overflow = '';
       updateAuthSettingsMeta();
+      renderAccountSettingsPage();
     };
+
+    const saveCloudSession = (user, providerHint) => {
+      const store = loadAuthStore();
+      const email = user.email || '';
+      const name = user.displayName || (email ? email.split('@')[0] : 'Mizan User');
+      const prov = providerHint || ((user.providerData && user.providerData[0] && user.providerData[0].providerId === 'google.com') ? 'google' : 'email');
+      store.session = {
+        mode: 'cloud',
+        cloud: true,
+        provider: prov,
+        userId: user.uid || user.localId || '',
+        email,
+        name,
+        at: Date.now()
+      };
+      saveAuthStore(store);
+      closeAuth();
+      return store.session;
+    };
+
+    // Listen for Firebase Auth state & redirect results once SDK is ready
+    const attachFirebaseListeners = () => {
+      const { auth } = ensureFirebase();
+      if (!auth) return false;
+      auth.getRedirectResult().then((res) => {
+        if (res && res.user) {
+          const sess = saveCloudSession(res.user, 'google');
+          showToast(`Signed in as ${sess.email || sess.name}`, false);
+          pullCloudState(true);
+        }
+      }).catch((err) => {
+        if (err && err.code) setFeedback(friendlyFirebaseError(err));
+      });
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          saveCloudSession(user);
+          pullCloudState(true);
+        }
+      });
+      return true;
+    };
+    if (!attachFirebaseListeners()) {
+      window.addEventListener('load', () => { attachFirebaseListeners(); }, { once: true });
+    }
 
     if (tabIn) tabIn.onclick = () => setMode('signin');
     if (tabUp) tabUp.onclick = () => setMode('signup');
@@ -6418,38 +6940,82 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
         eyeBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
       };
     }
-    if (appleBtn) {
-      appleBtn.onclick = () => {
-        setFeedback('Apple Sign-In activates once you connect a cloud backend (Supabase or Firebase). Use Email sign-in or Continue without an account below.', true);
-      };
-    }
+
     if (googleBtn) {
-      googleBtn.onclick = () => {
-        setFeedback('Google Sign-In activates once you connect a cloud backend (Supabase or Firebase). Use Email sign-in or Continue without an account below.', true);
-      };
-    }
-    if (forgotBtn) {
-      forgotBtn.onclick = () => {
-        const em = (emailIn?.value || '').trim().toLowerCase();
-        const store = loadAuthStore();
-        if (!em || !store.accounts || !store.accounts[em]) {
-          setFeedback('Enter your registered email above first, or switch to Create account.', true);
+      googleBtn.onclick = async () => {
+        setFeedback('');
+        const { auth } = ensureFirebase();
+        if (!auth || !window.firebase || !window.firebase.auth) {
+          setFeedback('Google Sign-In is still loading. Please try again in a moment, or sign in with Email below.', true);
           return;
         }
-        delete store.accounts[em];
-        saveAuthStore(store);
-        setMode('signup');
-        setFeedback(`Local password cleared for ${em}. Set a new password below to recreate your login.`, true);
+        try {
+          setBusy(true, 'Connecting to Google...');
+          const provider = new window.firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          const res = await auth.signInWithPopup(provider);
+          setBusy(false);
+          if (res && res.user) {
+            const sess = saveCloudSession(res.user, 'google');
+            showToast(`Signed in as ${sess.email || sess.name}`, false);
+            pullCloudState(true);
+          }
+        } catch (err) {
+          setBusy(false);
+          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            try {
+              const provider = new window.firebase.auth.GoogleAuthProvider();
+              await auth.signInWithRedirect(provider);
+              return;
+            } catch (e2) {
+              setFeedback(friendlyFirebaseError(e2));
+              return;
+            }
+          }
+          setFeedback(friendlyFirebaseError(err));
+        }
       };
     }
+
+    if (appleBtn) {
+      appleBtn.onclick = () => {
+        setFeedback('Sign in with Apple activates when published with an Apple Developer account. Use Continue with Google or Email below.', true);
+      };
+    }
+
+    if (forgotBtn) {
+      forgotBtn.onclick = async () => {
+        const em = (emailIn?.value || '').trim().toLowerCase();
+        if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+          setFeedback('Enter your email address above first, then tap Forgot password?');
+          return;
+        }
+        try {
+          setBusy(true, 'Sending reset email...');
+          const { auth } = ensureFirebase();
+          if (auth) {
+            await auth.sendPasswordResetEmail(em);
+          } else {
+            await fbRestAuth('accounts:sendOobCode', { requestType: 'PASSWORD_RESET', email: em });
+          }
+          setBusy(false);
+          setFeedback(`Password reset email sent to ${em}. Check your inbox (and spam folder).`, true);
+        } catch (err) {
+          setBusy(false);
+          setFeedback(friendlyFirebaseError(err));
+        }
+      };
+    }
+
     if (guestBtn) {
       guestBtn.onclick = () => {
         const store = loadAuthStore();
-        store.session = { mode: 'guest', at: Date.now() };
+        store.session = { mode: 'guest', cloud: false, at: Date.now() };
         saveAuthStore(store);
         closeAuth();
       };
     }
+
     if (form) {
       form.onsubmit = async (e) => {
         e.preventDefault();
@@ -6464,53 +7030,74 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
           setFeedback('Password must be at least 6 characters.');
           return;
         }
-        const store = loadAuthStore();
-        if (!store.accounts) store.accounts = {};
-        if (authMode === 'signup') {
-          if (store.accounts[email]) {
-            setFeedback('An account with this email already exists on this device. Switch to Sign in.');
-            return;
+        setFeedback('');
+        const { auth } = ensureFirebase();
+        try {
+          if (authMode === 'signup') {
+            setBusy(true, 'Creating account...');
+            if (auth) {
+              const cred = await auth.createUserWithEmailAndPassword(email, pass);
+              if (fullName && cred.user && cred.user.updateProfile) {
+                try { await cred.user.updateProfile({ displayName: fullName }); } catch (_) {}
+              }
+              const sess = saveCloudSession(cred.user, 'email');
+              setBusy(false);
+              showToast(`Welcome to Mizan, ${fullName || sess.name}!`, false);
+              pushCloudState(true);
+            } else {
+              const data = await fbRestAuth('accounts:signUp', { email, password: pass, returnSecureToken: true });
+              const sess = saveCloudSession({ uid: data.localId, email: data.email, displayName: fullName || email.split('@')[0] }, 'email');
+              setBusy(false);
+              showToast(`Welcome to Mizan, ${sess.name}!`, false);
+            }
+          } else {
+            setBusy(true, 'Signing in...');
+            if (auth) {
+              const cred = await auth.signInWithEmailAndPassword(email, pass);
+              const sess = saveCloudSession(cred.user, 'email');
+              setBusy(false);
+              showToast(`Signed in as ${sess.email}`, false);
+              pullCloudState(true);
+            } else {
+              const data = await fbRestAuth('accounts:signInWithPassword', { email, password: pass, returnSecureToken: true });
+              const sess = saveCloudSession({ uid: data.localId, email: data.email, displayName: data.displayName || email.split('@')[0] }, 'email');
+              setBusy(false);
+              showToast(`Signed in as ${sess.email}`, false);
+            }
           }
-          const salt = (typeof C.generatePinSalt === 'function' ? C.generatePinSalt() : String(Date.now()));
-          const hash = await hashAuthPass(pass, salt);
-          store.accounts[email] = { email, name: fullName || email.split('@')[0], salt, hash, createdAt: Date.now() };
-          store.session = { mode: 'email', email, name: store.accounts[email].name, at: Date.now() };
-          saveAuthStore(store);
-          closeAuth();
-          showToast(`Welcome to Mizan, ${store.session.name}!`, false);
-        } else {
-          const rec = store.accounts[email];
-          if (!rec) {
-            setFeedback('No account found for this email on this device. Tap Create account to get started.');
-            return;
-          }
-          const hash = await hashAuthPass(pass, rec.salt);
-          if (hash !== rec.hash) {
-            setFeedback('Incorrect password. Try again or tap Forgot password?');
-            return;
-          }
-          store.session = { mode: 'email', email, name: rec.name || email.split('@')[0], at: Date.now() };
-          saveAuthStore(store);
-          closeAuth();
-          showToast(`Signed in as ${email}`, false);
+        } catch (err) {
+          setBusy(false);
+          setFeedback(friendlyFirebaseError(err));
         }
       };
     }
 
-    const menuAuthBtn = document.getElementById('menu-row-auth');
-    if (menuAuthBtn) {
-      menuAuthBtn.onclick = () => {
-        const store = loadAuthStore();
-        if (store.session && store.session.mode === 'email') {
-          store.session = null;
-          saveAuthStore(store);
-          showToast('Signed out', false);
+    // Wire clean Settings -> Account & Sign In buttons
+    const openAuthBtn = document.getElementById('acc-open-auth-btn');
+    if (openAuthBtn) openAuthBtn.onclick = () => openAuth();
+
+    const syncNowBtn = document.getElementById('acc-sync-now-btn');
+    if (syncNowBtn) syncNowBtn.onclick = async () => { await pushCloudState(false); };
+
+    const signOutBtn = document.getElementById('acc-signout-btn');
+    if (signOutBtn) {
+      signOutBtn.onclick = async () => {
+        const { auth } = ensureFirebase();
+        if (auth) {
+          try { await auth.signOut(); } catch (_) {}
         }
+        const store = loadAuthStore();
+        store.session = null;
+        saveAuthStore(store);
+        updateAuthSettingsMeta();
+        renderAccountSettingsPage();
+        showToast('Signed out', false);
         openAuth();
       };
     }
 
     updateAuthSettingsMeta();
+    renderAccountSettingsPage();
     const initStore = loadAuthStore();
     if (!initStore.session) {
       openAuth();
