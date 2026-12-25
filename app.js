@@ -6326,10 +6326,196 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
         persistState(); renderRulesManager(); updateSettingsMenuMeta();
       });
     }
+    initMizanAuthScreen();
     return { openAppLock };
   }
 
 
+
+
+  // --- MIZAN AUTH / LOGIN SCREEN CONTROLLER (iOS, Android & Web) ---
+  const AUTH_STORE_KEY = 'mizan_auth_v1';
+  function loadAuthStore() {
+    try { return JSON.parse(localStorage.getItem(AUTH_STORE_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function saveAuthStore(obj) {
+    try { localStorage.setItem(AUTH_STORE_KEY, JSON.stringify(obj || {})); } catch (_) {}
+  }
+  async function hashAuthPass(pass, salt) {
+    const data = new TextEncoder().encode(`${salt}:${pass}`);
+    if (window.crypto && window.crypto.subtle) {
+      const buf = await window.crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    return btoa(`${salt}:${pass}`);
+  }
+  function updateAuthSettingsMeta() {
+    const sub = document.getElementById('menu-sub-auth');
+    if (!sub) return;
+    const store = loadAuthStore();
+    if (store.session && store.session.mode === 'email' && store.session.email) {
+      sub.textContent = `Signed in as ${store.session.email} • Tap to sign out`;
+    } else {
+      sub.textContent = 'On-device mode • Tap to sign in or create account';
+    }
+  }
+  function initMizanAuthScreen() {
+    const screen = document.getElementById('mizan-auth-screen');
+    if (!screen) return;
+    const tabIn = document.getElementById('auth-tab-signin');
+    const tabUp = document.getElementById('auth-tab-signup');
+    const nameField = document.getElementById('auth-name-field');
+    const nameIn = document.getElementById('auth-name-in');
+    const emailIn = document.getElementById('auth-email-in');
+    const passIn = document.getElementById('auth-pass-in');
+    const forgotBtn = document.getElementById('auth-forgot-btn');
+    const eyeBtn = document.getElementById('auth-eye-btn');
+    const feedback = document.getElementById('auth-feedback');
+    const submitBtn = document.getElementById('auth-submit-btn');
+    const form = document.getElementById('mizan-auth-form');
+    const appleBtn = document.getElementById('auth-apple-btn');
+    const googleBtn = document.getElementById('auth-google-btn');
+    const guestBtn = document.getElementById('auth-guest-btn');
+    let authMode = 'signin';
+
+    const setFeedback = (msg, isInfo = false) => {
+      if (!feedback) return;
+      if (!msg) { feedback.classList.add('hidden'); feedback.textContent = ''; return; }
+      feedback.textContent = msg;
+      feedback.classList.toggle('is-info', isInfo);
+      feedback.classList.remove('hidden');
+    };
+
+    const setMode = (mode) => {
+      authMode = mode;
+      const isUp = mode === 'signup';
+      if (tabIn) { tabIn.classList.toggle('active', !isUp); tabIn.setAttribute('aria-selected', String(!isUp)); }
+      if (tabUp) { tabUp.classList.toggle('active', isUp); tabUp.setAttribute('aria-selected', String(isUp)); }
+      if (nameField) nameField.classList.toggle('hidden', !isUp);
+      if (forgotBtn) forgotBtn.classList.toggle('hidden', isUp);
+      if (submitBtn) submitBtn.textContent = isUp ? 'Create account' : 'Sign in';
+      if (passIn) passIn.setAttribute('autocomplete', isUp ? 'new-password' : 'current-password');
+      setFeedback('');
+    };
+
+    const openAuth = () => {
+      setFeedback('');
+      screen.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    };
+    const closeAuth = () => {
+      screen.classList.add('hidden');
+      document.body.style.overflow = '';
+      updateAuthSettingsMeta();
+    };
+
+    if (tabIn) tabIn.onclick = () => setMode('signin');
+    if (tabUp) tabUp.onclick = () => setMode('signup');
+    if (eyeBtn && passIn) {
+      eyeBtn.onclick = () => {
+        const show = passIn.type === 'password';
+        passIn.type = show ? 'text' : 'password';
+        eyeBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      };
+    }
+    if (appleBtn) {
+      appleBtn.onclick = () => {
+        setFeedback('Apple Sign-In activates once you connect a cloud backend (Supabase or Firebase). Use Email sign-in or Continue without an account below.', true);
+      };
+    }
+    if (googleBtn) {
+      googleBtn.onclick = () => {
+        setFeedback('Google Sign-In activates once you connect a cloud backend (Supabase or Firebase). Use Email sign-in or Continue without an account below.', true);
+      };
+    }
+    if (forgotBtn) {
+      forgotBtn.onclick = () => {
+        const em = (emailIn?.value || '').trim().toLowerCase();
+        const store = loadAuthStore();
+        if (!em || !store.accounts || !store.accounts[em]) {
+          setFeedback('Enter your registered email above first, or switch to Create account.', true);
+          return;
+        }
+        delete store.accounts[em];
+        saveAuthStore(store);
+        setMode('signup');
+        setFeedback(`Local password cleared for ${em}. Set a new password below to recreate your login.`, true);
+      };
+    }
+    if (guestBtn) {
+      guestBtn.onclick = () => {
+        const store = loadAuthStore();
+        store.session = { mode: 'guest', at: Date.now() };
+        saveAuthStore(store);
+        closeAuth();
+      };
+    }
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const email = (emailIn?.value || '').trim().toLowerCase();
+        const pass = passIn?.value || '';
+        const fullName = (nameIn?.value || '').trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setFeedback('Please enter a valid email address.');
+          return;
+        }
+        if (pass.length < 6) {
+          setFeedback('Password must be at least 6 characters.');
+          return;
+        }
+        const store = loadAuthStore();
+        if (!store.accounts) store.accounts = {};
+        if (authMode === 'signup') {
+          if (store.accounts[email]) {
+            setFeedback('An account with this email already exists on this device. Switch to Sign in.');
+            return;
+          }
+          const salt = (typeof C.generatePinSalt === 'function' ? C.generatePinSalt() : String(Date.now()));
+          const hash = await hashAuthPass(pass, salt);
+          store.accounts[email] = { email, name: fullName || email.split('@')[0], salt, hash, createdAt: Date.now() };
+          store.session = { mode: 'email', email, name: store.accounts[email].name, at: Date.now() };
+          saveAuthStore(store);
+          closeAuth();
+          showToast(`Welcome to Mizan, ${store.session.name}!`, false);
+        } else {
+          const rec = store.accounts[email];
+          if (!rec) {
+            setFeedback('No account found for this email on this device. Tap Create account to get started.');
+            return;
+          }
+          const hash = await hashAuthPass(pass, rec.salt);
+          if (hash !== rec.hash) {
+            setFeedback('Incorrect password. Try again or tap Forgot password?');
+            return;
+          }
+          store.session = { mode: 'email', email, name: rec.name || email.split('@')[0], at: Date.now() };
+          saveAuthStore(store);
+          closeAuth();
+          showToast(`Signed in as ${email}`, false);
+        }
+      };
+    }
+
+    const menuAuthBtn = document.getElementById('menu-row-auth');
+    if (menuAuthBtn) {
+      menuAuthBtn.onclick = () => {
+        const store = loadAuthStore();
+        if (store.session && store.session.mode === 'email') {
+          store.session = null;
+          saveAuthStore(store);
+          showToast('Signed out', false);
+        }
+        openAuth();
+      };
+    }
+
+    updateAuthSettingsMeta();
+    const initStore = loadAuthStore();
+    if (!initStore.session) {
+      openAuth();
+    }
+  }
 
   // --- OTHER ASSETS (Property, Vehicles, Fixed Deposits, Private Equity) ---
   function getOtherAssetValueMinor(asset, targetCurr = state.currency) {
