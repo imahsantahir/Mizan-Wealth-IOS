@@ -2311,8 +2311,8 @@ if(state.strategy?.currency===oldCode){
     document.getElementById('zakat-breakdown-chevron').innerHTML = C.icon('chevDown', 16);
     document.getElementById('security-shield-icon').innerHTML = C.icon('shield', 16);
     document.getElementById('backup-drive-icon').innerHTML = C.icon('hardDrive', 16);
-    document.getElementById('icloud-icon').innerHTML = C.icon('cloud', 15);
-    document.getElementById('gdrive-icon').innerHTML = C.icon('cloud', 15);
+    const _icIco = document.getElementById('icloud-icon'); if (_icIco) _icIco.innerHTML = C.icon('cloud', 15);
+    const _gdIco = document.getElementById('gdrive-icon'); if (_gdIco) _gdIco.innerHTML = C.icon('cloud', 15);
     document.getElementById('lock-bio-btn').innerHTML = C.icon('fingerprint', 20);
     const lockBioOnlyIcon = document.getElementById('lock-bio-only-icon');
     if (lockBioOnlyIcon) lockBioOnlyIcon.innerHTML = C.icon('fingerprint', 20);
@@ -2988,6 +2988,7 @@ if(state.strategy?.currency===oldCode){
     if (!home || !wrap) return;
     if (!activeSettingsPage) {
       home.classList.remove('hidden');
+      home.classList.remove('ios-page-reveal'); void home.offsetWidth; home.classList.add('ios-page-reveal');
       wrap.classList.add('hidden');
       document.body.classList.remove('subpage-open');
       updateSettingsMenuMeta();
@@ -2996,6 +2997,7 @@ if(state.strategy?.currency===oldCode){
     }
     home.classList.add('hidden');
     wrap.classList.remove('hidden');
+    wrap.classList.remove('ios-page-push'); void wrap.offsetWidth; wrap.classList.add('ios-page-push');
     document.body.classList.add('subpage-open');
     if (titleEl) titleEl.textContent = SETTINGS_PAGE_TITLES[activeSettingsPage] || 'Settings';
     document.querySelectorAll('[data-spane]').forEach((el) => {
@@ -3005,7 +3007,7 @@ if(state.strategy?.currency===oldCode){
     else if (activeSettingsPage === 'calendar') renderCashflowCalendar();
     else if (activeSettingsPage === 'sinking') renderSinkingFunds();
     else if (activeSettingsPage === 'rules') renderRulesManager();
-    else if (activeSettingsPage === 'account') renderAccountSettingsPage();
+    else if (activeSettingsPage === 'account' || activeSettingsPage === 'backup') { renderSettings(); renderAccountSettingsPage(); }
     else renderSettings();
     scrollAllToTop();
   }
@@ -3071,6 +3073,7 @@ if(state.strategy?.currency===oldCode){
     if (!home || !dd) return;
     if (!pulseMiddleTab) {
       home.classList.remove('hidden');
+      home.classList.remove('ios-page-reveal'); void home.offsetWidth; home.classList.add('ios-page-reveal');
       dd.classList.add('hidden');
       document.body.classList.remove('subpage-open');
       scrollAllToTop();
@@ -3078,6 +3081,7 @@ if(state.strategy?.currency===oldCode){
     }
     home.classList.add('hidden');
     dd.classList.remove('hidden');
+    dd.classList.remove('ios-page-push'); void dd.offsetWidth; dd.classList.add('ios-page-push');
     document.body.classList.add('subpage-open');
     if (titleEl) titleEl.textContent = PULSE_PAGE_TITLES[pulseMiddleTab] || 'Insights';
     renderPulse();
@@ -3125,6 +3129,7 @@ if(state.strategy?.currency===oldCode){
     if (header) header.classList.add('hidden');
     home.classList.add('hidden');
     wrap.classList.remove('hidden');
+    wrap.classList.remove('ios-page-push'); void wrap.offsetWidth; wrap.classList.add('ios-page-push');
     document.body.classList.add('subpage-open');
     if (titleEl) titleEl.textContent = ASSET_PAGE_TITLES[activeAssetPage] || 'Assets';
     document.querySelectorAll('[data-apane]').forEach((el) => {
@@ -4245,7 +4250,9 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
     if (state.selectedWalletId && state.accounts[state.selectedWalletId]) {
       const acc = state.accounts[state.selectedWalletId];
       if (accHomeWrap) accHomeWrap.classList.add('hidden');
+      const wasHidden = insp.classList.contains('hidden');
       insp.classList.remove('hidden');
+      if (wasHidden) { insp.classList.remove('ios-page-push'); void insp.offsetWidth; insp.classList.add('ios-page-push'); }
       if (state.activeView === 'accounts') document.body.classList.add('subpage-open');
       walletCheck(acc,c);
       const accTx = state.transactions.filter((t) => t.account === acc.id || t.fromAccount === acc.id || t.toAccount === acc.id).sort((a, b) => b.dateISO.localeCompare(a.dateISO)).slice(0, 15);
@@ -5100,16 +5107,16 @@ document.getElementById('flow-label').textContent=local('Where my money went','�
     const isIosDev = rawPlat === 'ios' || rawPlat === 'ios-web';
     const isAndroidDev = rawPlat === 'android' || rawPlat === 'android-web';
     const plat = isIosDev ? 'ios' : (isAndroidDev ? 'android' : (state.backupPlatform || 'all'));
-    document.getElementById('backup-plat-tabs').classList.toggle('hidden', isIosDev || isAndroidDev);
+    const _bpTabs = document.getElementById('backup-plat-tabs'); if (_bpTabs) _bpTabs.classList.toggle('hidden', isIosDev || isAndroidDev);
     document.querySelectorAll('[data-plat]').forEach((b) => b.classList.toggle('active', b.dataset.plat === plat));
-    document.getElementById('backup-card-ios').classList.toggle('hidden', plat !== 'all' && plat !== 'ios');
-    document.getElementById('backup-card-android').classList.toggle('hidden', plat !== 'all' && plat !== 'android');
+    const _bcIos = document.getElementById('backup-card-ios'); if (_bcIos) _bcIos.classList.toggle('hidden', plat !== 'all' && plat !== 'ios');
+    const _bcAnd = document.getElementById('backup-card-android'); if (_bcAnd) _bcAnd.classList.toggle('hidden', plat !== 'all' && plat !== 'android');
     const isNativeIos = rawPlat === 'ios' && Boolean(window.MizanNativeCloud);
     const isNativeAnd = rawPlat === 'android' && Boolean(window.MizanNativeCloud);
     document.getElementById('icloud-sync-sub').textContent = state.icloudSyncedAt
       ? `Last iPhone export: ${state.icloudSyncedAt}`
       : (isNativeIos ? 'Encrypted auto-backup while a passphrase is entered' : 'Enter a passphrase to export an encrypted file');
-    document.getElementById('gdrive-sync-sub').textContent = state.gdriveSyncedAt
+    const _gdSub = document.getElementById('gdrive-sync-sub'); if (_gdSub) _gdSub.textContent = state.gdriveSyncedAt
       ? `Last Android export: ${state.gdriveSyncedAt}`
       : (isNativeAnd ? 'Encrypted auto-backup while a passphrase is entered' : 'Enter a passphrase to export an encrypted file');
   }
@@ -6794,38 +6801,85 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
 
   function renderAccountSettingsPage() {
     const store = loadAuthStore();
+    const avatarEl = document.getElementById('acc-auth-avatar');
     const titleEl = document.getElementById('acc-auth-status-title');
     const subEl = document.getElementById('acc-auth-status-sub');
     const badgeEl = document.getElementById('acc-cloud-badge');
+    const livePill = document.getElementById('acc-sync-live-pill');
+    const syncMeta = document.getElementById('acc-sync-meta');
     const openBtn = document.getElementById('acc-open-auth-btn');
     const syncBtn = document.getElementById('acc-sync-now-btn');
+    const pullBtn = document.getElementById('acc-pull-now-btn');
+    const resetRow = document.getElementById('acc-reset-pass-row');
     const signOutBtn = document.getElementById('acc-signout-btn');
-    const syncMeta = document.getElementById('acc-sync-meta');
+    const stTx = document.getElementById('acc-stat-tx');
+    const stAccs = document.getElementById('acc-stat-accs');
+    const stAssets = document.getElementById('acc-stat-assets');
     const sess = store.session;
 
+    const txCount = Array.isArray(state.transactions) ? state.transactions.length : 0;
+    const accCount = Object.keys(state.accounts || {}).length;
+    const assetCount = (state.holdings ? state.holdings.length : 0) + (state.gold ? state.gold.length : 0) + (state.otherAssets ? state.otherAssets.length : 0);
+    if (stTx) stTx.textContent = String(txCount);
+    if (stAccs) stAccs.textContent = String(accCount);
+    if (stAssets) stAssets.textContent = String(assetCount);
+
+    const isCloud = Boolean(sess && sess.cloud);
+    if (avatarEl) {
+      const nm = (sess && (sess.name || sess.email)) || 'MW';
+      const parts = nm.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+      avatarEl.textContent = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : nm.slice(0, 2).toUpperCase();
+    }
     if (titleEl && subEl && badgeEl) {
-      if (sess && sess.cloud) {
+      if (isCloud) {
         titleEl.textContent = sess.name || sess.email || 'Mizan Account';
         subEl.textContent = `${sess.email || ''} • Signed in via ${sess.provider === 'google' ? 'Google' : 'Email'}`;
-        badgeEl.textContent = sess.provider === 'google' ? 'Google Account' : 'Email Account';
+        badgeEl.textContent = sess.provider === 'google' ? 'Google' : 'Email';
         badgeEl.style.background = 'var(--accent-soft)';
         badgeEl.style.color = 'var(--accent-bright)';
       } else {
-        titleEl.textContent = 'Guest Mode (On-Device)';
-        subEl.textContent = 'Sign in with Google or Email to back up and access your account across devices.';
-        badgeEl.textContent = 'Guest';
+        titleEl.textContent = 'Guest Mode';
+        subEl.textContent = 'Your data stays private on this device. Sign in to sync across devices.';
+        badgeEl.textContent = 'On-Device';
         badgeEl.style.background = '';
         badgeEl.style.color = '';
       }
     }
-    if (openBtn) openBtn.textContent = (sess && sess.cloud) ? 'Switch Account' : 'Sign In / Create Account';
-    if (syncBtn) syncBtn.classList.toggle('hidden', !(sess && sess.cloud));
-    if (signOutBtn) signOutBtn.classList.toggle('hidden', !(sess && sess.cloud));
+    if (livePill) livePill.classList.toggle('hidden', !isCloud);
     if (syncMeta) {
       syncMeta.textContent = (sess && sess.lastSyncedAt)
-        ? `Last synced: ${new Date(sess.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-        : '';
+        ? `Cloud Synced · ${new Date(sess.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : 'Cloud Sync Active';
     }
+    if (openBtn) openBtn.classList.toggle('hidden', isCloud);
+    if (syncBtn) syncBtn.classList.toggle('hidden', !isCloud);
+    if (pullBtn) pullBtn.classList.toggle('hidden', !isCloud);
+    if (resetRow) resetRow.classList.toggle('hidden', !(isCloud && sess.provider !== 'google' && sess.email));
+    if (signOutBtn) signOutBtn.classList.toggle('hidden', !isCloud);
+
+    // Also keep Backups -> Cloud tab in sync
+    const bkTitle = document.getElementById('bk-cloud-title');
+    const bkSub = document.getElementById('bk-cloud-sub');
+    const bkChip = document.getElementById('bk-cloud-chip');
+    const bkSignIn = document.getElementById('bk-cloud-signin-btn');
+    const bkPush = document.getElementById('bk-cloud-push-btn');
+    const bkPull = document.getElementById('bk-cloud-pull-btn');
+    if (bkTitle && bkSub && bkChip) {
+      if (isCloud) {
+        bkTitle.textContent = sess.email || 'Cloud Account';
+        bkSub.textContent = sess.lastSyncedAt
+          ? `Last cloud backup: ${new Date(sess.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${txCount} entries`
+          : `Automatic cloud sync enabled • ${txCount} entries`;
+        bkChip.textContent = 'Synced';
+      } else {
+        bkTitle.textContent = 'Not Signed In';
+        bkSub.textContent = 'Sign in with Email or Google to enable automatic cloud backup.';
+        bkChip.textContent = 'Off';
+      }
+    }
+    if (bkSignIn) bkSignIn.classList.toggle('hidden', isCloud);
+    if (bkPush) bkPush.disabled = !isCloud;
+    if (bkPull) bkPull.disabled = !isCloud;
   }
 
   function initMizanAuthScreen() {
@@ -6853,12 +6907,79 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       feedback.textContent = msg;
       feedback.classList.toggle('is-info', isInfo);
       feedback.classList.remove('hidden');
+      if (!isInfo && typeof shakeCard === 'function') shakeCard();
+    };
+
+    const segWrap = screen.querySelector('.mizan-auth-seg');
+    const strengthWrap = document.getElementById('auth-strength-wrap');
+    const strengthBars = document.getElementById('auth-strength-bars');
+    const strengthText = document.getElementById('auth-strength-text');
+    const authCard = document.getElementById('mizan-auth-card');
+    const submitLabelEl = submitBtn ? (submitBtn.querySelector('.mw-submit-label') || submitBtn) : null;
+    const authLangBtn = document.getElementById('auth-lang-toggle');
+
+    const getAuthLang = () => (state && state.lang === 'ar') ? 'ar' : 'en';
+    const applyAuthLocale = () => {
+      const ar = getAuthLang() === 'ar';
+      screen.dir = ar ? 'rtl' : 'ltr';
+      const setTxt = (id, en, arStr) => { const el = document.getElementById(id); if (el) el.textContent = ar ? arStr : en; };
+      if (authLangBtn) authLangBtn.textContent = ar ? 'English' : 'العربية';
+      setTxt('auth-eyebrow-txt', 'PRIVATE WEALTH VAULT', 'خزنة الثروة الخاصة');
+      setTxt('auth-subtitle-txt', 'Salary-cycle clarity & net worth, in balance.', 'وضوح دورة الراتب وصافي الثروة بتوازن.');
+      setTxt('auth-tab-signin', 'Sign in', 'تسجيل الدخول');
+      setTxt('auth-tab-signup', 'Create account', 'إنشاء حساب');
+      setTxt('auth-name-lbl', 'Full name', 'الاسم الكامل');
+      setTxt('auth-email-lbl', 'Email', 'البريد الإلكتروني');
+      setTxt('auth-pass-lbl', 'Password', 'كلمة المرور');
+      setTxt('auth-forgot-btn', 'Forgot password?', 'نسيت كلمة المرور؟');
+      setTxt('auth-divider-txt', 'or continue with', 'أو المتابعة عبر');
+      setTxt('auth-guest-txt', 'Continue without an account', 'المتابعة بدون حساب');
+      setTxt('auth-trust-txt', 'End-to-end private · Face ID & encrypted cloud sync', 'خصوصية تامة · Face ID ومزامنة سحابية مشفرة');
+      if (submitLabelEl && (!submitBtn || !submitBtn.disabled)) {
+        submitLabelEl.textContent = authMode === 'signup' ? (ar ? 'إنشاء حساب' : 'Create account') : (ar ? 'تسجيل الدخول' : 'Sign in');
+      }
+    };
+    if (authLangBtn) {
+      authLangBtn.onclick = () => {
+        N.haptic('light');
+        state.lang = getAuthLang() === 'ar' ? 'en' : 'ar';
+        saveState();
+        applyAuthLocale();
+        renderAll();
+      };
+    }
+
+    const updatePassStrength = () => {
+      if (!passIn || !strengthBars || !strengthText) return;
+      const v = passIn.value || '';
+      let score = 0;
+      if (v.length >= 6) score++;
+      if (v.length >= 8) score++;
+      if (/[0-9]/.test(v)) score++;
+      if (/[^A-Za-z0-9]/.test(v) || (/[A-Z]/.test(v) && /[a-z]/.test(v))) score++;
+      strengthBars.setAttribute('data-lvl', String(v.length ? Math.max(1, score) : 0));
+      const ar = getAuthLang() === 'ar';
+      const labels = ar
+        ? ['استخدم 8 أحرف على الأقل مع رقم', 'كلمة مرور ضعيفة', 'متوسطة — أضف رقماً أو رمزاً', 'قوية ومناسبة', 'قوية جداً ومشفرة']
+        : ['Use 8+ characters with a number', 'Weak password', 'Fair — add a number or symbol', 'Strong password', 'Excellent vault-grade password'];
+      strengthText.textContent = labels[v.length ? Math.max(1, score) : 0];
+    };
+    if (passIn) passIn.addEventListener('input', updatePassStrength);
+
+    const shakeCard = () => {
+      if (!authCard) return;
+      authCard.classList.remove('mw-shake');
+      void authCard.offsetWidth;
+      authCard.classList.add('mw-shake');
     };
 
     const setBusy = (busy, label) => {
+      const ar = getAuthLang() === 'ar';
       if (submitBtn) {
         submitBtn.disabled = busy;
-        submitBtn.textContent = busy ? (label || 'Please wait...') : (authMode === 'signup' ? 'Create account' : 'Sign in');
+        if (submitLabelEl) {
+          submitLabelEl.textContent = busy ? (label || (ar ? 'يرجى الانتظار...' : 'Please wait...')) : (authMode === 'signup' ? (ar ? 'إنشاء حساب' : 'Create account') : (ar ? 'تسجيل الدخول' : 'Sign in'));
+        }
       }
       if (googleBtn) googleBtn.disabled = busy;
     };
@@ -6866,26 +6987,43 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
     const setMode = (mode) => {
       authMode = mode;
       const isUp = mode === 'signup';
+      const ar = getAuthLang() === 'ar';
+      if (segWrap) segWrap.classList.toggle('is-signup', isUp);
       if (tabIn) { tabIn.classList.toggle('active', !isUp); tabIn.setAttribute('aria-selected', String(!isUp)); }
       if (tabUp) { tabUp.classList.toggle('active', isUp); tabUp.setAttribute('aria-selected', String(isUp)); }
-      if (nameField) nameField.classList.toggle('hidden', !isUp);
+      if (nameField) nameField.classList.toggle('open', isUp);
+      if (strengthWrap) strengthWrap.classList.toggle('open', isUp);
       if (forgotBtn) forgotBtn.classList.toggle('hidden', isUp);
-      if (submitBtn) submitBtn.textContent = isUp ? 'Create account' : 'Sign in';
+      if (submitLabelEl) submitLabelEl.textContent = isUp ? (ar ? 'إنشاء حساب' : 'Create account') : (ar ? 'تسجيل الدخول' : 'Sign in');
       if (passIn) passIn.setAttribute('autocomplete', isUp ? 'new-password' : 'current-password');
+      if (isUp) updatePassStrength();
       setFeedback('');
     };
+    applyAuthLocale();
 
-    const openAuth = () => {
+    const cancelBtn = document.getElementById('auth-cancel-btn');
+    const openAuth = (allowCancel = false) => {
       setFeedback('');
-      screen.classList.remove('hidden');
+      if (cancelBtn) cancelBtn.classList.toggle('hidden', !allowCancel);
+      screen.classList.remove('hidden', 'auth-leaving');
+      screen.classList.remove('auth-entering');
+      void screen.offsetWidth;
+      screen.classList.add('auth-entering');
       document.body.style.overflow = 'hidden';
     };
     const closeAuth = () => {
-      screen.classList.add('hidden');
-      document.body.style.overflow = '';
-      updateAuthSettingsMeta();
-      renderAccountSettingsPage();
+      if (screen.classList.contains('hidden')) return;
+      screen.classList.remove('auth-entering');
+      screen.classList.add('auth-leaving');
+      setTimeout(() => {
+        screen.classList.add('hidden');
+        screen.classList.remove('auth-leaving');
+        document.body.style.overflow = '';
+        updateAuthSettingsMeta();
+        renderAccountSettingsPage();
+      }, 270);
     };
+    if (cancelBtn) cancelBtn.onclick = () => closeAuth();
 
     const saveCloudSession = (user, providerHint) => {
       const store = loadAuthStore();
@@ -6907,24 +7045,31 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
     };
 
     // Listen for Firebase Auth state & redirect results once SDK is ready
+    const isHttpOrigin = () => /^https?:$/.test(window.location.protocol);
     const attachFirebaseListeners = () => {
       const { auth } = ensureFirebase();
       if (!auth) return false;
-      auth.getRedirectResult().then((res) => {
-        if (res && res.user) {
-          const sess = saveCloudSession(res.user, 'google');
-          showToast(`Signed in as ${sess.email || sess.name}`, false);
-          pullCloudState(true);
-        }
-      }).catch((err) => {
-        if (err && err.code) setFeedback(friendlyFirebaseError(err));
-      });
-      auth.onAuthStateChanged((user) => {
-        if (user) {
-          saveCloudSession(user);
-          pullCloudState(true);
-        }
-      });
+      if (isHttpOrigin()) {
+        auth.getRedirectResult().then((res) => {
+          if (res && res.user) {
+            const sess = saveCloudSession(res.user, 'google');
+            showToast(`Signed in as ${sess.email || sess.name}`, false);
+            pullCloudState(true);
+          }
+        }).catch((err) => {
+          if (err && err.code && err.code !== 'auth/operation-not-supported-in-this-environment') {
+            setFeedback(friendlyFirebaseError(err));
+          }
+        });
+      }
+      try {
+        auth.onAuthStateChanged((user) => {
+          if (user) {
+            saveCloudSession(user);
+            pullCloudState(true);
+          }
+        });
+      } catch (_) {}
       return true;
     };
     if (!attachFirebaseListeners()) {
@@ -6944,6 +7089,54 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
     if (googleBtn) {
       googleBtn.onclick = async () => {
         setFeedback('');
+        const nativeFbAuth = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
+        const isNativeCap = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+
+        // 1. Native iOS / Android Google Sign-In via @capacitor-firebase/authentication
+        if (nativeFbAuth && typeof nativeFbAuth.signInWithGoogle === 'function') {
+          try {
+            setBusy(true, 'Connecting to Google...');
+            const res = await nativeFbAuth.signInWithGoogle();
+            const { auth } = ensureFirebase();
+            if (auth && window.firebase && window.firebase.auth && res && res.credential && res.credential.idToken) {
+              try {
+                const cred = window.firebase.auth.GoogleAuthProvider.credential(res.credential.idToken, res.credential.accessToken || null);
+                await auth.signInWithCredential(cred);
+              } catch (_) {}
+            }
+            setBusy(false);
+            if (res && res.user) {
+              const sess = saveCloudSession({
+                uid: res.user.uid,
+                email: res.user.email,
+                displayName: res.user.displayName
+              }, 'google');
+              showToast(`Signed in as ${sess.email || sess.name}`, false);
+              pullCloudState(true);
+              return;
+            }
+          } catch (err) {
+            setBusy(false);
+            const em = String((err && err.message) || '');
+            if (/cancel/i.test(em)) {
+              setFeedback('Google Sign-In was canceled.', true);
+            } else {
+              setFeedback(friendlyFirebaseError(err));
+            }
+            return;
+          }
+        }
+
+        if (isNativeCap) {
+          setFeedback('Please rebuild the app with the latest ZIP to activate native Google Sign-In on iPhone, or use Email Sign-In below.', true);
+          return;
+        }
+
+        // 2. Web / Desktop Google Sign-In via Firebase JS SDK
+        if (!isHttpOrigin()) {
+          setFeedback('Google Sign-In works in the installed iPhone app or live web link. You can test Email Sign-In or Continue without an account here in preview.', true);
+          return;
+        }
         const { auth } = ensureFirebase();
         if (!auth || !window.firebase || !window.firebase.auth) {
           setFeedback('Google Sign-In is still loading. Please try again in a moment, or sign in with Email below.', true);
@@ -7035,7 +7228,7 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
         try {
           if (authMode === 'signup') {
             setBusy(true, 'Creating account...');
-            if (auth) {
+            if (auth && isHttpOrigin()) {
               const cred = await auth.createUserWithEmailAndPassword(email, pass);
               if (fullName && cred.user && cred.user.updateProfile) {
                 try { await cred.user.updateProfile({ displayName: fullName }); } catch (_) {}
@@ -7052,7 +7245,7 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
             }
           } else {
             setBusy(true, 'Signing in...');
-            if (auth) {
+            if (auth && isHttpOrigin()) {
               const cred = await auth.signInWithEmailAndPassword(email, pass);
               const sess = saveCloudSession(cred.user, 'email');
               setBusy(false);
@@ -7074,14 +7267,86 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
 
     // Wire clean Settings -> Account & Sign In buttons
     const openAuthBtn = document.getElementById('acc-open-auth-btn');
-    if (openAuthBtn) openAuthBtn.onclick = () => openAuth();
+    if (openAuthBtn) openAuthBtn.onclick = () => openAuth(true);
+
+    const switchRow = document.getElementById('acc-switch-row');
+    if (switchRow) switchRow.onclick = () => openAuth(true);
+
+    const appLockRow = document.getElementById('acc-applock-row');
+    if (appLockRow) appLockRow.onclick = () => openSettingsPage('lock');
 
     const syncNowBtn = document.getElementById('acc-sync-now-btn');
     if (syncNowBtn) syncNowBtn.onclick = async () => { await pushCloudState(false); };
 
+    const pullNowBtn = document.getElementById('acc-pull-now-btn');
+    if (pullNowBtn) pullNowBtn.onclick = async () => { await pullCloudState(false); };
+
+    const resetPassRow = document.getElementById('acc-reset-pass-row');
+    if (resetPassRow) {
+      resetPassRow.onclick = async () => {
+        const sess = loadAuthStore().session;
+        if (!sess || !sess.email) return;
+        try {
+          const { auth } = ensureFirebase();
+          if (auth) await auth.sendPasswordResetEmail(sess.email);
+          else await fbRestAuth('accounts:sendOobCode', { requestType: 'PASSWORD_RESET', email: sess.email });
+          showToast(`Password reset email sent to ${sess.email}`, false);
+        } catch (err) {
+          showToast(friendlyFirebaseError(err), true);
+        }
+      };
+    }
+
+    // Wire Revamped Backups 3-Tab Switcher (Cloud | Export | Restore)
+    const bkTabs = document.getElementById('backup-logical-tabs');
+    if (bkTabs) {
+      bkTabs.querySelectorAll('[data-bktab]').forEach((btn) => {
+        btn.onclick = () => {
+          const tab = btn.dataset.bktab;
+          bkTabs.querySelectorAll('[data-bktab]').forEach((b) => {
+            const act = b.dataset.bktab === tab;
+            b.classList.toggle('active', act);
+            b.setAttribute('aria-selected', String(act));
+          });
+          ['cloud', 'export', 'restore'].forEach((k) => {
+            const p = document.getElementById(`bk-pane-${k}`);
+            if (p) p.classList.toggle('hidden', k !== tab);
+          });
+          if (tab === 'cloud') renderAccountSettingsPage();
+        };
+      });
+    }
+    const bkPushBtn = document.getElementById('bk-cloud-push-btn');
+    if (bkPushBtn) bkPushBtn.onclick = async () => { await pushCloudState(false); };
+    const bkPullBtn = document.getElementById('bk-cloud-pull-btn');
+    if (bkPullBtn) bkPullBtn.onclick = async () => { await pullCloudState(false); };
+    const bkSignInBtn = document.getElementById('bk-cloud-signin-btn');
+    if (bkSignInBtn) bkSignInBtn.onclick = () => openSettingsPage('account');
+    const bkRestorePass = document.getElementById('bk-restore-pass');
+    const bkExportPass = document.getElementById('backup-passphrase');
+    if (bkRestorePass && bkExportPass) {
+      bkRestorePass.addEventListener('input', () => { bkExportPass.value = bkRestorePass.value; });
+    }
+    const bkCopyJson = document.getElementById('bk-copy-json-btn');
+    if (bkCopyJson) {
+      bkCopyJson.onclick = async () => {
+        try {
+          const txt = typeof ledgerJSON === 'function' ? ledgerJSON() : JSON.stringify(state);
+          await navigator.clipboard.writeText(txt);
+          showToast('Backup JSON copied to clipboard', false);
+        } catch (_) {
+          showToast('Could not copy automatically — use Download File instead.', true);
+        }
+      };
+    }
+
     const signOutBtn = document.getElementById('acc-signout-btn');
     if (signOutBtn) {
       signOutBtn.onclick = async () => {
+        const nativeFbAuth = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
+        if (nativeFbAuth && typeof nativeFbAuth.signOut === 'function') {
+          try { await nativeFbAuth.signOut(); } catch (_) {}
+        }
         const { auth } = ensureFirebase();
         if (auth) {
           try { await auth.signOut(); } catch (_) {}
@@ -7836,10 +8101,7 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       showToast('Welcome to Mizan Wealth! You are all set.', false);
     });
 
-    // Auto-launch ONLY for brand-new users (never existing users or restored backups)
-    if (IS_BRAND_NEW_INSTALL && !state.onboardingDone && !(state.security && state.security.enabled)) {
-      setTimeout(openOb, 340);
-    }
+    // Legacy modal auto-launch superseded by Mizan V22 Interactive Walkthrough
   }
 
   // Local nearest-neighbour classifier. Only question tokens enter the model.
@@ -8309,6 +8571,18 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
           back: returnFromSettings
         };
       }
+      if (state.activeView === 'accounts' && state.selectedWalletId) {
+        return {
+          wrap: document.getElementById('wallet-inspector-card'),
+          home: document.getElementById('accounts-home-wrap'),
+          back: () => {
+            state.selectedWalletId = null;
+            document.body.classList.remove('subpage-open');
+            renderAccounts();
+            scrollAllToTop();
+          }
+        };
+      }
       if (state.activeView === 'wealth' && state.wealthSub !== 'zakat' && activeAssetPage) {
         return {
           wrap: document.getElementById('wealth-assets-drilldown'),
@@ -8330,7 +8604,7 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       if (!el) return;
       el.style.transition = '';
       el.style.transform = '';
-      el.style.opacity = '';
+      el.style.boxShadow = '';
       el.style.willChange = '';
     }
 
@@ -8339,35 +8613,39 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       const ctx = getActiveDrilldown();
       if (!ctx || !ctx.wrap) { skip = true; return; }
       const t = e.touches[0];
+      const isRtl = document.documentElement.dir === 'rtl';
+      const w = window.innerWidth || 390;
+      const onEdge = isRtl ? (t.clientX >= w - 34) : (t.clientX <= 34);
+      if (!onEdge) { skip = true; return; }
       sx = t.clientX; sy = t.clientY; st = Date.now(); lastDx = 0;
       dragging = false;
       activeCtx = ctx;
       const el = e.target;
-      skip = Boolean(el && el.closest && el.closest('.pills-scroll, .kp-cat-strip, .segmented, input, textarea, select, [data-no-swipe]'));
+      skip = Boolean(el && el.closest && el.closest('input, textarea, select, [data-no-swipe]'));
     }, { passive: true });
 
     document.addEventListener('touchmove', (e) => {
       if (skip || !activeCtx || !activeCtx.wrap || !e.touches || e.touches.length !== 1) return;
       const t = e.touches[0];
-      const dx = t.clientX - sx;
+      const isRtl = document.documentElement.dir === 'rtl';
+      const rawDx = t.clientX - sx;
+      const dx = isRtl ? -rawDx : rawDx;
       const dy = t.clientY - sy;
       if (!dragging) {
-        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { skip = true; return; }
-        const allowLeft = dx < -10;
-        const allowEdgeRight = dx > 10 && sx < 75;
-        if (allowLeft || allowEdgeRight) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { skip = true; return; }
+        if (dx > 12 && dx > Math.abs(dy) * 1.4) {
           dragging = true;
           activeCtx.wrap.style.transition = 'none';
-          activeCtx.wrap.style.willChange = 'transform, opacity';
+          activeCtx.wrap.style.willChange = 'transform';
+          activeCtx.wrap.style.boxShadow = '-14px 0 36px rgba(0, 0, 0, 0.42)';
         } else {
           return;
         }
       }
+      if (dx < 0) return;
       lastDx = dx;
-      const w = Math.max(320, window.innerWidth);
-      const progress = Math.min(1, Math.abs(dx) / w);
-      activeCtx.wrap.style.transform = `translate3d(${dx}px, 0, 0)`;
-      activeCtx.wrap.style.opacity = String(Math.max(0.35, 1 - progress * 0.65));
+      const dir = isRtl ? -1 : 1;
+      activeCtx.wrap.style.transform = `translate3d(${dir * dx}px, 0, 0)`;
     }, { passive: true });
 
     function finishSwipe(cancelled) {
@@ -8376,18 +8654,19 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
       }
       const ctx = activeCtx;
       const wrap = ctx.wrap;
+      const isRtl = document.documentElement.dir === 'rtl';
+      const dir = isRtl ? -1 : 1;
+      const w = Math.max(320, window.innerWidth || 390);
       const dt = Math.max(1, Date.now() - st);
-      const velocity = Math.abs(lastDx) / dt;
-      const shouldGoBack = !cancelled && (Math.abs(lastDx) >= 72 || (velocity > 0.42 && Math.abs(lastDx) >= 38));
+      const velocity = lastDx / dt;
+      const shouldGoBack = !cancelled && (lastDx >= w * 0.28 || (velocity > 0.45 && lastDx >= 48));
       dragging = false;
       activeCtx = null;
 
       if (shouldGoBack) {
         animating = true;
-        const dir = lastDx < 0 ? -1 : 1;
-        wrap.style.transition = 'transform 0.23s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        wrap.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
         wrap.style.transform = `translate3d(${dir * 100}%, 0, 0)`;
-        wrap.style.opacity = '0';
         N.haptic('light');
         setTimeout(() => {
           ctx.back();
@@ -8398,12 +8677,11 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
             ctx.home.classList.add('ios-page-reveal');
           }
           animating = false;
-        }, 220);
+        }, 235);
       } else {
-        wrap.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        wrap.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
         wrap.style.transform = 'translate3d(0, 0, 0)';
-        wrap.style.opacity = '1';
-        setTimeout(() => resetWrap(wrap), 230);
+        setTimeout(() => resetWrap(wrap), 245);
       }
     }
 
@@ -8421,6 +8699,626 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
   });
   setTimeout(() => { if (typeof N.hideSplash === 'function') N.hideSplash(); }, 4000);
 
+  // === MIZAN V22 MIZI MASCOT & INTERACTIVE GUIDED WALKTHROUGH ===
+  function renderMiziSvg(mood = 'wave', size = 64) {
+    const cls = `mizi-svg mood-${mood}`;
+    const shieldPart = mood === 'shield'
+      ? `<g transform="translate(68,48)"><path d="M12 2L22 6V14C22 20 17.5 24.5 12 27C6.5 24.5 2 20 2 14V6L12 2Z" fill="#00E08E" stroke="#F5C451" stroke-width="2"/><path d="M8.5 14L11 16.5L16 11" fill="none" stroke="#031510" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+      : '';
+    const sparkles = (mood === 'celebrate' || mood === 'think')
+      ? `<path class="mizi-sparkle" d="M16 20L18 14L20 20L26 22L20 24L18 30L16 24L10 22Z" fill="#F5C451"/>
+         <circle class="mizi-sparkle" cx="84" cy="24" r="3.5" fill="#00E08E"/>`
+      : `<circle class="mizi-sparkle" cx="82" cy="22" r="2.6" fill="#F5C451"/>`;
+    return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <radialGradient id="miziPearl" cx="38%" cy="30%" r="68%">
+          <stop offset="0%" stop-color="#FFFDF7"/>
+          <stop offset="55%" stop-color="#E6F4EE"/>
+          <stop offset="100%" stop-color="#9EC9B8"/>
+        </radialGradient>
+        <linearGradient id="miziGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FDE68A"/>
+          <stop offset="100%" stop-color="#D99B26"/>
+        </linearGradient>
+        <linearGradient id="miziVisor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#07281F"/>
+          <stop offset="100%" stop-color="#031410"/>
+        </linearGradient>
+      </defs>
+      <!-- Soft floating shadow -->
+      <ellipse cx="50" cy="91" rx="22" ry="4.5" fill="rgba(0, 224, 142, 0.22)"/>
+      ${sparkles}
+      <g class="mizi-body-group">
+        <!-- Golden balance halo -->
+        <ellipse cx="50" cy="18" rx="16" ry="4" fill="none" stroke="url(#miziGold)" stroke-width="2.6" opacity="0.9"/>
+        <!-- Left arm -->
+        <path d="M26 58 C18 62, 18 72, 26 73" fill="none" stroke="url(#miziPearl)" stroke-width="8" stroke-linecap="round"/>
+        <!-- Right animated arm -->
+        <g class="mizi-arm-r">
+          <path d="M74 58 C84 52, 87 42, 82 36" fill="none" stroke="url(#miziPearl)" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="82" cy="36" r="4.5" fill="url(#miziGold)"/>
+        </g>
+        <!-- Ceramic pearl body -->
+        <rect x="24" y="26" width="52" height="54" rx="25" fill="url(#miziPearl)" stroke="rgba(255,255,255,0.75)" stroke-width="1.5"/>
+        <!-- Brushed gold collar -->
+        <path d="M32 71 Q50 78 68 71" fill="none" stroke="url(#miziGold)" stroke-width="3.2" stroke-linecap="round"/>
+        <!-- Dark emerald glass visor face -->
+        <rect x="31" y="37" width="38" height="23" rx="11.5" fill="url(#miziVisor)" stroke="rgba(0,224,142,0.55)" stroke-width="1.4"/>
+        <!-- Tiny gold M crest on forehead -->
+        <circle cx="50" cy="31.5" r="2.6" fill="url(#miziGold)"/>
+        <!-- Blinking luminous emerald eyes -->
+        <ellipse class="mizi-eye" cx="42" cy="48.5" rx="3.4" ry="4.4" fill="#00E08E"/>
+        <ellipse class="mizi-eye" cx="58" cy="48.5" rx="3.4" ry="4.4" fill="#00E08E"/>
+        <circle cx="43.2" cy="46.8" r="1.2" fill="#FFFFFF"/>
+        <circle cx="59.2" cy="46.8" r="1.2" fill="#FFFFFF"/>
+        <!-- Gentle smile -->
+        <path d="M46 54.5 Q50 57.5 54 54.5" fill="none" stroke="#7DF7C5" stroke-width="1.8" stroke-linecap="round"/>
+        ${shieldPart}
+      </g>
+    </svg>`;
+  }
+
+  function triggerMiziSparkles(anchorEl) {
+    try {
+      const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const wrap = document.createElement('div');
+      wrap.className = 'mw-sparkle-burst';
+      wrap.style.left = `${cx}px`;
+      wrap.style.top = `${cy}px`;
+      const colors = ['#00E08E', '#F5C451', '#5EEAD4', '#FDE68A', '#34D399'];
+      for (let i = 0; i < 14; i++) {
+        const pt = document.createElement('span');
+        pt.className = 'mw-sparkle-pt';
+        const angle = (Math.PI * 2 * i) / 14 + (Math.random() * 0.35);
+        const dist = 26 + Math.random() * 44;
+        pt.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        pt.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+        pt.style.background = colors[i % colors.length];
+        wrap.appendChild(pt);
+      }
+      document.body.appendChild(wrap);
+      setTimeout(() => wrap.remove(), 850);
+    } catch (_) {}
+  }
+
+  function initMizanWalkthrough() {
+    const STORE_KEY = 'mizan_walkthrough_v22';
+    const loadWT = () => {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return {
+        welcomeDone: false,
+        wizardDone: false,
+        tourDone: false,
+        checklistDismissed: false,
+        steps: { tour: false, payday: false, account: false, cloud: false }
+      };
+    };
+    const saveWT = (wt) => {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(wt)); } catch (_) {}
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+          window.Capacitor.Plugins.Preferences.set({ key: STORE_KEY, value: JSON.stringify(wt) }).catch(() => {});
+        }
+      } catch (_) {}
+    };
+
+    const wt = loadWT();
+    const isAr = () => state && state.lang === 'ar';
+    const t = (en, ar) => isAr() ? ar : en;
+
+    // Auto-sync checklist completion with real app state
+    const syncAutoSteps = () => {
+      const store = loadAuthStore();
+      if (store && store.session && store.session.cloud) wt.steps.cloud = true;
+      if (state.accounts && state.accounts.length > 2) wt.steps.account = true;
+      if (state.paydayDay && state.onboardingDone) wt.steps.payday = true;
+    };
+
+    // --- A. HOME "GET MIZAN READY" CHECKLIST CARD ---
+    const readyCard = document.getElementById('mizan-ready-card');
+    const readyList = document.getElementById('mw-ready-list');
+    const readyFill = document.getElementById('mw-ready-bar-fill');
+    const readySub = document.getElementById('mw-ready-progress-txt');
+    const readyHeading = document.getElementById('mw-ready-heading');
+    const readyMascotBtn = document.getElementById('mw-ready-mascot-btn');
+    const readyDismiss = document.getElementById('mw-ready-dismiss');
+
+    const renderReadyCard = () => {
+      if (!readyCard || !readyList) return;
+      syncAutoSteps();
+      if (wt.checklistDismissed) {
+        readyCard.classList.add('hidden');
+        return;
+      }
+      readyCard.classList.remove('hidden');
+      const items = [
+        { id: 'tour', icon: '✦', title: t('Take the interactive tour', 'خذ الجولة التفاعلية'), sub: t('5-step spotlight guide with Mizi', 'دليل سريع من 5 خطوات مع ميزي') },
+        { id: 'payday', icon: '📅', title: t('Set your salary cycle & payday', 'حدد دورة راتبك ويوم الصرف'), sub: t(`Current payday: day ${state.paydayDay || 25}`, `يوم الراتب الحالي: ${state.paydayDay || 25}`) },
+        { id: 'account', icon: '🏦', title: t('Add your bank or wallet', 'أضف حسابك البنكي أو محفظتك'), sub: t('Track balances, cards & gold', 'تابع الأرصدة والبطاقات والذهب') },
+        { id: 'cloud', icon: '☁️', title: t('Connect Cloud Sync or Backup', 'فعّل المزامنة السحابية أو النسخ'), sub: t('Keep your wealth safely backed up', 'احفظ بياناتك المالية بأمان') }
+      ];
+      const doneCount = items.filter((it) => wt.steps[it.id]).length;
+      if (readyHeading) readyHeading.textContent = t('Get Mizan ready', 'جهّز ميزان');
+      if (readySub) readySub.textContent = t(`${doneCount} of ${items.length} done`, `تم إنجاز ${doneCount} من ${items.length}`);
+      if (readyFill) readyFill.style.width = `${Math.round((doneCount / items.length) * 100)}%`;
+      if (readyMascotBtn) readyMascotBtn.innerHTML = renderMiziSvg(doneCount === items.length ? 'celebrate' : 'wave', 54);
+
+      readyList.innerHTML = items.map((it) => {
+        const done = !!wt.steps[it.id];
+        return `<button type="button" class="mw-ready-row ${done ? 'done' : ''}" data-ready-id="${it.id}">
+          <span class="mw-ready-circle">${done ? '✓' : it.icon}</span>
+          <span class="mw-ready-row-txt">
+            <div class="mw-ready-row-title">${it.title}</div>
+            <div class="mw-ready-row-sub">${it.sub}</div>
+          </span>
+          <span class="mw-ready-chev">›</span>
+        </button>`;
+      }).join('');
+
+      readyList.querySelectorAll('.mw-ready-row').forEach((btn) => {
+        btn.onclick = () => {
+          N.haptic('light');
+          const id = btn.dataset.readyId;
+          if (id === 'tour') {
+            startSpotlightTour();
+          } else if (id === 'payday') {
+            wt.steps.payday = true;
+            saveWT(wt);
+            triggerMiziSparkles(btn);
+            setActiveView('settings');
+            openSettingsPage('cycle');
+            renderReadyCard();
+          } else if (id === 'account') {
+            wt.steps.account = true;
+            saveWT(wt);
+            setActiveView('accounts');
+            renderReadyCard();
+            setTimeout(() => {
+              showContextualSpotlight(
+                '#add-custom-account-btn',
+                t('Add a bank or wallet', 'أضف بنكاً أو محفظة'),
+                t('Tap here to add your salary bank, savings vault, or credit card.', 'اضغط هنا لإضافة حساب راتبك أو بطاقتك.'),
+                'point'
+              );
+            }, 340);
+          } else if (id === 'cloud') {
+            wt.steps.cloud = true;
+            saveWT(wt);
+            triggerMiziSparkles(btn);
+            setActiveView('settings');
+            openSettingsPage('account');
+            renderReadyCard();
+          }
+        };
+      });
+    };
+
+    if (readyMascotBtn) readyMascotBtn.onclick = () => { N.haptic('light'); startSpotlightTour(); };
+    if (readyDismiss) readyDismiss.onclick = () => { N.haptic('light'); wt.checklistDismissed = true; saveWT(wt); renderReadyCard(); };
+
+    // --- B. INTERACTIVE 5-STEP SPOTLIGHT WALKTHROUGH ---
+    const spotOverlay = document.getElementById('mw-spotlight-overlay');
+    const spotCutout = document.getElementById('mw-spot-cutout');
+    const spotRing = document.getElementById('mw-spot-ring');
+    const spotCard = document.getElementById('mw-spot-card');
+    const spotMascot = document.getElementById('mw-spot-mascot');
+    const spotStepEl = document.getElementById('mw-spot-step');
+    const spotTitleEl = document.getElementById('mw-spot-title');
+    const spotDescEl = document.getElementById('mw-spot-desc');
+    const spotSkipBtn = document.getElementById('mw-spot-skip');
+    const spotBackBtn = document.getElementById('mw-spot-back');
+    const spotNextBtn = document.getElementById('mw-spot-next');
+
+    let spotSteps = [];
+    let spotIdx = 0;
+
+    const getVisibleTarget = (selectors) => {
+      for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 6 && r.height > 6) return el;
+        }
+      }
+      return null;
+    };
+
+    const positionSpotlight = (el, pad = 8) => {
+      if (!spotCutout || !spotRing || !spotCard) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let r = el ? el.getBoundingClientRect() : { left: vw / 2 - 120, top: vh / 3, width: 240, height: 110, bottom: vh / 3 + 110, right: vw / 2 + 120 };
+      const x = Math.max(6, r.left - pad);
+      const y = Math.max(6, r.top - pad);
+      const w = Math.min(vw - 12, r.width + pad * 2);
+      const h = Math.min(vh - 12, r.height + pad * 2);
+
+      spotCutout.setAttribute('x', String(x));
+      spotCutout.setAttribute('y', String(y));
+      spotCutout.setAttribute('width', String(w));
+      spotCutout.setAttribute('height', String(h));
+
+      spotRing.style.left = `${x}px`;
+      spotRing.style.top = `${y}px`;
+      spotRing.style.width = `${w}px`;
+      spotRing.style.height = `${h}px`;
+
+      // Smart collision placement (above vs below, safely avoiding bottom nav)
+      const cardH = spotCard.offsetHeight || 190;
+      const cardW = spotCard.offsetWidth || Math.min(336, vw - 28);
+      const safeBottom = vh - 86;
+      let cardTop = y + h + 18;
+      if (cardTop + cardH > safeBottom) {
+        cardTop = Math.max(18, y - cardH - 22);
+      }
+      const cardLeft = Math.max(14, Math.min(vw - cardW - 14, x + w / 2 - cardW / 2));
+      spotCard.style.top = `${cardTop}px`;
+      spotCard.style.left = `${cardLeft}px`;
+    };
+
+    const renderSpotStep = () => {
+      if (!spotOverlay || !spotSteps.length) return;
+      const step = spotSteps[spotIdx];
+      if (step.view) {
+        setActiveView(step.view);
+        if (step.view === 'pulse') {
+          const ph = document.getElementById('pulse-home');
+          const pd = document.getElementById('pulse-drilldown');
+          if (ph) ph.classList.remove('hidden');
+          if (pd) pd.classList.add('hidden');
+          document.body.classList.remove('subpage-open');
+        }
+      }
+      spotCard.dir = isAr() ? 'rtl' : 'ltr';
+      if (spotStepEl) spotStepEl.textContent = spotSteps.length > 1 ? t(`${spotIdx + 1} of ${spotSteps.length}`, `${spotIdx + 1} من ${spotSteps.length}`) : t('Quick tip', 'نصيحة سريعة');
+      if (spotTitleEl) spotTitleEl.textContent = step.title;
+      if (spotDescEl) spotDescEl.textContent = step.desc;
+      if (spotMascot) spotMascot.innerHTML = renderMiziSvg(step.mood || 'point', 66);
+      if (spotSkipBtn) spotSkipBtn.textContent = t('Skip', 'تخطي');
+      if (spotBackBtn) {
+        spotBackBtn.textContent = t('Back', 'رجوع');
+        spotBackBtn.classList.toggle('hidden', spotIdx === 0);
+      }
+      if (spotNextBtn) {
+        const isLast = spotIdx === spotSteps.length - 1;
+        spotNextBtn.textContent = isLast ? t('Got it', 'فهمت') : t('Next', 'التالي');
+      }
+
+      const target = getVisibleTarget(step.selectors);
+      if (target && !step.noScroll) {
+        try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      }
+      // Measure after scroll settle
+      setTimeout(() => {
+        const tEl = getVisibleTarget(step.selectors);
+        positionSpotlight(tEl, step.pad || 8);
+      }, step.noScroll ? 40 : 280);
+    };
+
+    const closeSpotlight = (completed = false) => {
+      if (!spotOverlay) return;
+      spotOverlay.classList.add('hidden');
+      if (completed) {
+        wt.tourDone = true;
+        wt.steps.tour = true;
+        saveWT(wt);
+        renderReadyCard();
+        triggerMiziSparkles(readyMascotBtn || spotCard);
+        N.haptic('success');
+      }
+    };
+
+    const startSpotlightTour = () => {
+      if (!spotOverlay) return;
+      spotSteps = [
+        {
+          view: 'pulse',
+          selectors: ['section.daybook.option-a-hero', '#hero-balance'],
+          title: t('Your Salary Cycle Balance', 'رصيد دورة راتبك'),
+          desc: t('Tracks your income minus spending and savings for every payday cycle—with past cycle history built in.', 'يتابع دخلك مطروحاً منه المصاريف والمدخرات لكل دورة راتب بدقة.'),
+          mood: 'wave'
+        },
+        {
+          view: 'pulse',
+          selectors: ['#mizan-ai-coach'],
+          title: t('On-Device AI Financial Coach', 'المدرب المالي الذكي'),
+          desc: t('Ask anything about your investments, gold, accounts, bills, or whether you can afford a purchase—100% private.', 'اسأل عن استثماراتك أو الذهب أو الفواتير أو قدرتك على الشراء بخصوصية تامة.'),
+          mood: 'think'
+        },
+        {
+          view: 'pulse',
+          selectors: ['#mobile-fab-add', '#sidebar-quick-add'],
+          title: t('Quick-Add Any Transaction', 'إضافة سريعة لأي عملية'),
+          desc: t('Tap + anytime to log an expense, salary, transfer, or savings entry in two seconds.', 'اضغط على + في أي وقت لتسجيل مصروف أو دخل أو تحويل في ثانيتين.'),
+          mood: 'point',
+          noScroll: true
+        },
+        {
+          view: 'pulse',
+          selectors: ['#mnav-wealth', '[data-nav="wealth"]'],
+          title: t('Accounts, Gold & Net Worth', 'الحسابات والذهب وصافي الثروة'),
+          desc: t('Switch to Accounts or Net worth to see all bank wallets, stocks, 24K gold, and auto-calculated Zakat.', 'انتقل للحسابات أو صافي الثروة لمتابعة البنوك والأسهم والذهب والزكاة.'),
+          mood: 'point',
+          noScroll: true
+        },
+        {
+          view: 'pulse',
+          selectors: ['#mizan-ready-card', '#mnav-settings', '[data-nav="settings"]'],
+          title: t('Mizi Is Always Here', 'ميزي معك دائماً'),
+          desc: t('Tap Mizi on your Home checklist or open Settings → How to use Mizan anytime to replay this guide.', 'اضغط على ميزي في الشاشة الرئيسية أو من الإعدادات لإعادة الجولة في أي وقت.'),
+          mood: 'celebrate'
+        }
+      ];
+      spotIdx = 0;
+      spotOverlay.classList.remove('hidden');
+      renderSpotStep();
+    };
+
+    const showContextualSpotlight = (selector, title, desc, mood = 'point') => {
+      if (!spotOverlay) return;
+      spotSteps = [{ selectors: [selector], title, desc, mood }];
+      spotIdx = 0;
+      spotOverlay.classList.remove('hidden');
+      renderSpotStep();
+    };
+
+    if (spotSkipBtn) spotSkipBtn.onclick = () => { N.haptic('light'); closeSpotlight(false); };
+    if (spotBackBtn) spotBackBtn.onclick = () => {
+      N.haptic('light');
+      if (spotIdx > 0) { spotIdx--; renderSpotStep(); }
+    };
+    if (spotNextBtn) spotNextBtn.onclick = () => {
+      N.haptic('light');
+      if (spotIdx < spotSteps.length - 1) {
+        spotIdx++;
+        renderSpotStep();
+      } else {
+        closeSpotlight(spotSteps.length > 1);
+      }
+    };
+    window.addEventListener('resize', () => {
+      if (spotOverlay && !spotOverlay.classList.contains('hidden') && spotSteps[spotIdx]) {
+        const tEl = getVisibleTarget(spotSteps[spotIdx].selectors);
+        positionSpotlight(tEl, spotSteps[spotIdx].pad || 8);
+      }
+    });
+
+    // --- C. ANIMATED WELCOME SCREEN (LIVE MINI-PHONE PREVIEW) ---
+    const welcomeScreen = document.getElementById('mw-welcome-screen');
+    const welcomeMascot = document.getElementById('mw-welcome-mascot');
+    const welcomeBeginBtn = document.getElementById('mw-welcome-begin');
+    const welcomeSkipBtn = document.getElementById('mw-welcome-skip');
+    const pausePreviewBtn = document.getElementById('mw-preview-pause');
+    const mockScenes = welcomeScreen ? Array.from(welcomeScreen.querySelectorAll('.mw-mock-scene')) : [];
+    const mockDots = welcomeScreen ? Array.from(welcomeScreen.querySelectorAll('#mw-mock-dots span')) : [];
+    let mockIdx = 0;
+    let mockPaused = false;
+    let mockTimer = null;
+
+    const showMockScene = (idx) => {
+      mockIdx = idx % Math.max(1, mockScenes.length);
+      mockScenes.forEach((s, i) => s.classList.toggle('active', i === mockIdx));
+      mockDots.forEach((d, i) => d.classList.toggle('active', i === mockIdx));
+    };
+    const startMockLoop = () => {
+      if (mockTimer) clearInterval(mockTimer);
+      mockTimer = setInterval(() => {
+        if (!mockPaused && welcomeScreen && !welcomeScreen.classList.contains('hidden')) {
+          showMockScene(mockIdx + 1);
+        }
+      }, 3200);
+    };
+    if (pausePreviewBtn) {
+      pausePreviewBtn.onclick = () => {
+        mockPaused = !mockPaused;
+        pausePreviewBtn.textContent = mockPaused ? '▶' : '❚❚';
+        pausePreviewBtn.setAttribute('aria-label', mockPaused ? 'Play preview animation' : 'Pause preview animation');
+      };
+    }
+
+    const openWelcome = () => {
+      if (!welcomeScreen) return;
+      if (welcomeMascot) welcomeMascot.innerHTML = renderMiziSvg('wave', 72);
+      welcomeScreen.classList.remove('hidden');
+      showMockScene(0);
+      startMockLoop();
+    };
+    const closeWelcome = () => {
+      if (welcomeScreen) welcomeScreen.classList.add('hidden');
+      if (mockTimer) { clearInterval(mockTimer); mockTimer = null; }
+    };
+
+    // --- D. 4-STEP CALM SETUP WIZARD ---
+    const wizScreen = document.getElementById('mw-wizard-screen');
+    const wizBackBtn = document.getElementById('mw-wiz-back');
+    const wizStepTxt = document.getElementById('mw-wiz-step-txt');
+    const wizMascot = document.getElementById('mw-wiz-mascot');
+    const wizNextBtn = document.getElementById('mw-wiz-next');
+    const wizNextLbl = document.getElementById('mw-wiz-next-lbl');
+    const wizSkipBtn = document.getElementById('mw-wiz-skip');
+    const wizCurrList = document.getElementById('mw-wiz-curr-list');
+    const wizCurrSearch = document.getElementById('mw-wiz-curr-search');
+    const wizIncomeIn = document.getElementById('mw-wiz-income');
+    const wizPaydayIn = document.getElementById('mw-wiz-payday');
+    const wizBalanceIn = document.getElementById('mw-wiz-balance');
+
+    const CURRENCY_CATALOG = [
+      { code: 'QAR', name: 'Qatari Riyal', sym: 'QAR' },
+      { code: 'SAR', name: 'Saudi Riyal', sym: 'SAR' },
+      { code: 'AED', name: 'UAE Dirham', sym: 'AED' },
+      { code: 'OMR', name: 'Omani Rial', sym: 'OMR' },
+      { code: 'KWD', name: 'Kuwaiti Dinar', sym: 'KWD' },
+      { code: 'BHD', name: 'Bahraini Dinar', sym: 'BHD' },
+      { code: 'USD', name: 'US Dollar', sym: '$' },
+      { code: 'EUR', name: 'Euro', sym: '€' },
+      { code: 'GBP', name: 'British Pound', sym: '£' }
+    ];
+
+    let wizStep = 1;
+    let wizLang = (state && state.lang === 'ar') ? 'ar' : 'en';
+    let wizCurr = (state && state.currency) || 'QAR';
+
+    const renderWizCurrencies = (filter = '') => {
+      if (!wizCurrList) return;
+      const q = filter.trim().toLowerCase();
+      const rows = CURRENCY_CATALOG.filter((c) => !q || c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+      wizCurrList.innerHTML = rows.map((c) => `
+        <button type="button" class="mw-wiz-choice ${c.code === wizCurr ? 'active' : ''}" data-wiz-curr="${c.code}">
+          <div class="mw-wiz-curr-left">
+            <span class="mw-wiz-curr-code">${c.code}</span>
+            <div><strong>${c.name}</strong><small>${c.code}</small></div>
+          </div>
+          <span class="mw-wiz-check">✓</span>
+        </button>`).join('');
+      wizCurrList.querySelectorAll('[data-wiz-curr]').forEach((b) => {
+        b.onclick = () => {
+          N.haptic('light');
+          wizCurr = b.dataset.wizCurr;
+          renderWizCurrencies(wizCurrSearch ? wizCurrSearch.value : '');
+        };
+      });
+    };
+    if (wizCurrSearch) wizCurrSearch.addEventListener('input', () => renderWizCurrencies(wizCurrSearch.value));
+
+    if (wizScreen) {
+      wizScreen.querySelectorAll('[data-wiz-lang]').forEach((btn) => {
+        btn.onclick = () => {
+          N.haptic('light');
+          wizLang = btn.dataset.wizLang;
+          wizScreen.querySelectorAll('[data-wiz-lang]').forEach((b) => b.classList.toggle('active', b === btn));
+          wizScreen.dir = wizLang === 'ar' ? 'rtl' : 'ltr';
+        };
+      });
+    }
+
+    const syncWizardUI = () => {
+      if (!wizScreen) return;
+      wizScreen.dir = wizLang === 'ar' ? 'rtl' : 'ltr';
+      wizScreen.querySelectorAll('[data-wiz-pane]').forEach((p) => {
+        p.classList.toggle('hidden', Number(p.dataset.wizPane) !== wizStep);
+      });
+      wizScreen.querySelectorAll('[data-wiz-seg]').forEach((s) => {
+        s.classList.toggle('active', Number(s.dataset.wizSeg) <= wizStep);
+      });
+      const ar = wizLang === 'ar';
+      if (wizStepTxt) wizStepTxt.textContent = ar ? `الخطوة ${wizStep} من 4` : `Step ${wizStep} of 4`;
+      const moods = ['shield', 'think', 'think', 'celebrate'];
+      if (wizMascot) wizMascot.innerHTML = renderMiziSvg(moods[wizStep - 1] || 'wave', 46);
+      if (wizNextLbl) wizNextLbl.textContent = wizStep === 4 ? (ar ? 'إنهاء وبدء الجولة' : 'Finish & Start Tour') : (ar ? 'متابعة' : 'Continue');
+      if (wizSkipBtn) wizSkipBtn.classList.toggle('hidden', wizStep < 3);
+      const b1 = document.getElementById('mw-wiz-curr-badge-1');
+      const b2 = document.getElementById('mw-wiz-curr-badge-2');
+      if (b1) b1.textContent = wizCurr;
+      if (b2) b2.textContent = wizCurr;
+      if (wizStep === 2) renderWizCurrencies(wizCurrSearch ? wizCurrSearch.value : '');
+    };
+
+    const openWizard = () => {
+      if (!wizScreen) return;
+      wizStep = 1;
+      wizLang = (state && state.lang === 'ar') ? 'ar' : 'en';
+      wizCurr = (state && state.currency) || 'QAR';
+      if (wizPaydayIn) wizPaydayIn.value = state.paydayDay || 25;
+      wizScreen.querySelectorAll('[data-wiz-lang]').forEach((b) => b.classList.toggle('active', b.dataset.wizLang === wizLang));
+      syncWizardUI();
+      wizScreen.classList.remove('hidden');
+    };
+
+    const finishWizard = (launchTour = true) => {
+      if (wizCurr && wizCurr !== state.currency && typeof switchBaseCurrency === 'function') {
+        try { switchBaseCurrency(wizCurr); } catch (_) { state.currency = wizCurr; }
+      }
+      state.lang = wizLang;
+      const pDay = wizPaydayIn ? Math.max(1, Math.min(31, parseInt(wizPaydayIn.value, 10) || 25)) : (state.paydayDay || 25);
+      state.paydayDay = pDay;
+      const incVal = wizIncomeIn ? parseFloat(wizIncomeIn.value) : 0;
+      if (incVal > 0 && state.budget) {
+        state.budget.monthlyIncomeMinor = Math.round(incVal * 100);
+      }
+      const balVal = wizBalanceIn ? parseFloat(wizBalanceIn.value) : 0;
+      if (balVal > 0 && state.accounts && state.accounts[0]) {
+        state.accounts[0].balanceMinor = Math.round(balVal * 100);
+      }
+      state.onboardingDone = true;
+      wt.welcomeDone = true;
+      wt.wizardDone = true;
+      wt.steps.payday = true;
+      wt.checklistDismissed = false;
+      saveWT(wt);
+      saveState();
+      if (wizScreen) wizScreen.classList.add('hidden');
+      renderAll();
+      renderReadyCard();
+      if (launchTour) {
+        setTimeout(() => startSpotlightTour(), 320);
+      }
+    };
+
+    if (welcomeBeginBtn) welcomeBeginBtn.onclick = () => { N.haptic('light'); closeWelcome(); openWizard(); };
+    if (welcomeSkipBtn) welcomeSkipBtn.onclick = () => {
+      N.haptic('light');
+      closeWelcome();
+      wt.welcomeDone = true;
+      wt.wizardDone = true;
+      state.onboardingDone = true;
+      saveWT(wt);
+      saveState();
+      renderReadyCard();
+    };
+    if (wizBackBtn) wizBackBtn.onclick = () => {
+      N.haptic('light');
+      if (wizStep > 1) { wizStep--; syncWizardUI(); }
+      else { if (wizScreen) wizScreen.classList.add('hidden'); openWelcome(); }
+    };
+    if (wizNextBtn) wizNextBtn.onclick = () => {
+      N.haptic('light');
+      if (wizStep < 4) { wizStep++; syncWizardUI(); }
+      else { finishWizard(true); }
+    };
+    if (wizSkipBtn) wizSkipBtn.onclick = () => {
+      N.haptic('light');
+      if (wizStep < 4) { wizStep++; syncWizardUI(); }
+      else { finishWizard(true); }
+    };
+
+    // Re-wire Settings -> "How to use Mizan" to open the new Animated Welcome & Guide
+    const setObBtn = document.getElementById('settings-onboarding-btn');
+    if (setObBtn) {
+      const clone = setObBtn.cloneNode(true);
+      setObBtn.parentNode.replaceChild(clone, setObBtn);
+      clone.addEventListener('click', () => {
+        N.haptic('light');
+        wt.checklistDismissed = false;
+        saveWT(wt);
+        renderReadyCard();
+        openWelcome();
+      });
+    }
+
+    // Expose globally for easy replay or debugging
+    window.mizanStartTour = startSpotlightTour;
+    window.mizanOpenWelcome = openWelcome;
+    renderReadyCard();
+
+    // Auto-launch Welcome ONLY for brand-new installs after auth closes
+    if (IS_BRAND_NEW_INSTALL && !state.onboardingDone && !wt.welcomeDone) {
+      const checkAuthAndLaunch = () => {
+        const authEl = document.getElementById('mizan-auth-screen');
+        if (!authEl || authEl.classList.contains('hidden')) {
+          openWelcome();
+        } else {
+          setTimeout(checkAuthAndLaunch, 600);
+        }
+      };
+      setTimeout(checkAuthAndLaunch, 500);
+    }
+  }
+
   let appActions = { openAppLock: () => {} };
   let autoSubLogged = 0;
   try {
@@ -8432,6 +9330,7 @@ if(splitOpen&&!(split2Minor>0&&split2Minor<totalMinor))return showToast('The sec
     setWealthSub(state.wealthSub || 'assets');
     openSettingsPage(null);
     renderAll();
+    initMizanWalkthrough();
   } finally {
     N.hideSplash();
   }

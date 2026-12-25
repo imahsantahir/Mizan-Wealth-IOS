@@ -18,7 +18,25 @@
     },
     "SystemBars": {
       "insetsHandling": "native"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com"
+      ]
     }
   },
-  "loggingBehavior": "none"
+  "loggingBehavior": "none",
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.1",
+        "packageTraits": {
+          "@capacitor-firebase/authentication": [
+            "Google"
+          ]
+        }
+      }
+    }
+  }
 }
