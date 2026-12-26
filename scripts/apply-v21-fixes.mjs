@@ -9,15 +9,26 @@ function patchHtml(outDir) {
 
   // 1. Ensure walkthrough overlays appear BEFORE <script src="stocks-data.js">
   const scriptAnchor = '<script src="stocks-data.js"></script>';
-  const overlayIds = ['mw-welcome-overlay', 'mw-wizard-overlay', 'mw-spotlight-overlay'];
   const scriptIdx = html.indexOf(scriptAnchor);
-  const welcomeIdx = html.indexOf('id="mw-welcome-overlay"');
-  if (scriptIdx !== -1 && welcomeIdx > scriptIdx) {
-    const startMarker = html.lastIndexOf('<!--', welcomeIdx);
+  const welcomeDivIdx = html.indexOf('<div id="mw-welcome-overlay"');
+  const spotDivIdx = html.indexOf('<div id="mw-spotlight-overlay"');
+  const firstOverlayIdx = welcomeDivIdx !== -1 ? welcomeDivIdx : spotDivIdx;
+
+  if (scriptIdx !== -1 && firstOverlayIdx > scriptIdx) {
+    let startIdx = firstOverlayIdx;
+    const prevComment = html.lastIndexOf('<!--', firstOverlayIdx);
+    if (prevComment > scriptIdx && firstOverlayIdx - prevComment < 240) {
+      startIdx = prevComment;
+    }
     const bodyEnd = html.lastIndexOf('</body>');
-    if (startMarker > scriptIdx && bodyEnd > startMarker) {
-      const overlayBlock = html.slice(startMarker, bodyEnd);
-      html = html.slice(0, scriptIdx) + overlayBlock + '\n  ' + html.slice(scriptIdx, startMarker) + html.slice(bodyEnd);
+    if (bodyEnd > startIdx) {
+      const overlayBlock = html.slice(startIdx, bodyEnd);
+      html =
+        html.slice(0, scriptIdx) +
+        overlayBlock +
+        '\n  ' +
+        html.slice(scriptIdx, startIdx) +
+        html.slice(bodyEnd);
       console.log('[v21-fixes] Moved walkthrough overlays before scripts in www/index.html');
     }
   }
@@ -119,7 +130,7 @@ function patchJs(outDir) {
   }
 
   // 5. Guard native FirebaseAuthentication.signOut() to Google provider only (prevents iOS Sign Out crash)
-  if (!js.includes('const wasGoogle = Boolean(store && store.session && store.session.provider === \'google\')')) {
+  if (!js.includes("const wasGoogle = Boolean(store && store.session && store.session.provider === 'google')")) {
     js = js.replace(
       /const nativeFbAuth = window\.Capacitor && window\.Capacitor\.Plugins && window\.Capacitor\.Plugins\.FirebaseAuthentication;\s*\n\s*if \(nativeFbAuth && typeof nativeFbAuth\.signOut === 'function'\) \{\s*\n\s*try \{ await nativeFbAuth\.signOut\(\); \} catch \(_\) \{\}\s*\n\s*\}/,
       `const wasGoogle = Boolean(store && store.session && store.session.provider === 'google');
@@ -173,10 +184,10 @@ function patchJs(outDir) {
     );
   }
 
-  // 9. Fix Spotlight scroll container (.workspace / .main-col) & circular + cutout
+  // 9. Fix Spotlight scroll container (.workspace / .main-col) & click delegation on readyCard
   if (!js.includes("document.querySelector('.workspace'), document.querySelector('.main-col')")) {
     js = js.replace(
-      "const findScrollParent = (node) => {",
+      'const findScrollParent = (node) => {',
       `const findScrollParent = (node) => {
         for (const cand of [document.querySelector('.workspace'), document.querySelector('.main-col')]) {
           if (cand && cand.contains(node) && cand.scrollHeight > cand.clientHeight + 10) return cand;
@@ -184,8 +195,38 @@ function patchJs(outDir) {
     );
   }
 
+  // 10. Defer initMizanWalkthrough() until DOMContentLoaded if DOM is still loading so #mw-spotlight-overlay is NEVER null
+  if (!js.includes("document.addEventListener('DOMContentLoaded', () => initMizanWalkthrough()")) {
+    js = js.replace(
+      '    initMizanWalkthrough();',
+      `    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => initMizanWalkthrough(), { once: true });
+    } else {
+      initMizanWalkthrough();
+    }`
+    );
+  }
+
+  // 11. Add direct delegated click handler on readyCard for Take the interactive tour
+  if (!js.includes("row.dataset.readyId === 'tour'")) {
+    js = js.replace(
+      'if (readyMascotBtn) readyMascotBtn.onclick = () => { N.haptic(\'light\'); startSpotlightTour(); };',
+      `if (readyMascotBtn) readyMascotBtn.onclick = () => { N.haptic('light'); startSpotlightTour(); };
+    if (readyCard) {
+      readyCard.addEventListener('click', (ev) => {
+        const row = ev.target && ev.target.closest ? ev.target.closest('.mw-ready-row') : null;
+        if (row && row.dataset.readyId === 'tour') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          N.haptic('light');
+          startSpotlightTour();
+        }
+      });
+    }`
+    );
+  }
+
   writeFileSync(jsPath, js, 'utf8');
-  // Syntax check patched app.js so build fails fast if anything ever goes wrong
   execFileSync(process.execPath, ['--check', jsPath], { stdio: 'inherit' });
   console.log('[v21-fixes] Applied V21 fixes & verified syntax of www/app.js');
 }
