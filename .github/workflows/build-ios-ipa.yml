@@ -1,6 +1,9 @@
 name: Build Mizan Wealth iOS IPA
 
 on:
+  push:
+    branches:
+      - v21-updates
   workflow_dispatch:
 
 jobs:
