@@ -1,11 +1,12 @@
-import { mkdirSync, copyFileSync, rmSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { applyV21Fixes } from './apply-v21-fixes.mjs';
 
-const root = process.cwd();
-const outDir = join(root, 'www');
+const outDir = 'www';
 const runtimeFiles = [
   'index.html',
   'styles.css',
+  'interface.css',
   'stocks-data.js',
   'native-bridge.js',
   'core.js',
@@ -21,9 +22,10 @@ if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
 for (const file of runtimeFiles) {
-  if (existsSync(join(root, file))) {
-    copyFileSync(join(root, file), join(outDir, file));
+  if (existsSync(file)) {
+    copyFileSync(file, join(outDir, file));
   }
 }
 
-console.log(`Prepared ${runtimeFiles.length} Mizan Wealth runtime assets in www/`);
+applyV21Fixes(outDir);
+console.log(`Prepared ${outDir}/ with ${runtimeFiles.length} runtime files and V21 fixes.`);
