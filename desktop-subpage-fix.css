@@ -1,0 +1,10 @@
+﻿/* Keep desktop left sidebar visible & aligned during Settings subpages */ @media (min-width: 1024px) { body.subpage-open .sidebar { display: flex !important; z-index: 210 !important; }
+
+
+body.subpage-open > #settings-drilldown-wrap:not(.hidden), body.subpage-open > #wealth-assets-drilldown:not(.hidden), body.subpage-open > #pulse-drilldown:not(.hidden), body.subpage-open > #wallet-inspector-card:not(.hidden) { left: 260px !important; width: calc(100vw - 260px) !important; box-shadow: none !important; }
+
+
+[dir="rtl"] body.subpage-open > #settings-drilldown-wrap:not(.hidden), [dir="rtl"] body.subpage-open > #wealth-assets-drilldown:not(.hidden), [dir="rtl"] body.subpage-open > #pulse-drilldown:not(.hidden), [dir="rtl"] body.subpage-open > #wallet-inspector-card:not(.hidden) { left: 0 !important; right: 260px !important; } }
+
+
+/* Prevent topbar pill clipping/flash during subpage transitions */ body.subpage-open .topbar-meta { visibility: hidden; }

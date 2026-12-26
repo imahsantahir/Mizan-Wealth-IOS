@@ -1,6 +1,6 @@
 /* ============================================================================
    MIZAN WEALTH — CROSS-PLATFORM NATIVE BRIDGE (Web / PWA / iOS / Android)
-   Connects seamlessly to Capacitor 6 Native Plugins when packaged for App Store
+   Connects seamlessly to Capacitor Native Plugins when packaged for App Store
    & Google Play, while degrading gracefully to standard Web APIs in browsers.
    ============================================================================ */
 (function (global) {
@@ -54,13 +54,21 @@
   }
 
   async function syncStatusBar(isDark) {
+    const style = isDark ? 'DARK' : 'LIGHT';
+    const systemBars = getPlugin('SystemBars');
+    if (systemBars && typeof systemBars.setStyle === 'function') {
+      try {
+        await systemBars.setStyle({ bar: 'STATUS_BAR', style });
+        if (getPlatform() === 'android') {
+          await systemBars.setStyle({ bar: 'NAVIGATION_BAR', style });
+        }
+        return;
+      } catch (_) {}
+    }
     const statusBar = getPlugin('StatusBar');
     if (!statusBar) return;
     try {
-      await statusBar.setStyle({ style: isDark ? 'DARK' : 'LIGHT' });
-      if (getPlatform() === 'android' && typeof statusBar.setBackgroundColor === 'function') {
-        await statusBar.setBackgroundColor({ color: isDark ? '#08090C' : '#F2F4F7' });
-      }
+      await statusBar.setStyle({ style });
     } catch (_) {}
   }
 
@@ -145,24 +153,27 @@
     };
   }
 
-  // --- Silent Native Backup Storage (Documents/MizanWealth — included in iPhone iCloud Backup, zero popup!) ---
+  // --- Silent Native Backup Storage (Documents/MizanWealth) ---
   async function writeNativeDocumentSilent(jsonText, filename) {
     const fs = getPlugin('Filesystem');
     if (!fs || typeof fs.writeFile !== 'function') return false;
+    const primaryPath = `MizanWealth/${filename}`;
     await fs.writeFile({
-      path: `MizanWealth/${filename}`,
+      path: primaryPath,
       data: jsonText,
       directory: 'DOCUMENTS',
       encoding: 'utf8',
       recursive: true
     });
-    await fs.writeFile({
-      path: 'MizanWealth/mizan-auto-backup.mizan',
-      data: jsonText,
-      directory: 'DOCUMENTS',
-      encoding: 'utf8',
-      recursive: true
-    });
+    if (filename !== 'mizan-auto-backup.mizan') {
+      await fs.writeFile({
+        path: 'MizanWealth/mizan-auto-backup.mizan',
+        data: jsonText,
+        directory: 'DOCUMENTS',
+        encoding: 'utf8',
+        recursive: true
+      });
+    }
     return true;
   }
 
@@ -195,12 +206,83 @@
     };
   }
 
+  function bindBankSmsUrl(handler) {
+    const app = getPlugin('App');
+    if (!app || typeof handler !== 'function') return;
+    const handle = event => { if (event?.url && /^mizanwealth:\/\/review(?:[/?#]|$)/i.test(event.url)) handler(event.url); };
+    try {
+      if (typeof app.addListener === 'function') app.addListener('appUrlOpen', handle);
+      if (typeof app.getLaunchUrl === 'function') app.getLaunchUrl().then(handle).catch(() => {});
+    } catch (_) {}
+  }
+  
   global.MizanNative = {
     isNativeApp,
     getPlatform,
     haptic,
     syncStatusBar,
     hideSplash,
-    bindAndroidBack
+    bindAndroidBack,
+    bindBankSmsUrl
   };
 })(window);
+
+
+// Android APK Native BiometricPrompt Bridge
+if (typeof window !== 'undefined' && window.MizanAndroid && typeof window.MizanAndroid.authenticateBiometric === 'function') {
+  window.MizanNativeBiometric = {
+    enroll: function () {
+      return new Promise(function (resolve, reject) {
+        window.__onAndroidBiometricResult = function (res) {
+          if (res && res.ok) resolve('native_android_bio');
+          else reject(new Error((res && res.error) || 'Fingerprint authentication canceled.'));
+        };
+        window.MizanAndroid.authenticateBiometric('Enable Fingerprint Lock');
+      });
+    },
+    verify: function () {
+      return new Promise(function (resolve, reject) {
+        window.__onAndroidBiometricResult = function (res) {
+          if (res && res.ok) resolve(true);
+          else reject(new Error((res && res.error) || 'Fingerprint authentication failed.'));
+        };
+        window.MizanAndroid.authenticateBiometric('Unlock Mizan Wealth');
+      });
+    }
+  };
+}
+// --- Capgo Over-the-Air (OTA) Live Update via Firebase Hosting ---
+(function () {
+  async function checkLiveUpdate() {
+    const cap = window.Capacitor;
+    const updater = cap && cap.Plugins && cap.Plugins.CapacitorUpdater;
+    if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform() || !updater) {
+      return;
+    }
+
+    try {
+      await updater.notifyAppReady();
+      const res = await fetch(`https://mizan-wealth.web.app/ota/manifest.json?t=${Date.now()}`);
+      if (!res.ok) return;
+      const latest = await res.json();
+      const current = await updater.current();
+
+      if (latest.version && latest.version !== current.bundle.version) {
+        const bundle = await updater.download({
+          url: latest.url,
+          version: latest.version,
+          checksum: latest.checksum
+        });
+        await updater.set(bundle);
+      }
+    } catch (err) {
+      console.log('OTA check skipped:', err);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', checkLiveUpdate);
+  } else {
+    checkLiveUpdate();
+  }
+})();
