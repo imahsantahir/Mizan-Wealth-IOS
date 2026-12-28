@@ -27,15 +27,19 @@ jobs:
       - name: Apply App Icon & Splash Assets
         run: npx -y @capacitor/assets generate --ios --assetPath assets || true
 
-      - name: Configure Face ID, iCloud Drive & Camera in Info.plist
+      - name: Configure Permissions, Files Access & iCloud in Info.plist
         run: |
           PLIST="ios/App/App/Info.plist"
           /usr/libexec/PlistBuddy -c "Delete :NSFaceIDUsageDescription" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'Mizan Wealth uses Face ID to quickly and securely unlock your financial data.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :NSCameraUsageDescription" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Mizan Wealth uses the camera to capture and attach receipts.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Mizan Wealth uses the camera to capture and scan receipts with Mizi AI.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryUsageDescription" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Mizan Wealth lets you attach saved receipt images.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSMicrophoneUsageDescription" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'Mizan Wealth uses your microphone for Mizi AI voice expense logging.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSSpeechRecognitionUsageDescription" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string 'Mizan Wealth transcribes your voice to log expenses with Mizi AI.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :UIFileSharingEnabled" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :LSSupportsOpeningDocumentsInPlace" "$PLIST" || true
@@ -49,7 +53,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSUbiquitousContainers:iCloud.com.mizanwealth.app:NSUbiquitousContainerName string 'Mizan Wealth'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSUbiquitousContainers:iCloud.com.mizanwealth.app:NSUbiquitousContainerSupportedFolderLevels string 'Any'" "$PLIST"
 
-      - name: Build Unsigned Archive & Package IPA
+      - name: Build Unsigned Archive, Embed Widget & Package IPA
         run: |
           xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
@@ -58,10 +62,23 @@ jobs:
             -archivePath build/MizanWealth.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
             archive
           mkdir -p build/Payload
           cp -R build/MizanWealth.xcarchive/Products/Applications/App.app build/Payload/
+          if [ -f "ios-widget/MizanWidget.swift" ]; then
+            APPEX="build/Payload/App.app/PlugIns/MizanWidgetExtension.appex"
+            mkdir -p "$APPEX"
+            SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+            swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
+              -O -parse-as-library -application-extension \
+              -framework WidgetKit -framework SwiftUI -framework Foundation \
+              -Xlinker -e -Xlinker _NSExtensionMain \
+              ios-widget/MizanWidget.swift \
+              -o "$APPEX/MizanWidgetExtension"
+            cp ios-widget/Info.plist "$APPEX/Info.plist"
+            chmod +x "$APPEX/MizanWidgetExtension"
+          fi
           cd build && zip -r MizanWealth-iOS.ipa Payload
 
       - name: Upload iOS IPA Artifact
