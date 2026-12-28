@@ -1,8 +1,8 @@
 {
   "name": "mizan-wealth",
-  "version": "5.3.0",
+  "version": "5.4.0",
   "private": true,
-  "description": "Mizan Wealth \u2014 Salary-cycle personal finance, multi-currency wallets, Gold Vault & 4-Madhhab Zakat for GCC households.",
+  "description": "Mizan Wealth — Salary-cycle personal finance, multi-currency wallets, Gold Vault & 4-Madhhab Zakat for GCC households.",
   "scripts": {
     "build:web": "node scripts/prepare-www.mjs",
     "cap:sync": "npm run build:web && npx cap sync"
@@ -12,6 +12,7 @@
     "@capacitor/core": "^6.1.0",
     "@capacitor/filesystem": "^6.0.0",
     "@capacitor/haptics": "^6.0.0",
+    "@capacitor/share": "^6.0.0",
     "@capacitor/splash-screen": "^6.0.0",
     "@capacitor/status-bar": "^6.0.0",
     "@capgo/capacitor-native-biometric": "^6.0.0"
