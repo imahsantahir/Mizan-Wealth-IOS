@@ -3,22 +3,41 @@
   "appName": "Mizan Wealth",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "url": "https://mizan-wealth.web.app"
   },
   "ios": {
     "scrollEnabled": false,
     "contentInset": "never",
-    "backgroundColor": "#08090C"
+    "backgroundColor": "#F5F4F2"
   },
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false,
-      "backgroundColor": "#08090C",
+      "backgroundColor": "#090D19",
       "showSpinner": false
     },
-    "StatusBar": {
-      "style": "DARK",
-      "backgroundColor": "#08090C"
+    "SystemBars": {
+      "insetsHandling": "native"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com"
+      ]
+    }
+  },
+  "loggingBehavior": "none",
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.1",
+        "packageTraits": {
+          "@capacitor-firebase/authentication": [
+            "Google"
+          ]
+        }
+      }
     }
   }
 }
